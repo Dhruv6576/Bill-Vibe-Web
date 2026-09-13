@@ -28,18 +28,8 @@ export const ReturnsPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'sales_returns' | 'purchase_returns' | 'credit_notes' | 'debit_notes'>('sales_returns');
   const [isModalOpen, setIsModalOpen] = useState(false);
 
-  // Sample return records store in state
-  const [salesReturns, setSalesReturns] = useState([
-    {
-      id: 'sr-1',
-      return_number: 'SR-0001',
-      date: new Date(Date.now() - 3 * 24 * 3600 * 1000).toISOString().split('T')[0],
-      customer_name: 'Rajesh Sharma (Apex Enterprises)',
-      invoice_number: 'SHE-26-00001',
-      amount: 4500,
-      reason: 'Slight cosmetic box damage on headphones accessory',
-    },
-  ]);
+  // Return records stored in state
+  const [salesReturns, setSalesReturns] = useState<any[]>([]);
 
   const [partyId, setPartyId] = useState(parties[0]?.id || '');
   const [invoiceId, setInvoiceId] = useState(invoices[0]?.id || '');

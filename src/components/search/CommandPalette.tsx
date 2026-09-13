@@ -91,7 +91,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose 
           {/* Quick Actions if query is empty */}
           {!query && (
             <div>
-              <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider px-3 mb-2">
+              <div className="text-xs font-semibold text-slate-400 uppercase tracking-wider px-3 mb-2">
                 Quick Shortcuts
               </div>
               <div className="space-y-1">
@@ -117,7 +117,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose 
             <>
               {filteredInvoices.length > 0 && (
                 <div>
-                  <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider px-3 mb-1.5">
+                  <div className="text-xs font-semibold text-slate-400 uppercase tracking-wider px-3 mb-1.5">
                     Invoices
                   </div>
                   {filteredInvoices.map((inv) => (
@@ -143,7 +143,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose 
 
               {filteredParties.length > 0 && (
                 <div>
-                  <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider px-3 mb-1.5">
+                  <div className="text-xs font-semibold text-slate-400 uppercase tracking-wider px-3 mb-1.5">
                     Customers & Suppliers
                   </div>
                   {filteredParties.map((p) => (
@@ -167,7 +167,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose 
 
               {filteredProducts.length > 0 && (
                 <div>
-                  <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider px-3 mb-1.5">
+                  <div className="text-xs font-semibold text-slate-400 uppercase tracking-wider px-3 mb-1.5">
                     Products & Items
                   </div>
                   {filteredProducts.map((prod) => (
@@ -201,8 +201,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose 
         </div>
 
         {/* Footer info */}
-        <div className="px-4 py-2.5 bg-slate-50 dark:bg-slate-800/60 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-[11px] text-slate-400">
-          <span>Tip: Press <kbd className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-700 font-mono text-[10px]">ESC</kbd> to close</span>
+        <div className="px-4 py-2.5 bg-slate-50 dark:bg-slate-800/60 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs text-slate-400">
+          <span>Tip: Press <kbd className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-700 font-mono text-xs">ESC</kbd> to close</span>
           <span>BillVibe Command Palette</span>
         </div>
       </div>

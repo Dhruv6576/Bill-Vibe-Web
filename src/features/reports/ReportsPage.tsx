@@ -98,16 +98,16 @@ export const ReportsPage: React.FC = () => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold font-display text-slate-900 dark:text-slate-100">
+          <h1 className="text-2xl sm:text-3xl font-bold font-display text-slate-900 dark:text-slate-100">
             Reports & Tax Statements
           </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
             Indian GSTR-1 filings, Profit & Loss statements, and stock valuation summaries
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={handleExportCurrentReport} leftIcon={<Download className="w-3.5 h-3.5" />}>
+        <div className="flex items-center gap-2.5">
+          <Button variant="outline" size="md" onClick={handleExportCurrentReport} leftIcon={<Download className="w-4 h-4" />}>
             Export to Excel / CSV
           </Button>
         </div>
@@ -117,7 +117,7 @@ export const ReportsPage: React.FC = () => {
       <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-2 overflow-x-auto">
         <button
           onClick={() => setActiveReport('gstr1')}
-          className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
+          className={`px-3.5 py-2 rounded-lg text-sm font-semibold whitespace-nowrap transition-colors ${
             activeReport === 'gstr1'
               ? 'bg-indigo-600 text-white'
               : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
@@ -127,7 +127,7 @@ export const ReportsPage: React.FC = () => {
         </button>
         <button
           onClick={() => setActiveReport('pnl')}
-          className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
+          className={`px-3.5 py-2 rounded-lg text-sm font-semibold whitespace-nowrap transition-colors ${
             activeReport === 'pnl'
               ? 'bg-indigo-600 text-white'
               : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
@@ -137,7 +137,7 @@ export const ReportsPage: React.FC = () => {
         </button>
         <button
           onClick={() => setActiveReport('stock')}
-          className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
+          className={`px-3.5 py-2 rounded-lg text-sm font-semibold whitespace-nowrap transition-colors ${
             activeReport === 'stock'
               ? 'bg-indigo-600 text-white'
               : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
@@ -153,19 +153,19 @@ export const ReportsPage: React.FC = () => {
           {/* Tax Cards Grid */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
             <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs">
-              <span className="text-[11px] font-semibold text-slate-400 uppercase">Total Taxable Value</span>
+              <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Total Taxable Value</span>
               <p className="text-lg font-bold font-mono text-slate-900 dark:text-slate-100 mt-1">{formatINR(totalTaxable)}</p>
             </div>
             <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs">
-              <span className="text-[11px] font-semibold text-slate-400 uppercase">Total CGST</span>
+              <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Total CGST</span>
               <p className="text-lg font-bold font-mono text-indigo-600 dark:text-indigo-400 mt-1">{formatINR(totalCGST)}</p>
             </div>
             <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs">
-              <span className="text-[11px] font-semibold text-slate-400 uppercase">Total SGST / UTGST</span>
+              <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Total SGST / UTGST</span>
               <p className="text-lg font-bold font-mono text-indigo-600 dark:text-indigo-400 mt-1">{formatINR(totalSGST)}</p>
             </div>
             <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs">
-              <span className="text-[11px] font-semibold text-slate-400 uppercase">Total IGST (Interstate)</span>
+              <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Total IGST (Interstate)</span>
               <p className="text-lg font-bold font-mono text-purple-600 dark:text-purple-400 mt-1">{formatINR(totalIGST)}</p>
             </div>
           </div>

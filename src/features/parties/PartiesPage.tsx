@@ -263,7 +263,7 @@ export const PartiesPage: React.FC = () => {
             >
               {formatINR(Math.abs(bal))}
             </p>
-            <span className="text-[10px] text-slate-400 font-medium">
+            <span className="text-xs text-slate-400 font-medium">
               {isReceivable ? 'Receivable (Due)' : isPayable ? 'Payable' : 'Settled'}
             </span>
           </div>
@@ -281,25 +281,25 @@ export const PartiesPage: React.FC = () => {
             size="sm"
             onClick={() => navigate(`/invoices/new?partyId=${p.id}`)}
             title="Create Invoice for Customer"
-            className="p-1.5 h-7 text-indigo-600"
+            className="text-indigo-600"
           >
-            <FileText className="w-3.5 h-3.5" />
+            <FileText className="w-4 h-4" />
           </Button>
           <Button
             variant="ghost"
             size="sm"
             onClick={() => handleEdit(p)}
-            className="p-1.5 h-7 text-slate-600"
+            className="text-slate-600"
           >
-            <Edit2 className="w-3.5 h-3.5" />
+            <Edit2 className="w-4 h-4" />
           </Button>
           <Button
             variant="ghost"
             size="sm"
             onClick={() => handleDelete(p.id, p.name)}
-            className="p-1.5 h-7 text-rose-500"
+            className="text-rose-500"
           >
-            <Trash2 className="w-3.5 h-3.5" />
+            <Trash2 className="w-4 h-4" />
           </Button>
         </div>
       ),
@@ -311,28 +311,28 @@ export const PartiesPage: React.FC = () => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold font-display text-slate-900 dark:text-slate-100">
+          <h1 className="text-2xl sm:text-3xl font-bold font-display text-slate-900 dark:text-slate-100">
             Customers & Suppliers
           </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
             Manage your party directory, GST states, credit limits and balances
           </p>
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="flex items-center gap-2.5 flex-wrap">
           <label className="cursor-pointer">
             <input type="file" accept=".csv" onChange={handleFileUpload} className="hidden" />
-            <span className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
-              <Upload className="w-3.5 h-3.5" />
+            <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
+              <Upload className="w-4 h-4" />
               <span>Import CSV</span>
             </span>
           </label>
 
-          <Button variant="outline" size="sm" onClick={handleExportCSV} leftIcon={<Download className="w-3.5 h-3.5" />}>
+          <Button variant="outline" size="md" onClick={handleExportCSV} leftIcon={<Download className="w-4 h-4" />}>
             Export
           </Button>
 
-          <Button size="sm" onClick={() => handleOpenAddModal('customer')} leftIcon={<Plus className="w-4 h-4" />}>
+          <Button size="md" onClick={() => handleOpenAddModal('customer')} leftIcon={<Plus className="w-4.5 h-4.5" />}>
             Add Party
           </Button>
         </div>
@@ -342,7 +342,7 @@ export const PartiesPage: React.FC = () => {
       <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-2">
         <button
           onClick={() => setActiveTab('all')}
-          className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+          className={`px-3.5 py-2 rounded-lg text-sm font-semibold transition-colors ${
             activeTab === 'all'
               ? 'bg-indigo-600 text-white'
               : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
@@ -352,7 +352,7 @@ export const PartiesPage: React.FC = () => {
         </button>
         <button
           onClick={() => setActiveTab('customer')}
-          className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+          className={`px-3.5 py-2 rounded-lg text-sm font-semibold transition-colors ${
             activeTab === 'customer'
               ? 'bg-indigo-600 text-white'
               : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
@@ -362,7 +362,7 @@ export const PartiesPage: React.FC = () => {
         </button>
         <button
           onClick={() => setActiveTab('supplier')}
-          className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+          className={`px-3.5 py-2 rounded-lg text-sm font-semibold transition-colors ${
             activeTab === 'supplier'
               ? 'bg-indigo-600 text-white'
               : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
@@ -382,7 +382,7 @@ export const PartiesPage: React.FC = () => {
         emptyTitle="No parties found"
         emptyDescription="Create a customer or supplier to start issuing invoices."
         emptyAction={
-          <Button size="sm" onClick={() => handleOpenAddModal('customer')} leftIcon={<Plus className="w-4 h-4" />}>
+          <Button size="md" onClick={() => handleOpenAddModal('customer')} leftIcon={<Plus className="w-4.5 h-4.5" />}>
             Add First Party
           </Button>
         }
@@ -492,12 +492,16 @@ export const PartiesPage: React.FC = () => {
             <Input
               label="Credit Limit (₹)"
               type="number"
+              placeholder="0 (Unlimited)"
+              helperText="Max unpaid balance allowed before warning or blocking credit."
               value={formData.credit_limit}
               onChange={(e) => setFormData({ ...formData, credit_limit: Number(e.target.value) })}
             />
             <Input
               label="Opening Balance (₹)"
               type="number"
+              placeholder="0.00"
+              helperText="Starting balance. Positive = Customer owes you (Receivable); Negative = You owe supplier (Payable)."
               value={formData.opening_balance}
               onChange={(e) => setFormData({ ...formData, opening_balance: Number(e.target.value) })}
               disabled={!!editingParty}
@@ -508,15 +512,15 @@ export const PartiesPage: React.FC = () => {
             <button
               type="button"
               onClick={downloadPartyTemplateCSV}
-              className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
+              className="text-sm font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
             >
               Download Sample CSV Template
             </button>
             <div className="flex items-center gap-2">
-              <Button type="button" variant="outline" size="sm" onClick={() => setIsModalOpen(false)}>
+              <Button type="button" variant="outline" size="md" onClick={() => setIsModalOpen(false)}>
                 Cancel
               </Button>
-              <Button type="submit" size="sm">
+              <Button type="submit" size="md">
                 {editingParty ? 'Save Changes' : 'Create Party'}
               </Button>
             </div>

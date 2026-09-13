@@ -4,7 +4,17 @@ export type InvoiceStatus = 'draft' | 'sent' | 'viewed' | 'partially_paid' | 'pa
 export type QuotationStatus = 'draft' | 'sent' | 'accepted' | 'rejected' | 'expired' | 'converted';
 export type PurchaseStatus = 'draft' | 'ordered' | 'received' | 'paid' | 'partially_paid' | 'cancelled';
 export type PaymentMethod = 'cash' | 'bank_transfer' | 'upi' | 'card' | 'cheque' | 'other';
-export type InventoryTransactionType = 'purchase' | 'sale' | 'sales_return' | 'purchase_return' | 'adjustment_in' | 'adjustment_out' | 'manual_update';
+export type ItemType = 'raw_material' | 'finished_good' | 'trading';
+export type InventoryTransactionType =
+  | 'purchase'
+  | 'sale'
+  | 'sales_return'
+  | 'purchase_return'
+  | 'adjustment_in'
+  | 'adjustment_out'
+  | 'manual_update'
+  | 'manufacturing_consumption'
+  | 'manufacturing_production';
 export type TemplateId = 'modern' | 'classic' | 'minimal' | 'professional' | 'compact';
 
 export interface Profile {
@@ -106,6 +116,7 @@ export interface ProductCategory {
 export interface Product {
   id: string;
   business_id: string;
+  item_type?: ItemType; // 'raw_material' (components: diodes, resistors, PCBs) | 'finished_good' (SMPS, chargers) | 'trading'
   category_id?: string;
   category_name?: string;
   name: string;
@@ -115,6 +126,9 @@ export interface Product {
   unit: string;
   selling_price: number;
   purchase_price: number;
+  last_purchase_price?: number; // Most recent purchase bill rate
+  avg_cost_price?: number; // Weighted average cost (WAC)
+  min_selling_price?: number; // Minimum floor price to protect margin
   gst_rate: number;
   tax_type: 'exclusive' | 'inclusive';
   cess_rate: number;
@@ -124,8 +138,82 @@ export interface Product {
   barcode?: string;
   image_url?: string;
   is_active: boolean;
+  bom_id?: string; // Linked Bill of Materials for finished goods
   created_at: string;
   updated_at: string;
+}
+
+export interface ProductMovementHistoryItem {
+  id: string;
+  date: string;
+  type:
+    | 'purchase'
+    | 'sale'
+    | 'manufacturing_consumption'
+    | 'manufacturing_production'
+    | 'adjustment_in'
+    | 'adjustment_out'
+    | 'manual_update'
+    | 'opening_stock'
+    | 'sales_return'
+    | 'purchase_return';
+  typeLabel: string;
+  quantity: number;
+  unit: string;
+  rate?: number;
+  partyName?: string;
+  referenceNumber?: string;
+  notes?: string;
+  balanceAfter: number;
+}
+
+export interface BOMItem {
+  component_id: string;
+  component_name: string;
+  quantity: number;
+  unit: string;
+  unit_cost: number;
+  total_cost: number;
+}
+
+export interface BOM {
+  id: string;
+  business_id: string;
+  product_id: string;
+  product_name: string;
+  items: BOMItem[];
+  labor_cost: number;
+  other_cost: number;
+  total_cost: number;
+  notes?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ProductionComponentConsumption {
+  component_id: string;
+  component_name: string;
+  quantity_consumed: number;
+  unit: string;
+  unit_cost: number;
+  total_cost: number;
+}
+
+export interface ProductionRun {
+  id: string;
+  business_id: string;
+  product_id: string;
+  product_name: string;
+  quantity_produced: number;
+  unit_cost: number;
+  total_cost: number;
+  components_consumed: ProductionComponentConsumption[];
+  labor_cost: number;
+  other_cost: number;
+  production_date: string;
+  batch_number?: string;
+  notes?: string;
+  created_at: string;
 }
 
 export interface InventoryTransaction {
@@ -207,6 +295,7 @@ export interface Invoice {
   template_id: TemplateId;
   qr_code_data?: string;
   quotation_id?: string;
+  show_payment_details?: boolean;
   
   items: InvoiceItem[];
   created_at: string;
@@ -269,11 +358,18 @@ export interface Quotation {
   updated_at: string;
 }
 
+export type PaymentType = 'party_to_business' | 'party_to_party';
+
 export interface Payment {
   id: string;
   business_id: string;
+  payment_type?: PaymentType;
   party_id: string;
   party_name?: string;
+  from_party_id?: string;
+  from_party_name?: string;
+  to_party_id?: string;
+  to_party_name?: string;
   invoice_id?: string;
   invoice_number?: string;
   payment_number?: string;

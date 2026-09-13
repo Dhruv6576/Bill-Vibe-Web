@@ -107,7 +107,7 @@ export const LoginPage: React.FC = () => {
 
           <div className="relative flex items-center justify-center">
             <div className="border-t border-slate-200 dark:border-slate-700 w-full" />
-            <span className="bg-white dark:bg-slate-900 px-3 text-[11px] text-slate-400 uppercase tracking-wider relative">
+            <span className="bg-white dark:bg-slate-900 px-3 text-xs font-semibold text-slate-400 uppercase tracking-wider relative">
               or email
             </span>
           </div>
@@ -125,6 +125,7 @@ export const LoginPage: React.FC = () => {
 
             <Button
               type="submit"
+              size="lg"
               className="w-full"
               isLoading={isLoading}
               rightIcon={<ArrowRight className="w-4 h-4" />}
@@ -137,7 +138,7 @@ export const LoginPage: React.FC = () => {
         <div className="text-center mt-6">
           <button
             onClick={() => navigate('/')}
-            className="text-xs text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 transition-colors cursor-pointer"
+            className="text-sm text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 transition-colors cursor-pointer"
           >
             ← Back to Homepage
           </button>

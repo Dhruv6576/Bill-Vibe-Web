@@ -138,7 +138,7 @@ export const QuotationsListPage: React.FC = () => {
           <span className="font-semibold text-slate-900 dark:text-slate-100 font-mono">
             {q.quotation_number}
           </span>
-          <span className="text-[10px] text-slate-400 block">{formatDate(q.quotation_date)}</span>
+          <span className="text-xs text-slate-400 block">{formatDate(q.quotation_date)}</span>
         </div>
       ),
     },
@@ -156,14 +156,14 @@ export const QuotationsListPage: React.FC = () => {
     {
       key: 'expiry_date',
       header: 'Valid Till',
-      render: (q) => <span className="text-xs text-slate-600 dark:text-slate-400">{formatDate(q.expiry_date)}</span>,
+      render: (q) => <span className="text-sm text-slate-600 dark:text-slate-400">{formatDate(q.expiry_date)}</span>,
     },
     {
       key: 'grand_total',
       header: 'Estimated Total',
       sortable: true,
       render: (q) => (
-        <span className="font-bold font-mono text-slate-900 dark:text-slate-100">
+        <span className="font-bold font-mono text-slate-900 dark:text-slate-100 text-sm">
           {formatINR(q.grand_total)}
         </span>
       ),
@@ -184,8 +184,8 @@ export const QuotationsListPage: React.FC = () => {
               variant="outline"
               size="sm"
               onClick={() => handleConvertToInvoice(q)}
-              className="text-xs text-indigo-600 h-7"
-              leftIcon={<Sparkles className="w-3 h-3" />}
+              className="text-xs font-semibold text-indigo-600"
+              leftIcon={<Sparkles className="w-3.5 h-3.5" />}
             >
               Convert to Invoice
             </Button>
@@ -194,9 +194,9 @@ export const QuotationsListPage: React.FC = () => {
             variant="ghost"
             size="sm"
             onClick={() => navigate(`/quotations/${q.id}`)}
-            className="p-1.5 h-7 text-slate-600"
+            className="text-slate-600"
           >
-            <Eye className="w-3.5 h-3.5" />
+            <Eye className="w-4 h-4" />
           </Button>
         </div>
       ),
@@ -208,19 +208,19 @@ export const QuotationsListPage: React.FC = () => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold font-display text-slate-900 dark:text-slate-100">
+          <h1 className="text-2xl sm:text-3xl font-bold font-display text-slate-900 dark:text-slate-100">
             Quotations & Estimates
           </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
             Create proposals, send estimates to clients and convert them to invoices with 1 click
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={handleExportCSV} leftIcon={<Download className="w-3.5 h-3.5" />}>
+        <div className="flex items-center gap-2.5">
+          <Button variant="outline" size="md" onClick={handleExportCSV} leftIcon={<Download className="w-4 h-4" />}>
             Export
           </Button>
-          <Button size="sm" onClick={() => navigate('/quotations/new')} leftIcon={<Plus className="w-4 h-4" />}>
+          <Button size="md" onClick={() => navigate('/quotations/new')} leftIcon={<Plus className="w-4.5 h-4.5" />}>
             Create Quotation
           </Button>
         </div>
@@ -230,7 +230,7 @@ export const QuotationsListPage: React.FC = () => {
       <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-2 overflow-x-auto">
         <button
           onClick={() => setStatusFilter('all')}
-          className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
+          className={`px-3.5 py-2 rounded-lg text-sm font-semibold whitespace-nowrap transition-colors ${
             statusFilter === 'all'
               ? 'bg-indigo-600 text-white'
               : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
@@ -240,7 +240,7 @@ export const QuotationsListPage: React.FC = () => {
         </button>
         <button
           onClick={() => setStatusFilter('sent')}
-          className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
+          className={`px-3.5 py-2 rounded-lg text-sm font-semibold whitespace-nowrap transition-colors ${
             statusFilter === 'sent'
               ? 'bg-indigo-600 text-white'
               : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
@@ -250,7 +250,7 @@ export const QuotationsListPage: React.FC = () => {
         </button>
         <button
           onClick={() => setStatusFilter('accepted')}
-          className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
+          className={`px-3.5 py-2 rounded-lg text-sm font-semibold whitespace-nowrap transition-colors ${
             statusFilter === 'accepted'
               ? 'bg-indigo-600 text-white'
               : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
@@ -260,7 +260,7 @@ export const QuotationsListPage: React.FC = () => {
         </button>
         <button
           onClick={() => setStatusFilter('converted')}
-          className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
+          className={`px-3.5 py-2 rounded-lg text-sm font-semibold whitespace-nowrap transition-colors ${
             statusFilter === 'converted'
               ? 'bg-indigo-600 text-white'
               : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
@@ -280,7 +280,7 @@ export const QuotationsListPage: React.FC = () => {
         emptyTitle="No quotations created"
         emptyDescription="Draft professional proposals and send them directly to prospective clients."
         emptyAction={
-          <Button size="sm" onClick={() => navigate('/quotations/new')} leftIcon={<Plus className="w-4 h-4" />}>
+          <Button size="md" onClick={() => navigate('/quotations/new')} leftIcon={<Plus className="w-4.5 h-4.5" />}>
             Create First Quotation
           </Button>
         }

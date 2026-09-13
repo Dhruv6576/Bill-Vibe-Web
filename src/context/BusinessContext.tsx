@@ -44,13 +44,37 @@ export const BusinessProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       try {
         const remote = await supabaseSync.pullBusinesses(user.id);
         if (remote && remote.length > 0) {
-          remote.forEach((b) => storageService.saveBusiness(b));
+          remote.forEach((b) => {
+            if (b && b.id) {
+              const biz = { ...b, owner_id: user.id };
+              storageService.saveBusiness(biz);
+            }
+          });
           const updatedList = storageService.getBusinesses(user.id);
-          setBusinesses(updatedList);
-          if (!activeId || !updatedList.some((b) => b.id === activeId)) {
-            const nextActive = updatedList[0].id;
-            setActiveBusinessIdState(nextActive);
-            storageService.setActiveBusinessId(nextActive);
+          if (updatedList.length > 0) {
+            setBusinesses(updatedList);
+            const nextActive = activeId && updatedList.some((b) => b.id === activeId)
+              ? activeId
+              : updatedList[0]?.id || '';
+            if (nextActive) {
+              setActiveBusinessIdState(nextActive);
+              storageService.setActiveBusinessId(nextActive);
+
+              // Pull all child entities for the active business to hydrate on new device
+              const fullData = await supabaseSync.pullFullBusinessData(nextActive);
+              if (
+                fullData.parties.length > 0 ||
+                fullData.products.length > 0 ||
+                fullData.invoices.length > 0 ||
+                fullData.payments.length > 0 ||
+                fullData.expenses.length > 0
+              ) {
+                storageService.importDatabaseBackup({
+                  business: updatedList.find((b) => b.id === nextActive) || updatedList[0],
+                  ...fullData,
+                }, user.id);
+              }
+            }
           }
         }
       } catch (err) {
@@ -98,6 +122,12 @@ export const BusinessProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     } as Business;
 
     const saved = storageService.saveBusiness(newBiz);
+    setActiveBusinessIdState(saved.id);
+    storageService.setActiveBusinessId(saved.id);
+    setBusinesses((prev) => {
+      const exists = prev.some((b) => b.id === saved.id);
+      return exists ? prev.map((b) => (b.id === saved.id ? saved : b)) : [...prev, saved];
+    });
     loadData();
     return saved;
   };
@@ -108,7 +138,7 @@ export const BusinessProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     if (!current) return null;
     const updated = { ...current, ...data, updated_at: new Date().toISOString() };
     storageService.saveBusiness(updated);
-    loadData();
+    setBusinesses((prev) => prev.map((b) => (b.id === updated.id ? updated : b)));
     return updated;
   };
 

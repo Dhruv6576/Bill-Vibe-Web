@@ -36,3 +36,20 @@ export function formatDate(dateString?: string, format: 'short' | 'long' = 'shor
   const year = date.getFullYear();
   return `${day}/${month}/${year}`;
 }
+
+/**
+ * Format party balance with clear business action:
+ * > 0 => "Name • To Receive: ₹ 276.00"
+ * < 0 => "Name • To Pay: ₹ 5,004.00"
+ * = 0 => "Name • Settled (₹ 0.00)"
+ */
+export function formatPartyBalanceLabel(name: string, balance: number = 0): string {
+  if (balance > 0) {
+    return `${name} (To Receive: ${formatINR(balance)})`;
+  } else if (balance < 0) {
+    return `${name} (To Pay: ${formatINR(Math.abs(balance))})`;
+  } else {
+    return `${name} (Settled: ₹ 0.00)`;
+  }
+}
+

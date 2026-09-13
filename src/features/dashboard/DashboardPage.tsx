@@ -107,6 +107,22 @@ export const DashboardPage: React.FC = () => {
     return months;
   }, [invoices, expenses]);
 
+  const revenueTrend = useMemo(() => {
+    if (invoices.length === 0) return undefined;
+    const currentMonth = chartData[5]?.sales || 0;
+    const lastMonth = chartData[4]?.sales || 0;
+    if (lastMonth === 0) {
+      if (currentMonth > 0) return { value: 100, isPositive: true, label: 'this month' };
+      return undefined;
+    }
+    const diff = ((currentMonth - lastMonth) / lastMonth) * 100;
+    return {
+      value: Math.abs(Math.round(diff * 10) / 10),
+      isPositive: diff >= 0,
+      label: 'vs last month',
+    };
+  }, [invoices, chartData]);
+
   const recentInvoices = invoices.slice(0, 5);
 
   const getStatusBadge = (status: string) => {
@@ -119,39 +135,37 @@ export const DashboardPage: React.FC = () => {
         return <Badge variant="info" dot>Sent</Badge>;
       case 'overdue':
         return <Badge variant="danger" dot>Overdue</Badge>;
-      case 'cancelled':
-        return <Badge variant="neutral">Cancelled</Badge>;
       default:
-        return <Badge variant="neutral">Draft</Badge>;
+        return <Badge variant="neutral">{status}</Badge>;
     }
   };
 
   return (
     <div className="space-y-6">
-      {/* Header & Quick Action Bar */}
+      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold font-display text-slate-900 dark:text-slate-100">
-            {activeBusiness?.name || 'Dashboard'}
+          <h1 className="text-2xl font-bold font-display text-slate-900 dark:text-slate-100 flex items-center gap-2">
+            <span>{activeBusiness?.name || 'Dashboard'}</span>
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            GST Overview & Financial Summary • {activeBusiness?.gstin || 'Unregistered'}
+            GST Compliance & Real-Time Financial Overview
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2.5">
           <Button
-            size="sm"
+            size="md"
             onClick={() => navigate('/invoices/new')}
-            leftIcon={<Plus className="w-4 h-4" />}
+            leftIcon={<Plus className="w-4.5 h-4.5" />}
           >
             Create Invoice
           </Button>
           <Button
             variant="outline"
-            size="sm"
+            size="md"
             onClick={() => navigate('/parties?action=new-customer')}
-            leftIcon={<Users className="w-4 h-4" />}
+            leftIcon={<Users className="w-4.5 h-4.5" />}
           >
             Add Party
           </Button>
@@ -166,7 +180,7 @@ export const DashboardPage: React.FC = () => {
           subValue={`${invoices.length} Invoices generated`}
           icon={<IndianRupee className="w-5 h-5" />}
           color="indigo"
-          trend={{ value: 18.4, isPositive: true, label: 'vs last month' }}
+          trend={revenueTrend}
           onClick={() => navigate('/invoices')}
         />
         <StatCard
@@ -199,62 +213,62 @@ export const DashboardPage: React.FC = () => {
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
         <button
           onClick={() => navigate('/invoices/new')}
-          className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-indigo-500 dark:hover:border-indigo-500 shadow-xs flex flex-col items-center justify-center gap-2 text-center group transition-all"
+          className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-indigo-500 dark:hover:border-indigo-500 shadow-xs flex flex-col items-center justify-center gap-2 text-center group transition-all"
         >
           <div className="p-2.5 rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-400 group-hover:scale-110 transition-transform">
-            <FileText className="w-4 h-4" />
+            <FileText className="w-5 h-5" />
           </div>
-          <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">New Invoice</span>
+          <span className="text-sm font-semibold text-slate-700 dark:text-slate-300">New Invoice</span>
         </button>
 
         <button
           onClick={() => navigate('/quotations/new')}
-          className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-purple-500 dark:hover:border-purple-500 shadow-xs flex flex-col items-center justify-center gap-2 text-center group transition-all"
+          className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-purple-500 dark:hover:border-purple-500 shadow-xs flex flex-col items-center justify-center gap-2 text-center group transition-all"
         >
           <div className="p-2.5 rounded-xl bg-purple-50 text-purple-600 dark:bg-purple-950/60 dark:text-purple-400 group-hover:scale-110 transition-transform">
-            <FileText className="w-4 h-4" />
+            <FileText className="w-5 h-5" />
           </div>
-          <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">Quotation</span>
+          <span className="text-sm font-semibold text-slate-700 dark:text-slate-300">Quotation</span>
         </button>
 
         <button
           onClick={() => navigate('/parties?action=new-customer')}
-          className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-emerald-500 dark:hover:border-emerald-500 shadow-xs flex flex-col items-center justify-center gap-2 text-center group transition-all"
+          className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-emerald-500 dark:hover:border-emerald-500 shadow-xs flex flex-col items-center justify-center gap-2 text-center group transition-all"
         >
           <div className="p-2.5 rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400 group-hover:scale-110 transition-transform">
-            <Users className="w-4 h-4" />
+            <Users className="w-5 h-5" />
           </div>
-          <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">Add Party</span>
+          <span className="text-sm font-semibold text-slate-700 dark:text-slate-300">Add Party</span>
         </button>
 
         <button
           onClick={() => navigate('/products?action=new')}
-          className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-amber-500 dark:hover:border-amber-500 shadow-xs flex flex-col items-center justify-center gap-2 text-center group transition-all"
+          className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-amber-500 dark:hover:border-amber-500 shadow-xs flex flex-col items-center justify-center gap-2 text-center group transition-all"
         >
           <div className="p-2.5 rounded-xl bg-amber-50 text-amber-600 dark:bg-amber-950/60 dark:text-amber-400 group-hover:scale-110 transition-transform">
-            <Package className="w-4 h-4" />
+            <Package className="w-5 h-5" />
           </div>
-          <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">Add Item</span>
+          <span className="text-sm font-semibold text-slate-700 dark:text-slate-300">Add Item</span>
         </button>
 
         <button
           onClick={() => navigate('/payments')}
-          className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-sky-500 dark:hover:border-sky-500 shadow-xs flex flex-col items-center justify-center gap-2 text-center group transition-all"
+          className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-sky-500 dark:hover:border-sky-500 shadow-xs flex flex-col items-center justify-center gap-2 text-center group transition-all"
         >
           <div className="p-2.5 rounded-xl bg-sky-50 text-sky-600 dark:bg-sky-950/60 dark:text-sky-400 group-hover:scale-110 transition-transform">
-            <CreditCard className="w-4 h-4" />
+            <CreditCard className="w-5 h-5" />
           </div>
-          <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">Payment</span>
+          <span className="text-sm font-semibold text-slate-700 dark:text-slate-300">Payment</span>
         </button>
 
         <button
           onClick={() => navigate('/expenses')}
-          className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-rose-500 dark:hover:border-rose-500 shadow-xs flex flex-col items-center justify-center gap-2 text-center group transition-all"
+          className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-rose-500 dark:hover:border-rose-500 shadow-xs flex flex-col items-center justify-center gap-2 text-center group transition-all"
         >
           <div className="p-2.5 rounded-xl bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400 group-hover:scale-110 transition-transform">
-            <Receipt className="w-4 h-4" />
+            <Receipt className="w-5 h-5" />
           </div>
-          <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">Expense</span>
+          <span className="text-sm font-semibold text-slate-700 dark:text-slate-300">Expense</span>
         </button>
       </div>
 
@@ -319,16 +333,18 @@ export const DashboardPage: React.FC = () => {
         <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-3xl p-6 shadow-xs space-y-4 flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
-              <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 text-amber-500" />
+              <h3 className="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                <AlertCircle className="w-4.5 h-4.5 text-amber-500" />
                 <span>Inventory Alerts</span>
               </h3>
-              <span className="text-xs font-semibold text-slate-400">{lowStockItems.length} Low items</span>
+              <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
+                {lowStockItems.length} Low items
+              </span>
             </div>
 
             <div className="mt-3 space-y-2.5">
               {lowStockItems.length === 0 ? (
-                <div className="py-8 text-center text-xs text-slate-400">
+                <div className="py-8 text-center text-sm text-slate-400">
                   <CheckCircle2 className="w-6 h-6 text-emerald-500 mx-auto mb-1.5" />
                   All products have sufficient stock.
                 </div>
@@ -337,11 +353,11 @@ export const DashboardPage: React.FC = () => {
                   <div
                     key={p.id}
                     onClick={() => navigate('/inventory')}
-                    className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/60 dark:border-slate-700/60 flex items-center justify-between cursor-pointer hover:border-amber-500/60 transition-colors"
+                    className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/60 dark:border-slate-700/60 flex items-center justify-between cursor-pointer hover:border-amber-500/60 transition-colors"
                   >
                     <div className="min-w-0 pr-2">
-                      <p className="text-xs font-medium text-slate-900 dark:text-slate-100 truncate">{p.name}</p>
-                      <p className="text-[10px] text-slate-400">Threshold: {p.low_stock_threshold} {p.unit}</p>
+                      <p className="text-sm font-medium text-slate-900 dark:text-slate-100 truncate">{p.name}</p>
+                      <p className="text-xs text-slate-400">Threshold: {p.low_stock_threshold} {p.unit}</p>
                     </div>
                     <Badge variant="danger" size="sm">
                       {p.current_stock} left
@@ -354,9 +370,9 @@ export const DashboardPage: React.FC = () => {
 
           <Button
             variant="outline"
-            size="sm"
+            size="md"
             onClick={() => navigate('/inventory')}
-            className="w-full text-xs"
+            className="w-full text-sm font-medium"
           >
             Manage Stock Ledger
           </Button>
@@ -367,31 +383,31 @@ export const DashboardPage: React.FC = () => {
       <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-3xl p-4 sm:p-6 shadow-xs space-y-4 w-full max-w-full overflow-hidden">
         <div className="flex items-center justify-between">
           <div>
-            <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">Recent Invoices</h3>
-            <p className="text-xs text-slate-500">Latest billing transactions</p>
+            <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100">Recent Invoices</h3>
+            <p className="text-sm text-slate-500">Latest billing transactions</p>
           </div>
           <Button
             variant="ghost"
             size="sm"
             onClick={() => navigate('/invoices')}
             rightIcon={<ArrowUpRight className="w-4 h-4" />}
-            className="text-xs text-indigo-600 dark:text-indigo-400"
+            className="text-sm font-semibold text-indigo-600 dark:text-indigo-400"
           >
             View All Invoices
           </Button>
         </div>
 
         <div className="w-full overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs min-w-[600px]">
+          <table className="w-full text-left border-collapse text-sm min-w-[600px]">
             <thead>
-              <tr className="border-b border-slate-100 dark:border-slate-800 text-slate-400 font-semibold uppercase">
-                <th className="py-3 px-2">Invoice #</th>
-                <th className="py-3 px-2">Customer</th>
-                <th className="py-3 px-2">Date</th>
-                <th className="py-3 px-2">GST Type</th>
-                <th className="py-3 px-2">Total Amount</th>
-                <th className="py-3 px-2">Balance Due</th>
-                <th className="py-3 px-2 text-right">Status</th>
+              <tr className="border-b border-slate-100 dark:border-slate-800 text-slate-400 font-semibold uppercase text-xs tracking-wider">
+                <th className="py-3.5 px-3">Invoice #</th>
+                <th className="py-3.5 px-3">Customer</th>
+                <th className="py-3.5 px-3">Date</th>
+                <th className="py-3.5 px-3">GST Type</th>
+                <th className="py-3.5 px-3">Total Amount</th>
+                <th className="py-3.5 px-3">Balance Due</th>
+                <th className="py-3.5 px-3 text-right">Status</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
@@ -401,26 +417,26 @@ export const DashboardPage: React.FC = () => {
                   onClick={() => navigate(`/invoices/${inv.id}`)}
                   className="hover:bg-slate-50 dark:hover:bg-slate-800/40 cursor-pointer transition-colors"
                 >
-                  <td className="py-3.5 px-2 font-semibold text-slate-900 dark:text-slate-100">
+                  <td className="py-3.5 px-3 font-semibold text-slate-900 dark:text-slate-100">
                     {inv.invoice_number}
                   </td>
-                  <td className="py-3.5 px-2">
+                  <td className="py-3.5 px-3">
                     <p className="font-medium text-slate-800 dark:text-slate-200">{inv.party_name}</p>
-                    <p className="text-[10px] text-slate-400">{inv.party_business_name || inv.party_phone}</p>
+                    <p className="text-xs text-slate-400">{inv.party_business_name || inv.party_phone}</p>
                   </td>
-                  <td className="py-3.5 px-2 text-slate-500">{formatDate(inv.invoice_date)}</td>
-                  <td className="py-3.5 px-2">
-                    <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                  <td className="py-3.5 px-3 text-slate-500">{formatDate(inv.invoice_date)}</td>
+                  <td className="py-3.5 px-3">
+                    <span className="text-xs font-mono px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
                       {inv.is_interstate ? 'IGST' : 'CGST+SGST'}
                     </span>
                   </td>
-                  <td className="py-3.5 px-2 font-semibold font-mono text-slate-900 dark:text-slate-100">
+                  <td className="py-3.5 px-3 font-semibold font-mono text-slate-900 dark:text-slate-100">
                     {formatINR(inv.grand_total)}
                   </td>
-                  <td className="py-3.5 px-2 font-mono text-slate-600 dark:text-slate-400">
+                  <td className="py-3.5 px-3 font-mono text-slate-600 dark:text-slate-400">
                     {formatINR(inv.balance_due)}
                   </td>
-                  <td className="py-3.5 px-2 text-right">{getStatusBadge(inv.status)}</td>
+                  <td className="py-3.5 px-3 text-right">{getStatusBadge(inv.status)}</td>
                 </tr>
               ))}
             </tbody>

@@ -11,6 +11,7 @@ import {
   CheckCircle2,
   Clock,
   Ban,
+  RotateCcw,
 } from 'lucide-react';
 import { useBusiness } from '../../context/BusinessContext';
 import { storageService } from '../../services/storageService';
@@ -75,6 +76,18 @@ export const InvoicesListPage: React.FC = () => {
     }
   };
 
+  const handleToggleStatus = (invoice: Invoice) => {
+    const isCurrentlyPaid = invoice.status === 'paid';
+    const target = isCurrentlyPaid ? 'unpaid' : 'paid';
+    storageService.toggleInvoicePaymentStatus(invoice.id, target);
+    setInvoices(storageService.getInvoices(activeBusinessId));
+    showToast({
+      type: isCurrentlyPaid ? 'info' : 'success',
+      title: isCurrentlyPaid ? 'Marked as Unpaid' : 'Marked as Paid',
+      message: `Invoice ${invoice.invoice_number} is now marked as ${isCurrentlyPaid ? 'Unpaid' : 'Paid'}.`,
+    });
+  };
+
   const columns: Column<Invoice>[] = [
     {
       key: 'invoice_number',
@@ -85,7 +98,7 @@ export const InvoicesListPage: React.FC = () => {
           <span className="font-semibold text-slate-900 dark:text-slate-100 font-mono">
             {i.invoice_number}
           </span>
-          <span className="text-[10px] text-slate-400 block">{formatDate(i.invoice_date)}</span>
+          <span className="text-xs text-slate-400 block">{formatDate(i.invoice_date)}</span>
         </div>
       ),
     },
@@ -104,7 +117,7 @@ export const InvoicesListPage: React.FC = () => {
       key: 'due_date',
       header: 'Due Date',
       render: (i) => (
-        <span className="text-xs text-slate-600 dark:text-slate-400">{formatDate(i.due_date)}</span>
+        <span className="text-sm text-slate-600 dark:text-slate-400">{formatDate(i.due_date)}</span>
       ),
     },
     {
@@ -117,11 +130,11 @@ export const InvoicesListPage: React.FC = () => {
             {formatINR(i.grand_total)}
           </span>
           {i.balance_due > 0 ? (
-            <span className="text-[10px] text-rose-500 font-mono block">
+            <span className="text-xs font-semibold text-rose-500 font-mono block">
               Due: {formatINR(i.balance_due)}
             </span>
           ) : (
-            <span className="text-[10px] text-emerald-600 block">Fully Paid</span>
+            <span className="text-xs font-semibold text-emerald-600 block">Fully Paid</span>
           )}
         </div>
       ),
@@ -136,15 +149,36 @@ export const InvoicesListPage: React.FC = () => {
       header: 'Actions',
       className: 'text-right',
       render: (i) => (
-        <div className="flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
+          {i.status === 'paid' ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => handleToggleStatus(i)}
+              title="Mark as Unpaid"
+              className="text-amber-600 hover:text-amber-700 hover:bg-amber-50 dark:hover:bg-amber-950/40 p-1.5"
+            >
+              <RotateCcw className="w-4 h-4" />
+            </Button>
+          ) : i.status !== 'cancelled' ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => handleToggleStatus(i)}
+              title="Mark as Paid"
+              className="text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 p-1.5"
+            >
+              <CheckCircle2 className="w-4 h-4" />
+            </Button>
+          ) : null}
           <Button
             variant="ghost"
             size="sm"
             onClick={() => navigate(`/invoices/${i.id}`)}
-            className="p-1.5 h-7 text-indigo-600"
             title="View Details"
+            className="p-1.5"
           >
-            <Eye className="w-3.5 h-3.5" />
+            <Eye className="w-4 h-4" />
           </Button>
         </div>
       ),
@@ -156,19 +190,19 @@ export const InvoicesListPage: React.FC = () => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold font-display text-slate-900 dark:text-slate-100">
+          <h1 className="text-2xl sm:text-3xl font-bold font-display text-slate-900 dark:text-slate-100">
             Invoices
           </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
             Create, track and manage your Indian GST compliant tax invoices
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={handleExportCSV} leftIcon={<Download className="w-3.5 h-3.5" />}>
+        <div className="flex items-center gap-2.5">
+          <Button variant="outline" size="md" onClick={handleExportCSV} leftIcon={<Download className="w-4 h-4" />}>
             Export
           </Button>
-          <Button size="sm" onClick={() => navigate('/invoices/new')} leftIcon={<Plus className="w-4 h-4" />}>
+          <Button size="md" onClick={() => navigate('/invoices/new')} leftIcon={<Plus className="w-4.5 h-4.5" />}>
             Create Invoice
           </Button>
         </div>
@@ -178,7 +212,7 @@ export const InvoicesListPage: React.FC = () => {
       <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-2 overflow-x-auto">
         <button
           onClick={() => setStatusFilter('all')}
-          className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
+          className={`px-3.5 py-2 rounded-lg text-sm font-semibold whitespace-nowrap transition-colors ${
             statusFilter === 'all'
               ? 'bg-indigo-600 text-white'
               : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
@@ -188,7 +222,7 @@ export const InvoicesListPage: React.FC = () => {
         </button>
         <button
           onClick={() => setStatusFilter('unpaid')}
-          className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
+          className={`px-3.5 py-2 rounded-lg text-sm font-semibold whitespace-nowrap transition-colors ${
             statusFilter === 'unpaid'
               ? 'bg-indigo-600 text-white'
               : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
@@ -198,7 +232,7 @@ export const InvoicesListPage: React.FC = () => {
         </button>
         <button
           onClick={() => setStatusFilter('paid')}
-          className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
+          className={`px-3.5 py-2 rounded-lg text-sm font-semibold whitespace-nowrap transition-colors ${
             statusFilter === 'paid'
               ? 'bg-indigo-600 text-white'
               : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
@@ -208,7 +242,7 @@ export const InvoicesListPage: React.FC = () => {
         </button>
         <button
           onClick={() => setStatusFilter('draft')}
-          className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
+          className={`px-3.5 py-2 rounded-lg text-sm font-semibold whitespace-nowrap transition-colors ${
             statusFilter === 'draft'
               ? 'bg-indigo-600 text-white'
               : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
@@ -228,7 +262,7 @@ export const InvoicesListPage: React.FC = () => {
         emptyTitle="No invoices created yet"
         emptyDescription="Start creating professional GST invoices and receive fast UPI payments."
         emptyAction={
-          <Button size="sm" onClick={() => navigate('/invoices/new')} leftIcon={<Plus className="w-4 h-4" />}>
+          <Button size="md" onClick={() => navigate('/invoices/new')} leftIcon={<Plus className="w-4.5 h-4.5" />}>
             Create First Invoice
           </Button>
         }

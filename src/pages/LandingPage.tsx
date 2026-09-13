@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Zap,
@@ -21,16 +21,15 @@ import { calculateInvoiceTotals } from '../utils/gstEngine';
 import { formatINR } from '../utils/currency';
 import { numberToWordsINR } from '../utils/numberToWords';
 import { useTheme } from '../context/ThemeContext';
+import { useAuth } from '../context/AuthContext';
+import { useBusiness } from '../context/BusinessContext';
+import { AppSkeletonLoader } from '../components/feedback/AppSkeletonLoader';
 
 export const LandingPage: React.FC = () => {
   const navigate = useNavigate();
   const { isDark, setTheme, theme } = useTheme();
-
-  const toggleTheme = () => {
-    if (theme === 'dark') setTheme('light');
-    else if (theme === 'light') setTheme('dark');
-    else setTheme(isDark ? 'light' : 'dark');
-  };
+  const { isAuthenticated, isLoading: isAuthLoading } = useAuth();
+  const { businesses, isLoading: isBusinessLoading } = useBusiness();
 
   // Interactive Live Calculator demo state
   const [calcQty, setCalcQty] = useState(2);
@@ -38,6 +37,27 @@ export const LandingPage: React.FC = () => {
   const [calcGst, setCalcGst] = useState(18);
   const [calcInterstate, setCalcInterstate] = useState(false);
   const [calcDiscount, setCalcDiscount] = useState(5);
+  const [openFaq, setOpenFaq] = useState<number | null>(0);
+
+  useEffect(() => {
+    if (!isAuthLoading && isAuthenticated) {
+      if (!isBusinessLoading && businesses.length === 0) {
+        navigate('/onboarding', { replace: true });
+      } else if (!isBusinessLoading && businesses.length > 0) {
+        navigate('/dashboard', { replace: true });
+      }
+    }
+  }, [isAuthenticated, isAuthLoading, isBusinessLoading, businesses.length, navigate]);
+
+  if (isAuthenticated) {
+    return <AppSkeletonLoader />;
+  }
+
+  const toggleTheme = () => {
+    if (theme === 'dark') setTheme('light');
+    else if (theme === 'light') setTheme('dark');
+    else setTheme(isDark ? 'light' : 'dark');
+  };
 
   const sampleItems = [
     {
@@ -64,8 +84,6 @@ export const LandingPage: React.FC = () => {
     0,
     calcInterstate
   );
-
-  const [openFaq, setOpenFaq] = useState<number | null>(0);
 
   const faqs = [
     {

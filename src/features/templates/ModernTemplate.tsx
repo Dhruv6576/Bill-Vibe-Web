@@ -11,6 +11,16 @@ export interface TemplateProps {
 
 export const ModernTemplate: React.FC<TemplateProps> = ({ invoice, business }) => {
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
+  const [sigError, setSigError] = useState(false);
+  const [logoError, setLogoError] = useState(false);
+
+  useEffect(() => {
+    setSigError(false);
+  }, [business.signature_url]);
+
+  useEffect(() => {
+    setLogoError(false);
+  }, [business.logo_url]);
 
   useEffect(() => {
     const makeQR = async () => {
@@ -39,6 +49,16 @@ export const ModernTemplate: React.FC<TemplateProps> = ({ invoice, business }) =
       {/* Header: Business & Invoice Meta */}
       <div className="flex justify-between items-start border-b-2 border-indigo-600 pb-5">
         <div className="space-y-1.5 max-w-sm">
+          {business.logo_url && !logoError && (
+            <img
+              src={business.logo_url}
+              alt={business.name}
+              crossOrigin="anonymous"
+              onError={() => setLogoError(true)}
+              className="max-h-12 max-w-[160px] object-contain mb-1 mix-blend-multiply"
+              style={{ mixBlendMode: 'multiply' }}
+            />
+          )}
           <h2 className="text-2xl font-bold text-slate-900 font-display uppercase tracking-tight">
             {business.name}
           </h2>
@@ -86,7 +106,7 @@ export const ModernTemplate: React.FC<TemplateProps> = ({ invoice, business }) =
       </div>
 
       {/* Bill To & Status Section */}
-      <div className="grid grid-cols-2 gap-6 bg-slate-50/80 p-4 rounded-xl border border-slate-200">
+      <div className="grid grid-cols-2 gap-6 bg-slate-50 p-4 rounded-xl border border-slate-200">
         <div>
           <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
             Billed To (Customer)
@@ -114,8 +134,24 @@ export const ModernTemplate: React.FC<TemplateProps> = ({ invoice, business }) =
           <p className="text-xs font-semibold text-slate-800">
             Terms: {business.default_payment_terms || 'Due on Receipt'}
           </p>
-          <div className="mt-2 inline-block px-3 py-1 rounded text-xs font-bold uppercase tracking-wider bg-indigo-600 text-white shadow-xs">
-            {invoice.status}
+          <div
+            className={`mt-2 inline-block px-3 py-1 rounded text-xs font-bold uppercase tracking-wider text-white shadow-xs ${
+              invoice.status === 'paid'
+                ? 'bg-emerald-600'
+                : invoice.status === 'partially_paid'
+                ? 'bg-amber-500'
+                : invoice.status === 'overdue'
+                ? 'bg-rose-600'
+                : 'bg-indigo-600'
+            }`}
+          >
+            {invoice.status === 'paid'
+              ? 'PAID'
+              : invoice.status === 'partially_paid'
+              ? 'PARTIAL'
+              : invoice.status === 'sent'
+              ? 'UNPAID'
+              : invoice.status}
           </div>
           {invoice.balance_due > 0 ? (
             <p className="text-rose-600 font-bold font-mono text-xs mt-1.5">
@@ -151,7 +187,7 @@ export const ModernTemplate: React.FC<TemplateProps> = ({ invoice, business }) =
           </thead>
           <tbody className="divide-y divide-slate-200">
             {invoice.items.map((item, idx) => (
-              <tr key={idx} className={idx % 2 === 0 ? 'bg-white' : 'bg-slate-50/50'}>
+              <tr key={idx} className={idx % 2 === 0 ? 'bg-white' : 'bg-slate-50'}>
                 <td className="py-2.5 px-3 font-medium text-slate-500">{idx + 1}</td>
                 <td className="py-2.5 px-3">
                   <p className="font-bold text-slate-900">{item.name}</p>
@@ -202,7 +238,7 @@ export const ModernTemplate: React.FC<TemplateProps> = ({ invoice, business }) =
             </p>
           </div>
 
-          <div className="p-3.5 rounded-xl bg-slate-50/90 border border-slate-200 flex items-start gap-4">
+          <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex items-start gap-4">
             <div className="flex-1 space-y-1 text-xs text-slate-600">
               <span className="font-bold text-slate-900 uppercase block text-xs mb-1">
                 Bank & Payment Details
@@ -315,11 +351,14 @@ export const ModernTemplate: React.FC<TemplateProps> = ({ invoice, business }) =
         <div className="text-right space-y-2">
           <p className="text-xs font-bold text-slate-800">For {business.name}</p>
           <div className="flex flex-col items-end justify-end">
-            {business.signature_url ? (
+            {business.signature_url && !sigError ? (
               <img
                 src={business.signature_url}
                 alt="Authorized Signature"
-                className="max-h-12 max-w-[150px] object-contain mb-1"
+                crossOrigin="anonymous"
+                onError={() => setSigError(true)}
+                className="max-h-12 max-w-[150px] object-contain mb-1 mix-blend-multiply"
+                style={{ mixBlendMode: 'multiply' }}
               />
             ) : (
               <div className="h-10" />

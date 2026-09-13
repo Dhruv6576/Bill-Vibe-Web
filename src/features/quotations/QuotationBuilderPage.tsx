@@ -6,6 +6,7 @@ import {
   Save,
   ArrowLeft,
   Users,
+  AlertTriangle,
 } from 'lucide-react';
 import { useBusiness } from '../../context/BusinessContext';
 import { storageService } from '../../services/storageService';
@@ -47,19 +48,20 @@ export const QuotationBuilderPage: React.FC = () => {
 
   const [items, setItems] = useState<QuotationItem[]>([
     {
-      name: products[0]?.name || 'Standard Service Package',
+      product_id: products[0]?.id || '',
+      name: products[0]?.name || '12V 5A Industrial Power Supply (SMPS)',
       description: products[0]?.description || '',
-      hsn_code: products[0]?.hsn_code || '998311',
-      quantity: 1,
+      hsn_code: products[0]?.hsn_code || '85044090',
+      quantity: 10,
       unit: products[0]?.unit || 'PCS',
-      rate: products[0]?.selling_price || 15000,
+      rate: products[0]?.selling_price || 620,
       discount_percent: 0,
-      taxable_amount: products[0]?.selling_price || 15000,
+      taxable_amount: (products[0]?.selling_price || 620) * 10,
       gst_rate: products[0]?.gst_rate || 18,
       cgst_amount: 0,
       sgst_amount: 0,
       igst_amount: 0,
-      total: products[0]?.selling_price || 15000,
+      total: (products[0]?.selling_price || 620) * 10,
     },
   ]);
 
@@ -95,24 +97,50 @@ export const QuotationBuilderPage: React.FC = () => {
   }, [computedItems]);
 
   const handleAddItem = () => {
+    const firstProd = products[0];
     setItems((prev) => [
       ...prev,
       {
-        name: '',
-        description: '',
-        hsn_code: '',
+        product_id: firstProd?.id || '',
+        name: firstProd?.name || '',
+        description: firstProd?.description || '',
+        hsn_code: firstProd?.hsn_code || '',
         quantity: 1,
-        unit: 'PCS',
-        rate: 0,
+        unit: firstProd?.unit || 'PCS',
+        rate: firstProd?.selling_price || 0,
         discount_percent: 0,
         taxable_amount: 0,
-        gst_rate: 18,
+        gst_rate: firstProd?.gst_rate || 18,
         cgst_amount: 0,
         sgst_amount: 0,
         igst_amount: 0,
         total: 0,
       },
     ]);
+  };
+
+  const handleRemoveItem = (index: number) => {
+    if (items.length <= 1) return;
+    setItems((prev) => prev.filter((_, idx) => idx !== index));
+  };
+
+  const handleSelectProductForItem = (index: number, productId: string) => {
+    const prod = products.find((p) => p.id === productId);
+    if (!prod) return;
+    setItems((prev) => {
+      const copy = [...prev];
+      copy[index] = {
+        ...copy[index],
+        product_id: prod.id,
+        name: prod.name,
+        description: prod.description || '',
+        hsn_code: prod.hsn_code || '',
+        unit: prod.unit,
+        rate: prod.selling_price,
+        gst_rate: prod.gst_rate,
+      };
+      return copy;
+    });
   };
 
   const handleUpdateItem = (index: number, field: keyof QuotationItem, val: any) => {
@@ -258,41 +286,127 @@ export const QuotationBuilderPage: React.FC = () => {
           </Button>
         </div>
 
-        <div className="space-y-3">
-          {items.map((item, idx) => (
-            <div key={idx} className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 space-y-3">
-              <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-                <div className="sm:col-span-2">
+        <div className="space-y-4">
+          {items.map((item, idx) => {
+            const linkedProduct = products.find((p) => p.id === item.product_id);
+            const cost = linkedProduct?.avg_cost_price ?? linkedProduct?.purchase_price ?? 0;
+            const currentRate = Number(item.rate || 0);
+            const isLoss = Boolean(linkedProduct && currentRate > 0 && currentRate < cost);
+            const isBelowFloor = Boolean(linkedProduct?.min_selling_price && currentRate > 0 && currentRate < linkedProduct.min_selling_price);
+            const marginPct = currentRate > 0 && cost > 0 ? Math.round(((currentRate - cost) / currentRate) * 100) : 0;
+
+            return (
+              <div
+                key={idx}
+                className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-700/80 space-y-3 relative group"
+              >
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-bold text-slate-500">Item #{idx + 1}</span>
+                    {linkedProduct?.item_type && (
+                      <span
+                        className={`text-[10px] font-bold px-1.5 py-0.5 rounded uppercase tracking-wider ${
+                          linkedProduct.item_type === 'finished_good'
+                            ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
+                            : 'bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300'
+                        }`}
+                      >
+                        {linkedProduct.item_type === 'finished_good' ? 'Manufactured Good' : 'Component'}
+                      </span>
+                    )}
+                  </div>
+                  {items.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveItem(idx)}
+                      className="text-slate-400 hover:text-rose-500 p-1 transition-colors"
+                      title="Remove item"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
+
+                {products.length > 0 && (
+                  <Select
+                    label="Auto-fill from Catalog"
+                    value={item.product_id || ''}
+                    onChange={(e) => handleSelectProductForItem(idx, e.target.value)}
+                    options={[
+                      { value: '', label: '-- Select Item to Auto-populate --' },
+                      ...products.map((p) => ({
+                        value: p.id,
+                        label: `${p.name} (Sell: ₹${p.selling_price} | Cost: ₹${p.avg_cost_price || p.purchase_price})`,
+                      })),
+                    ]}
+                  />
+                )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                  <div className="sm:col-span-2">
+                    <Input
+                      label="Item / Product Name"
+                      value={item.name}
+                      onChange={(e) => handleUpdateItem(idx, 'name', e.target.value)}
+                      required
+                    />
+                  </div>
                   <Input
-                    label="Item / Service Name"
-                    value={item.name}
-                    onChange={(e) => handleUpdateItem(idx, 'name', e.target.value)}
-                    required
+                    label={`Quantity (${item.unit || 'PCS'})`}
+                    type="number"
+                    min="1"
+                    value={item.quantity}
+                    onChange={(e) => handleUpdateItem(idx, 'quantity', Number(e.target.value))}
+                  />
+                  <Input
+                    label="Quoted Unit Rate (₹)"
+                    type="number"
+                    value={item.rate}
+                    onChange={(e) => handleUpdateItem(idx, 'rate', Number(e.target.value))}
                   />
                 </div>
-                <Input
-                  label="Quantity"
-                  type="number"
-                  min="1"
-                  value={item.quantity}
-                  onChange={(e) => handleUpdateItem(idx, 'quantity', Number(e.target.value))}
-                />
-                <Input
-                  label="Rate (₹)"
-                  type="number"
-                  value={item.rate}
-                  onChange={(e) => handleUpdateItem(idx, 'rate', Number(e.target.value))}
-                />
-              </div>
 
-              <div className="flex justify-between items-center text-xs text-slate-500 pt-1 border-t border-slate-200">
-                <span>GST Rate: {item.gst_rate}%</span>
-                <span className="font-semibold text-slate-900 dark:text-slate-100 font-mono">
-                  Line Total: {formatINR(item.total || item.quantity * item.rate * 1.18)}
-                </span>
+                {/* Cost Rate & Profit Margin Protection */}
+                {linkedProduct && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 p-2 rounded-xl text-xs bg-slate-100/80 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700">
+                    <div className="flex items-center gap-2">
+                      <span className="text-slate-500 font-medium">
+                        Unit Cost (WAC): <span className="font-mono font-semibold text-slate-800 dark:text-slate-200">{formatINR(cost)}</span>
+                      </span>
+                      {linkedProduct.min_selling_price && linkedProduct.min_selling_price > 0 ? (
+                        <span className="text-slate-400 font-mono">
+                          • Floor: {formatINR(linkedProduct.min_selling_price)}
+                        </span>
+                      ) : null}
+                    </div>
+
+                    <div className="flex items-center gap-1.5">
+                      {isLoss ? (
+                        <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-md bg-rose-100 text-rose-700 dark:bg-rose-950/80 dark:text-rose-400 border border-rose-200">
+                          <AlertTriangle className="w-3 h-3" /> Below Cost (-{Math.abs(marginPct)}% Loss)
+                        </span>
+                      ) : isBelowFloor ? (
+                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-md bg-amber-100 text-amber-700 dark:bg-amber-950/80 dark:text-amber-400 border border-amber-200">
+                          <AlertTriangle className="w-3 h-3" /> Below Target Floor (+{marginPct}%)
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-700 dark:bg-emerald-950/80 dark:text-emerald-400 border border-emerald-200">
+                          Profit Margin: +{marginPct}%
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                <div className="flex justify-between items-center text-xs text-slate-500 pt-1 border-t border-slate-200 dark:border-slate-700">
+                  <span>GST Rate: {item.gst_rate}%</span>
+                  <span className="font-semibold text-slate-900 dark:text-slate-100 font-mono">
+                    Line Total: {formatINR(item.total || item.quantity * item.rate * (1 + (item.gst_rate || 0) / 100))}
+                  </span>
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
 
         {/* Totals Summary */}

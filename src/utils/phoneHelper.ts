@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Formats Indian Phone Numbers to +91 XXXXX XXXXX standard format.
  * Accepts only numbers and auto-formats as the user types.
  */

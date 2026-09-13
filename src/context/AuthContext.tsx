@@ -34,7 +34,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
               created_at: session.user.created_at,
             };
             setUser(profileData);
+            storageService.setCurrentUser(profileData);
             supabaseSync.syncProfile(profileData);
+            storageService.getBusinesses(profileData.id);
           } else {
             // Default demo session
             setUser(storageService.getCurrentUser());
@@ -50,7 +52,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
               created_at: session.user.created_at,
             };
             setUser(profileData);
+            storageService.setCurrentUser(profileData);
             supabaseSync.syncProfile(profileData);
+            storageService.getBusinesses(profileData.id);
           } else {
               setUser(null);
             }

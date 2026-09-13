@@ -15,33 +15,39 @@ import { PartiesPage } from '../features/parties/PartiesPage';
 import { PartyDetailPage } from '../features/parties/PartyDetailPage';
 import { ProductsPage } from '../features/products/ProductsPage';
 import { InventoryPage } from '../features/inventory/InventoryPage';
+import { ManufacturingPage } from '../features/manufacturing/ManufacturingPage';
 import { PurchasesPage } from '../features/purchases/PurchasesPage';
 import { PaymentsPage } from '../features/payments/PaymentsPage';
 import { ExpensesPage } from '../features/expenses/ExpensesPage';
 import { ReturnsPage } from '../features/returns/ReturnsPage';
 import { ReportsPage } from '../features/reports/ReportsPage';
 import { SettingsPage } from '../features/settings/SettingsPage';
+import { RouteErrorBoundary } from '../components/feedback/RouteErrorBoundary';
 
 export const router = createBrowserRouter([
   // Public Marketing Landing Page
   {
     path: '/',
     element: <LandingPage />,
+    errorElement: <RouteErrorBoundary />,
   },
   // Public Auth
   {
     path: '/login',
     element: <LoginPage />,
+    errorElement: <RouteErrorBoundary />,
   },
   // Business Onboarding Wizard
   {
     path: '/onboarding',
     element: <OnboardingPage />,
+    errorElement: <RouteErrorBoundary />,
   },
   // Main Authenticated SaaS App (Wrapped with AppLayout, Sidebar, Navbar, Guards)
   {
     path: '/',
     element: <AppLayout />,
+    errorElement: <RouteErrorBoundary />,
     children: [
       {
         path: 'dashboard',
@@ -94,6 +100,11 @@ export const router = createBrowserRouter([
       {
         path: 'inventory',
         element: <InventoryPage />,
+      },
+      // Manufacturing & Assembly
+      {
+        path: 'manufacturing',
+        element: <ManufacturingPage />,
       },
       // Purchases
       {

@@ -16,6 +16,7 @@ import {
   Settings,
   X,
   FileSpreadsheet,
+  Cpu,
 } from 'lucide-react';
 import { clsx } from 'clsx';
 
@@ -25,9 +26,10 @@ export const MobileNav: React.FC = () => {
 
   const moreItems = [
     { name: 'Quotations', path: '/quotations', icon: FileSpreadsheet },
-    { name: 'Products & Items', path: '/products', icon: Package },
+    { name: 'Products & Components', path: '/products', icon: Package },
     { name: 'Stock & Inventory', path: '/inventory', icon: Boxes },
-    { name: 'Purchases', path: '/purchases', icon: ShoppingCart },
+    { name: 'Manufacturing & BOM', path: '/manufacturing', icon: Cpu },
+    { name: 'Purchases (Raw Stock)', path: '/purchases', icon: ShoppingCart },
     { name: 'Payments', path: '/payments', icon: CreditCard },
     { name: 'Expenses', path: '/expenses', icon: Receipt },
     { name: 'Returns & Credit Notes', path: '/returns', icon: RotateCcw },
@@ -43,7 +45,7 @@ export const MobileNav: React.FC = () => {
           to="/dashboard"
           className={({ isActive }) =>
             clsx(
-              'flex flex-col items-center justify-center gap-1 w-14 py-1 text-[10px] font-medium transition-colors',
+              'flex flex-col items-center justify-center gap-1 w-14 py-1 text-xs font-medium transition-colors',
               isActive ? 'text-indigo-600 dark:text-indigo-400 font-semibold' : 'text-slate-500 dark:text-slate-400'
             )
           }
@@ -56,7 +58,7 @@ export const MobileNav: React.FC = () => {
           to="/invoices"
           className={({ isActive }) =>
             clsx(
-              'flex flex-col items-center justify-center gap-1 w-14 py-1 text-[10px] font-medium transition-colors',
+              'flex flex-col items-center justify-center gap-1 w-14 py-1 text-xs font-medium transition-colors',
               isActive ? 'text-indigo-600 dark:text-indigo-400 font-semibold' : 'text-slate-500 dark:text-slate-400'
             )
           }
@@ -77,7 +79,7 @@ export const MobileNav: React.FC = () => {
           to="/parties"
           className={({ isActive }) =>
             clsx(
-              'flex flex-col items-center justify-center gap-1 w-14 py-1 text-[10px] font-medium transition-colors',
+              'flex flex-col items-center justify-center gap-1 w-14 py-1 text-xs font-medium transition-colors',
               isActive ? 'text-indigo-600 dark:text-indigo-400 font-semibold' : 'text-slate-500 dark:text-slate-400'
             )
           }
@@ -88,7 +90,7 @@ export const MobileNav: React.FC = () => {
 
         <button
           onClick={() => setIsMenuOpen(true)}
-          className="flex flex-col items-center justify-center gap-1 w-14 py-1 text-[10px] font-medium text-slate-500 dark:text-slate-400"
+          className="flex flex-col items-center justify-center gap-1 w-14 py-1 text-xs font-medium text-slate-500 dark:text-slate-400"
         >
           <Menu className="w-5 h-5" />
           <span>Menu</span>
@@ -121,7 +123,7 @@ export const MobileNav: React.FC = () => {
                       onClick={() => setIsMenuOpen(false)}
                       className={({ isActive }) =>
                         clsx(
-                          'flex items-center gap-3 px-3.5 py-3 rounded-xl text-xs font-medium transition-colors',
+                          'flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-medium transition-colors',
                           isActive
                             ? 'bg-indigo-50 text-indigo-600 font-semibold dark:bg-indigo-950/60 dark:text-indigo-400'
                             : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
@@ -137,7 +139,7 @@ export const MobileNav: React.FC = () => {
             </div>
 
             <div className="pt-4 border-t border-slate-100 dark:border-slate-800 text-center">
-              <span className="text-[11px] text-slate-400">BillVibe v1.0.0 • Mobile Suite</span>
+              <span className="text-xs text-slate-400">BillVibe v1.0.0 • Mobile Suite</span>
             </div>
           </div>
         </div>

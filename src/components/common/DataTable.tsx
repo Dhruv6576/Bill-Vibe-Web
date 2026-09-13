@@ -124,7 +124,7 @@ export function DataTable<T extends { id?: string | number }>({
               leftIcon={<Search className="w-4 h-4" />}
             />
           </div>
-          <div className="text-xs text-slate-500 dark:text-slate-400 font-medium shrink-0">
+          <div className="text-sm text-slate-500 dark:text-slate-400 font-medium shrink-0">
             Total: <span className="text-slate-900 dark:text-slate-100 font-semibold">{sortedData.length}</span>
           </div>
         </div>
@@ -204,7 +204,7 @@ export function DataTable<T extends { id?: string | number }>({
                 renderMobileCard(item)
               ) : (
                 columns.map((col) => (
-                  <div key={col.key} className="flex justify-between items-center text-xs">
+                  <div key={col.key} className="flex justify-between items-center text-sm">
                     <span className="font-medium text-slate-500 dark:text-slate-400">{col.header}:</span>
                     <span className="font-semibold text-slate-800 dark:text-slate-200 text-right">
                       {col.render ? col.render(item) : (item as any)[col.key] ?? '-'}
@@ -219,7 +219,7 @@ export function DataTable<T extends { id?: string | number }>({
 
       {/* Pagination Bar */}
       {totalPages > 1 && (
-        <div className="flex items-center justify-between pt-2 px-1 text-xs text-slate-500 dark:text-slate-400">
+        <div className="flex items-center justify-between pt-2 px-1 text-sm text-slate-500 dark:text-slate-400">
           <div>
             Showing <span className="font-medium">{(currentPage - 1) * itemsPerPage + 1}</span> to{' '}
             <span className="font-medium">{Math.min(currentPage * itemsPerPage, sortedData.length)}</span> of{' '}

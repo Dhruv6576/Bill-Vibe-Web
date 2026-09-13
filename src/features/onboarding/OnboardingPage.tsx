@@ -180,7 +180,7 @@ export const OnboardingPage: React.FC = () => {
                   >
                     {isCompleted ? <CheckCircle2 className="w-5 h-5" /> : <Icon className="w-4 h-4" />}
                   </div>
-                  <span className={`text-[10px] font-medium mt-1.5 hidden sm:block ${isCurrent ? 'text-indigo-600 font-semibold' : 'text-slate-400'}`}>
+                  <span className={`text-xs font-medium mt-1.5 hidden sm:block ${isCurrent ? 'text-indigo-600 font-semibold' : 'text-slate-400'}`}>
                     {s.label}
                   </span>
                 </div>

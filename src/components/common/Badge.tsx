@@ -29,8 +29,8 @@ export const Badge: React.FC<BadgeProps> = ({
   };
 
   const sizes = {
-    sm: 'text-[11px] px-2 py-0.5 gap-1',
-    md: 'text-xs px-2.5 py-1 gap-1.5',
+    sm: 'text-xs font-medium px-2.5 py-0.5 gap-1',
+    md: 'text-xs font-semibold px-3 py-1 gap-1.5',
   };
 
   const dotColors = {

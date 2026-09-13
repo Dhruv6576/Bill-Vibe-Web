@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -12,10 +12,11 @@ import {
   CheckCircle2,
   Clock,
   Send,
+  RotateCcw,
 } from 'lucide-react';
 import { useBusiness } from '../../context/BusinessContext';
 import { storageService } from '../../services/storageService';
-import { InvoicePreview } from './InvoicePreview';
+import { InvoicePreview, InvoicePreviewHandle } from './InvoicePreview';
 import { Button } from '../../components/common/Button';
 import { Badge } from '../../components/common/Badge';
 import { Modal } from '../../components/common/Modal';
@@ -33,6 +34,7 @@ export const InvoiceDetailPage: React.FC = () => {
 
   const [invoice, setInvoice] = useState(() => (id ? storageService.getInvoiceById(id) : undefined));
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
+  const previewRef = useRef<InvoicePreviewHandle>(null);
 
   // Payment Recording State
   const [payAmount, setPayAmount] = useState<number>(invoice?.balance_due || 0);
@@ -50,6 +52,8 @@ export const InvoiceDetailPage: React.FC = () => {
       </div>
     );
   }
+
+  const invoiceBusiness = (invoice.business_id ? storageService.getBusinessById(invoice.business_id) : null) || activeBusiness;
 
   const handleRecordPayment = (e: React.FormEvent) => {
     e.preventDefault();
@@ -80,6 +84,20 @@ export const InvoiceDetailPage: React.FC = () => {
     setInvoice(storageService.getInvoiceById(invoice.id));
   };
 
+  const handleTogglePaymentStatus = () => {
+    const isCurrentlyPaid = invoice.status === 'paid';
+    const targetStatus = isCurrentlyPaid ? 'unpaid' : 'paid';
+    const updated = storageService.toggleInvoicePaymentStatus(invoice.id, targetStatus);
+    if (updated) {
+      setInvoice({ ...updated });
+      showToast({
+        type: isCurrentlyPaid ? 'info' : 'success',
+        title: isCurrentlyPaid ? 'Marked as Unpaid' : 'Marked as Paid',
+        message: `Invoice ${invoice.invoice_number} is now marked as ${isCurrentlyPaid ? 'Unpaid' : 'Paid'}.`,
+      });
+    }
+  };
+
   const handleCancelInvoice = () => {
     if (window.confirm('Are you sure you want to mark this invoice as CANCELLED?')) {
       storageService.updateInvoiceStatus(invoice.id, 'cancelled');
@@ -93,11 +111,15 @@ export const InvoiceDetailPage: React.FC = () => {
   };
 
   const handleWhatsAppShare = () => {
+    if (previewRef.current) {
+      previewRef.current.shareWithPDF();
+      return;
+    }
     const cleanPhone = (invoice.party_phone || '').replace(/[^0-9]/g, '');
     const text = encodeURIComponent(
       `Hello ${invoice.party_name},\n\nYour invoice *${invoice.invoice_number}* for *${formatINR(
         invoice.grand_total
-      )}* from *${activeBusiness.name}* is generated.\n\nBalance Due: *${formatINR(
+      )}* from *${invoiceBusiness?.name || activeBusiness.name}* is generated.\n\nBalance Due: *${formatINR(
         invoice.balance_due
       )}*\nDue Date: ${invoice.due_date}\n\nThank you for your business!`
     );
@@ -108,7 +130,7 @@ export const InvoiceDetailPage: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="no-print flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <Button
             variant="ghost"
@@ -146,6 +168,28 @@ export const InvoiceDetailPage: React.FC = () => {
 
         {/* Action Buttons */}
         <div className="flex items-center gap-2 flex-wrap">
+          {invoice.status === 'paid' ? (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleTogglePaymentStatus}
+              leftIcon={<RotateCcw className="w-4 h-4 text-amber-600" />}
+              className="border-amber-200 text-amber-700 hover:bg-amber-50 dark:border-amber-800 dark:text-amber-400 dark:hover:bg-amber-950/40"
+            >
+              Mark as Unpaid
+            </Button>
+          ) : invoice.status !== 'cancelled' ? (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleTogglePaymentStatus}
+              leftIcon={<CheckCircle2 className="w-4 h-4 text-emerald-600" />}
+              className="border-emerald-200 text-emerald-700 hover:bg-emerald-50 dark:border-emerald-800 dark:text-emerald-400 dark:hover:bg-emerald-950/40"
+            >
+              Mark as Paid
+            </Button>
+          ) : null}
+
           {invoice.balance_due > 0 && invoice.status !== 'cancelled' && (
             <Button
               size="sm"
@@ -201,29 +245,31 @@ export const InvoiceDetailPage: React.FC = () => {
       </div>
 
       {/* Invoice Detail Summary Bar */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs">
+      <div className="no-print grid grid-cols-2 sm:grid-cols-4 gap-4 p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs">
         <div>
-          <span className="text-[11px] font-semibold text-slate-400 uppercase">Grand Total</span>
+          <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Grand Total</span>
           <p className="text-lg font-bold font-mono text-slate-900 dark:text-slate-100">{formatINR(invoice.grand_total)}</p>
         </div>
         <div>
-          <span className="text-[11px] font-semibold text-slate-400 uppercase">Amount Received</span>
+          <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Amount Received</span>
           <p className="text-lg font-bold font-mono text-emerald-600 dark:text-emerald-400">{formatINR(invoice.amount_paid)}</p>
         </div>
         <div>
-          <span className="text-[11px] font-semibold text-slate-400 uppercase">Balance Due</span>
+          <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Balance Due</span>
           <p className="text-lg font-bold font-mono text-rose-600 dark:text-rose-400">{formatINR(invoice.balance_due)}</p>
         </div>
         <div>
-          <span className="text-[11px] font-semibold text-slate-400 uppercase">Place of Supply</span>
+          <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Place of Supply</span>
           <p className="text-sm font-medium text-slate-800 dark:text-slate-200 truncate">{invoice.place_of_supply || 'Same State'}</p>
         </div>
       </div>
 
       {/* Printable Live Invoice Preview Container */}
       <InvoicePreview
+        ref={previewRef}
         invoice={invoice}
-        business={activeBusiness}
+        business={invoiceBusiness}
+        onShareWhatsApp={handleWhatsAppShare}
       />
 
       {/* Record Payment Modal */}

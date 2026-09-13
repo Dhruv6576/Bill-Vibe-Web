@@ -4,6 +4,7 @@ import { Sidebar } from './Sidebar';
 import { Navbar } from './Navbar';
 import { MobileNav } from './MobileNav';
 import { ToastContainer } from '../feedback/ToastContainer';
+import { AppSkeletonLoader } from '../feedback/AppSkeletonLoader';
 import { useAuth } from '../../context/AuthContext';
 import { useBusiness } from '../../context/BusinessContext';
 
@@ -12,14 +13,7 @@ export const AppLayout: React.FC = () => {
   const { businesses, isLoading: isBusinessLoading } = useBusiness();
 
   if (isAuthLoading || isBusinessLoading) {
-    return (
-      <div className="h-screen w-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950">
-        <div className="flex flex-col items-center gap-3">
-          <div className="w-10 h-10 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin" />
-          <span className="text-sm font-medium text-slate-500">Syncing with Cloud...</span>
-        </div>
-      </div>
-    );
+    return <AppSkeletonLoader />;
   }
 
   // If not authenticated

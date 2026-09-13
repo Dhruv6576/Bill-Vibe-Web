@@ -125,7 +125,7 @@ export const ExpensesPage: React.FC = () => {
       render: (e) => (
         <div>
           <p className="font-semibold text-slate-900 dark:text-slate-100">{e.title}</p>
-          <span className="text-[10px] text-slate-400 block">{formatDate(e.expense_date)}</span>
+          <span className="text-xs text-slate-400 block">{formatDate(e.expense_date)}</span>
         </div>
       ),
     },
@@ -139,7 +139,7 @@ export const ExpensesPage: React.FC = () => {
       key: 'payment_method',
       header: 'Paid Via',
       render: (e) => (
-        <span className="text-xs font-mono uppercase text-slate-600 dark:text-slate-400">
+        <span className="text-sm font-mono uppercase text-slate-600 dark:text-slate-400">
           {e.payment_method}
         </span>
       ),
@@ -164,9 +164,9 @@ export const ExpensesPage: React.FC = () => {
           variant="ghost"
           size="sm"
           onClick={() => handleDelete(e.id, e.title)}
-          className="p-1.5 h-7 text-rose-500"
+          className="text-rose-500"
         >
-          <Trash2 className="w-3.5 h-3.5" />
+          <Trash2 className="w-4 h-4" />
         </Button>
       ),
     },
@@ -177,19 +177,19 @@ export const ExpensesPage: React.FC = () => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold font-display text-slate-900 dark:text-slate-100">
+          <h1 className="text-2xl sm:text-3xl font-bold font-display text-slate-900 dark:text-slate-100">
             Business Expenses
           </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
             Log overhead costs, operational expenses and track business profitability
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={handleExportCSV} leftIcon={<Download className="w-3.5 h-3.5" />}>
+        <div className="flex items-center gap-2.5">
+          <Button variant="outline" size="md" onClick={handleExportCSV} leftIcon={<Download className="w-4 h-4" />}>
             Export
           </Button>
-          <Button size="sm" onClick={() => setIsModalOpen(true)} leftIcon={<Plus className="w-4 h-4" />}>
+          <Button size="md" onClick={() => setIsModalOpen(true)} leftIcon={<Plus className="w-4.5 h-4.5" />}>
             Record Expense
           </Button>
         </div>
@@ -229,7 +229,7 @@ export const ExpensesPage: React.FC = () => {
       <div className="flex items-center gap-2 overflow-x-auto pb-2">
         <button
           onClick={() => setSelectedCategory('all')}
-          className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
+          className={`px-3.5 py-2 rounded-lg text-sm font-semibold whitespace-nowrap transition-colors ${
             selectedCategory === 'all'
               ? 'bg-indigo-600 text-white'
               : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400'
@@ -241,7 +241,7 @@ export const ExpensesPage: React.FC = () => {
           <button
             key={cat}
             onClick={() => setSelectedCategory(cat)}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
+            className={`px-3.5 py-2 rounded-lg text-sm font-semibold whitespace-nowrap transition-colors ${
               selectedCategory === cat
                 ? 'bg-indigo-600 text-white'
                 : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400'
@@ -339,10 +339,10 @@ export const ExpensesPage: React.FC = () => {
           />
 
           <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
-            <Button type="button" variant="outline" size="sm" onClick={() => setIsModalOpen(false)}>
+            <Button type="button" variant="outline" size="md" onClick={() => setIsModalOpen(false)}>
               Cancel
             </Button>
-            <Button type="submit" size="sm">
+            <Button type="submit" size="md">
               Save Expense
             </Button>
           </div>

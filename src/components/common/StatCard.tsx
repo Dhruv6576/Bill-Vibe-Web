@@ -56,7 +56,7 @@ export const StatCard: React.FC<StatCardProps> = ({
         <h3 className="text-2xl font-bold text-slate-900 dark:text-slate-100 font-display tracking-tight">
           {value}
         </h3>
-        {subValue && <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{subValue}</p>}
+        {subValue && <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">{subValue}</p>}
       </div>
 
       {trend && (

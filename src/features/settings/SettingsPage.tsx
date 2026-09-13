@@ -1,5 +1,5 @@
 import { supabaseSync } from '../../services/supabaseSync';
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   Building2,
   CloudUpload,
@@ -13,6 +13,10 @@ import {
   CheckCircle2,
   FileText,
   Clock,
+  Upload,
+  FileDown,
+  Database,
+  Sparkles,
 } from 'lucide-react';
 import { useBusiness } from '../../context/BusinessContext';
 import { storageService } from '../../services/storageService';
@@ -23,15 +27,24 @@ import { Select } from '../../components/common/Select';
 import { Textarea } from '../../components/common/Textarea';
 import { Badge } from '../../components/common/Badge';
 import { GST_STATES } from '../../utils/gstEngine';
-import { formatDate } from '../../utils/currency';
+import { formatDate, formatINR, formatPartyBalanceLabel } from '../../utils/currency';
 import { useNotification } from '../../context/NotificationContext';
+import { useAuth } from '../../context/AuthContext';
+import { generateFullBusinessDataPDF } from '../../utils/dataPdfHelper';
+import { compressImageToDataUrl, cleanImageBackground } from '../../utils/imageCompressor';
 
 export const SettingsPage: React.FC = () => {
-  const { activeBusiness, updateActiveBusiness, activeBusinessId } = useBusiness();
+  const { user } = useAuth();
+  const { activeBusiness, updateActiveBusiness, activeBusinessId, refreshBusinesses } = useBusiness();
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const signatureInputRef = useRef<HTMLInputElement>(null);
+  const logoInputRef = useRef<HTMLInputElement>(null);
   const { showToast } = useNotification();
 
   const [isSyncing, setIsSyncing] = useState(false);
   const [activeTab, setActiveTab] = useState<'profile' | 'tax' | 'invoice' | 'bank' | 'team' | 'audit' | 'backup'>('profile');
+  const [selectedPartyForReport, setSelectedPartyForReport] = useState<string>('all');
+  const parties = storageService.getParties(activeBusinessId);
 
   // Business Profile State
   const [formData, setFormData] = useState({
@@ -64,6 +77,40 @@ export const SettingsPage: React.FC = () => {
     signature_url: activeBusiness?.signature_url || '',
   });
 
+  useEffect(() => {
+    if (activeBusiness) {
+      setFormData({
+        name: activeBusiness.name || '',
+        tagline: activeBusiness.tagline || '',
+        business_type: activeBusiness.business_type || 'Retail',
+        email: activeBusiness.email || '',
+        phone: activeBusiness.phone || '',
+        website: activeBusiness.website || '',
+        address_line1: activeBusiness.address_line1 || '',
+        city: activeBusiness.city || '',
+        state: activeBusiness.state || 'Gujarat',
+        state_code: activeBusiness.state_code || '24',
+        pincode: activeBusiness.pincode || '',
+        is_gst_registered: activeBusiness.is_gst_registered || false,
+        gstin: activeBusiness.gstin || '',
+        pan: activeBusiness.pan || '',
+        invoice_prefix: activeBusiness.invoice_prefix || 'INV',
+        default_payment_terms: activeBusiness.default_payment_terms || 'Due on Receipt',
+        default_notes: activeBusiness.default_notes || '',
+        default_terms_conditions: activeBusiness.default_terms_conditions || '',
+        bank_name: activeBusiness.bank_name || '',
+        account_name: activeBusiness.account_name || '',
+        account_number: activeBusiness.account_number || '',
+        ifsc_code: activeBusiness.ifsc_code || '',
+        branch_name: activeBusiness.branch_name || '',
+        upi_id: activeBusiness.upi_id || '',
+        upi_qr_enabled: activeBusiness.upi_qr_enabled ?? true,
+        logo_url: activeBusiness.logo_url || '',
+        signature_url: activeBusiness.signature_url || '',
+      });
+    }
+  }, [activeBusiness]);
+
   const auditLogs = storageService.getAuditLogs(activeBusinessId);
 
   const handleSaveProfile = (e: React.FormEvent) => {
@@ -90,10 +137,175 @@ export const SettingsPage: React.FC = () => {
     showToast({ type: 'success', title: 'Backup Downloaded', message: 'Complete JSON archive saved.' });
   };
 
+  const handleDownloadPDFReport = () => {
+    if (!activeBusiness) return;
+    try {
+      const isSpecificParty = selectedPartyForReport !== 'all';
+      const targetParty = isSpecificParty ? parties.find((p) => p.id === selectedPartyForReport) : null;
+      showToast({
+        type: 'info',
+        title: isSpecificParty ? 'Generating Party Statement...' : 'Generating Business Report...',
+        message: isSpecificParty
+          ? `Compiling account statement and payment history for ${targetParty?.name || 'party'}.`
+          : 'Compiling all business records with complete party ledgers.',
+      });
+      generateFullBusinessDataPDF(activeBusinessId, activeBusiness, selectedPartyForReport);
+      showToast({
+        type: 'success',
+        title: isSpecificParty ? 'Statement Downloaded' : 'PDF Report Downloaded',
+        message: isSpecificParty
+          ? `Account statement for ${targetParty?.name || 'party'} saved.`
+          : 'Comprehensive business report saved.',
+      });
+    } catch (err: any) {
+      console.error('PDF report error:', err);
+      showToast({ type: 'error', title: 'Export Failed', message: err?.message || 'Could not generate PDF.' });
+    }
+  };
+
+  const handleFileUploadAndRestore = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      try {
+        const content = event.target?.result as string;
+        const parsed = JSON.parse(content);
+        const res = storageService.importDatabaseBackup(parsed, activeBusiness?.owner_id);
+        if (res.success) {
+          showToast({
+            type: 'success',
+            title: 'Database Restored!',
+            message: `Successfully restored ${res.business?.name} and synced with Supabase.`,
+          });
+          refreshBusinesses();
+        } else {
+          showToast({
+            type: 'error',
+            title: 'Restore Failed',
+            message: res.error || 'Invalid backup data format.',
+          });
+        }
+      } catch {
+        showToast({
+          type: 'error',
+          title: 'Invalid File',
+          message: 'The selected file is not a valid JSON database backup.',
+        });
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  };
+
+  const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    try {
+      showToast({ type: 'info', title: 'Processing Logo...', message: 'Optimizing image with transparent background.' });
+      const compressedDataUrl = await compressImageToDataUrl(file, 400, 160, { removeWhiteBg: true });
+      setFormData((prev) => ({ ...prev, logo_url: compressedDataUrl }));
+      updateActiveBusiness({ logo_url: compressedDataUrl });
+      showToast({
+        type: 'success',
+        title: 'Logo Saved',
+        message: 'Business logo uploaded with transparent background.',
+      });
+    } catch (err) {
+      console.error('Error processing logo image:', err);
+      showToast({ type: 'error', title: 'Upload Failed', message: 'Could not process the logo image.' });
+    } finally {
+      e.target.value = '';
+    }
+  };
+
+  const handleMakeLogoTransparent = async () => {
+    if (!formData.logo_url) return;
+    try {
+      showToast({ type: 'info', title: 'Removing Background...', message: 'Converting white pixels to transparent.' });
+      const transparentDataUrl = await cleanImageBackground(formData.logo_url);
+      setFormData((prev) => ({ ...prev, logo_url: transparentDataUrl }));
+      updateActiveBusiness({ logo_url: transparentDataUrl });
+      showToast({
+        type: 'success',
+        title: 'Logo Background Removed',
+        message: 'White background converted to transparent.',
+      });
+    } catch (err) {
+      console.error('Error making logo transparent:', err);
+      showToast({ type: 'error', title: 'Failed', message: 'Could not convert logo background.' });
+    }
+  };
+
+  const handleRemoveLogo = () => {
+    setFormData((prev) => ({ ...prev, logo_url: '' }));
+    updateActiveBusiness({ logo_url: '' });
+    showToast({
+      type: 'info',
+      title: 'Logo Removed',
+      message: 'Business logo removed from invoices.',
+    });
+  };
+
+  const handleSignatureUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    try {
+      showToast({ type: 'info', title: 'Processing Signature...', message: 'Optimizing image with transparent background.' });
+      const compressedDataUrl = await compressImageToDataUrl(file, 400, 200, { removeWhiteBg: true });
+      setFormData((prev) => ({ ...prev, signature_url: compressedDataUrl }));
+      updateActiveBusiness({ signature_url: compressedDataUrl });
+      showToast({
+        type: 'success',
+        title: 'Signature Saved',
+        message: 'Signature uploaded with transparent background.',
+      });
+    } catch (err) {
+      console.error('Error processing signature:', err);
+      showToast({ type: 'error', title: 'Upload Failed', message: 'Could not process the signature image.' });
+    } finally {
+      e.target.value = '';
+    }
+  };
+
+  const handleMakeSignatureTransparent = async () => {
+    if (!formData.signature_url) return;
+    try {
+      showToast({ type: 'info', title: 'Removing Background...', message: 'Converting white pixels to transparent.' });
+      const transparentDataUrl = await cleanImageBackground(formData.signature_url);
+      setFormData((prev) => ({ ...prev, signature_url: transparentDataUrl }));
+      updateActiveBusiness({ signature_url: transparentDataUrl });
+      showToast({
+        type: 'success',
+        title: 'Signature Background Removed',
+        message: 'White background converted to transparent.',
+      });
+    } catch (err) {
+      console.error('Error making signature transparent:', err);
+      showToast({ type: 'error', title: 'Failed', message: 'Could not convert signature background.' });
+    }
+  };
+
+  const handleRemoveSignature = () => {
+    setFormData((prev) => ({ ...prev, signature_url: '' }));
+    updateActiveBusiness({ signature_url: '' });
+    showToast({
+      type: 'info',
+      title: 'Signature Removed',
+      message: 'Signature removed from invoices.',
+    });
+  };
+
   const teamMembers = [
-    { name: 'Dhruv Patel (You)', email: 'dhruv@shreehari.com', role: 'Owner', permissions: 'Full Superadmin Access' },
-    { name: 'Priya Mehta', email: 'accounts@shreehari.com', role: 'Accountant', permissions: 'Invoicing, Payments & GST Reports' },
-    { name: 'Ravi Kumar', email: 'sales@shreehari.com', role: 'Staff', permissions: 'Create Invoices & Quotations' },
+    {
+      name: `${user?.full_name || 'Account Owner'} (You)`,
+      email: user?.email || activeBusiness?.email || 'owner@billvibe.com',
+      role: 'Owner',
+      permissions: 'Full Superadmin Access',
+    },
   ];
 
   return (
@@ -227,21 +439,154 @@ export const SettingsPage: React.FC = () => {
               onChange={(e) => setFormData({ ...formData, pincode: e.target.value })}
             />
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-            <Input
-              label="Business Logo URL"
-              placeholder="https://.../logo.png"
-              value={formData.logo_url || ''}
-              onChange={(e) => setFormData({ ...formData, logo_url: e.target.value })}
-              helperText="Displays at top left of invoices"
-            />
-            <Input
-              label="Digital Signature / Stamp URL"
-              placeholder="https://.../signature.png"
-              value={formData.signature_url || ''}
-              onChange={(e) => setFormData({ ...formData, signature_url: e.target.value })}
-              helperText="Appears above Authorized Signatory line"
-            />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+            {/* Business Logo */}
+            <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700/80 space-y-3">
+              <div>
+                <label className="text-sm font-semibold text-slate-800 dark:text-slate-200 block">
+                  Business Logo
+                </label>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Displays at the top header of tax invoices and quotations.
+                </p>
+              </div>
+
+              <input
+                type="file"
+                ref={logoInputRef}
+                accept="image/*"
+                className="hidden"
+                onChange={handleLogoUpload}
+              />
+
+              {formData.logo_url ? (
+                <div className="flex items-center justify-between gap-3 p-3 bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">
+                  <div className="h-14 max-w-[150px] flex items-center justify-center bg-slate-50 dark:bg-slate-900 rounded-lg p-1.5 border border-dashed border-slate-300 dark:border-slate-700 overflow-hidden">
+                    <img
+                      src={formData.logo_url}
+                      alt="Business Logo"
+                      className="max-h-full max-w-full object-contain mix-blend-multiply"
+                      style={{ mixBlendMode: 'multiply' }}
+                    />
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={handleMakeLogoTransparent}
+                      leftIcon={<Sparkles className="w-3.5 h-3.5 text-amber-500" />}
+                      title="Make background transparent"
+                    >
+                      Make Transparent
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => logoInputRef.current?.click()}
+                      leftIcon={<Upload className="w-3.5 h-3.5" />}
+                    >
+                      Change
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={handleRemoveLogo}
+                      className="text-rose-600 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                    >
+                      Remove
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <div
+                  onClick={() => logoInputRef.current?.click()}
+                  className="cursor-pointer p-4 rounded-xl border-2 border-dashed border-slate-200 dark:border-slate-700 hover:border-indigo-400 dark:hover:border-indigo-600 flex flex-col items-center justify-center text-center space-y-1.5 transition-colors bg-white dark:bg-slate-900"
+                >
+                  <Upload className="w-5 h-5 text-slate-400" />
+                  <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                    Click to Upload Business Logo
+                  </p>
+                  <p className="text-[11px] text-slate-400">PNG, JPG, SVG (Auto-compressed)</p>
+                </div>
+              )}
+            </div>
+
+            {/* Digital Signature / Stamp */}
+            <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700/80 space-y-3">
+              <div>
+                <label className="text-sm font-semibold text-slate-800 dark:text-slate-200 block">
+                  Digital Signature / Stamp
+                </label>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Appears above Authorized Signatory line on all tax bills.
+                </p>
+              </div>
+
+              <input
+                type="file"
+                ref={signatureInputRef}
+                accept="image/*"
+                className="hidden"
+                onChange={handleSignatureUpload}
+              />
+
+              {formData.signature_url ? (
+                <div className="flex items-center justify-between gap-3 p-3 bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">
+                  <div className="h-14 max-w-[150px] flex items-center justify-center bg-slate-50 dark:bg-slate-900 rounded-lg p-1.5 border border-dashed border-slate-300 dark:border-slate-700 overflow-hidden">
+                    <img
+                      src={formData.signature_url}
+                      alt="Authorized Signature"
+                      className="max-h-full max-w-full object-contain mix-blend-multiply"
+                      style={{ mixBlendMode: 'multiply' }}
+                    />
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={handleMakeSignatureTransparent}
+                      leftIcon={<Sparkles className="w-3.5 h-3.5 text-amber-500" />}
+                      title="Make background transparent"
+                    >
+                      Make Transparent
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => signatureInputRef.current?.click()}
+                      leftIcon={<Upload className="w-3.5 h-3.5" />}
+                    >
+                      Change
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={handleRemoveSignature}
+                      className="text-rose-600 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                    >
+                      Remove
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <div
+                  onClick={() => signatureInputRef.current?.click()}
+                  className="cursor-pointer p-4 rounded-xl border-2 border-dashed border-slate-200 dark:border-slate-700 hover:border-indigo-400 dark:hover:border-indigo-600 flex flex-col items-center justify-center text-center space-y-1.5 transition-colors bg-white dark:bg-slate-900"
+                >
+                  <Upload className="w-5 h-5 text-slate-400" />
+                  <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                    Click to Upload Signature / Stamp
+                  </p>
+                  <p className="text-[11px] text-slate-400">PNG, JPG with transparent or white background</p>
+                </div>
+              )}
+            </div>
           </div>
           <div className="pt-2">
             <Button type="submit" size="sm" leftIcon={<Save className="w-4 h-4" />}>
@@ -464,21 +809,126 @@ export const SettingsPage: React.FC = () => {
 
       {/* Backup & Export */}
       {activeTab === 'backup' && (
-        <div className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-4 max-w-2xl">
+        <div className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-6 max-w-2xl">
           <div>
-            <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">Complete Business Data Export</h3>
+            <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">Enterprise Data Export & Database Restore</h3>
             <p className="text-xs text-slate-500 mt-0.5">
-              Export all invoices, items, customer ledgers, payments, and audit logs into a portable JSON backup.
+              Download your business data in printable multi-page PDF format or export a direct database backup file that can be re-uploaded anytime.
             </p>
           </div>
 
-          <div className="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 flex items-center justify-between mb-3">
+          {/* Hidden File Input for Database Restore */}
+          <input
+            type="file"
+            ref={fileInputRef}
+            onChange={handleFileUploadAndRestore}
+            accept=".json,application/json"
+            className="hidden"
+          />
+
+          {/* Option 1: PDF Report & Party Statements */}
+          <div className="p-4 rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/40 border border-indigo-200/80 dark:border-indigo-800/60 space-y-3">
+            <div className="flex items-start gap-1.5">
+              <FileDown className="w-4.5 h-4.5 text-indigo-600 dark:text-indigo-400 mt-0.5 shrink-0" />
+              <div>
+                <p className="text-sm font-bold text-indigo-900 dark:text-indigo-200">1. Business PDF Report & Party Statements</p>
+                <p className="text-xs text-indigo-700 dark:text-indigo-400 mt-0.5">
+                  Printable multi-page audit document with company profile, financial KPIs, invoices, catalog, payments, and individual party ledger histories.
+                </p>
+              </div>
+            </div>
+
+            <div className="pt-2 border-t border-indigo-200/60 dark:border-indigo-800/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex-1 max-w-sm">
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+                  Report / Statement Scope:
+                </label>
+                <select
+                  value={selectedPartyForReport}
+                  onChange={(e) => setSelectedPartyForReport(e.target.value)}
+                  className="w-full text-xs rounded-xl border border-indigo-200 dark:border-indigo-800 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 px-3 py-2 focus:ring-2 focus:ring-indigo-500 cursor-pointer"
+                >
+                  <option value="all">All Parties (Complete Business Audit & Ledgers)</option>
+                  {parties.length > 0 && (
+                    <optgroup label="Particular Party Payment History & Statement">
+                      {parties.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {formatPartyBalanceLabel(p.name, p.current_balance)}
+                        </option>
+                      ))}
+                    </optgroup>
+                  )}
+                </select>
+              </div>
+
+              <Button
+                size="md"
+                onClick={handleDownloadPDFReport}
+                leftIcon={<FileText className="w-4 h-4 text-indigo-600" />}
+                className="bg-indigo-600 hover:bg-indigo-700 text-white shrink-0 self-start sm:self-end"
+              >
+                {selectedPartyForReport === 'all' ? 'Download PDF Report' : 'Download Party Statement'}
+              </Button>
+            </div>
+          </div>
+
+          {/* Option 2: Database Backup JSON File */}
+          <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <p className="text-xs font-bold text-emerald-900 dark:text-emerald-200">Supabase Cloud Sync</p>
-              <p className="text-[11px] text-emerald-700 dark:text-emerald-400">Push all local parties, products, invoices, and settings to Supabase tables</p>
+              <div className="flex items-center gap-1.5">
+                <Database className="w-4.5 h-4.5 text-slate-600 dark:text-slate-300" />
+                <p className="text-sm font-bold text-slate-900 dark:text-slate-100">2. Database Backup File (.json)</p>
+              </div>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                Standard relational database dump formatted for direct re-upload and complete data restoration.
+              </p>
             </div>
             <Button
-              size="sm"
+              size="md"
+              variant="outline"
+              onClick={handleDownloadFullBackup}
+              leftIcon={<Download className="w-4 h-4" />}
+              className="shrink-0"
+            >
+              Export JSON Backup
+            </Button>
+          </div>
+
+          {/* Option 3: Restore / Direct Upload Database File */}
+          <div className="p-4 rounded-2xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <div className="flex items-center gap-1.5">
+                <Upload className="w-4.5 h-4.5 text-amber-600 dark:text-amber-400" />
+                <p className="text-sm font-bold text-amber-900 dark:text-amber-200">Restore / Upload Database File</p>
+              </div>
+              <p className="text-xs text-amber-700 dark:text-amber-400 mt-1">
+                Upload any previously exported .json backup file to immediately restore your business and sync with Supabase.
+              </p>
+            </div>
+            <Button
+              size="md"
+              variant="outline"
+              onClick={() => fileInputRef.current?.click()}
+              leftIcon={<Upload className="w-4 h-4 text-amber-600" />}
+              className="border-amber-300 dark:border-amber-700 hover:bg-amber-100/50 dark:hover:bg-amber-900/30 text-amber-900 dark:text-amber-200 shrink-0"
+            >
+              Upload Backup File
+            </Button>
+          </div>
+
+          {/* Option 4: Cloud Sync */}
+          <div className="p-4 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <div className="flex items-center gap-1.5">
+                <CloudUpload className="w-4.5 h-4.5 text-emerald-600 dark:text-emerald-400" />
+                <p className="text-sm font-bold text-emerald-900 dark:text-emerald-200">Supabase Cloud Sync</p>
+              </div>
+              <p className="text-xs text-emerald-700 dark:text-emerald-400 mt-1">
+                Push all local parties, products, invoices, payments, and settings directly to Supabase cloud tables.
+              </p>
+            </div>
+            <Button
+              size="md"
               variant="outline"
               onClick={async () => {
                 setIsSyncing(true);
@@ -492,18 +942,9 @@ export const SettingsPage: React.FC = () => {
               }}
               isLoading={isSyncing}
               leftIcon={<CloudUpload className="w-4 h-4 text-emerald-600" />}
+              className="border-emerald-300 dark:border-emerald-700 hover:bg-emerald-100/50 text-emerald-900 dark:text-emerald-200 shrink-0"
             >
               Sync to Supabase
-            </Button>
-          </div>
-
-          <div className="p-4 rounded-2xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800/60 flex items-center justify-between">
-            <div>
-              <p className="text-xs font-bold text-indigo-900 dark:text-indigo-200">Export All Data</p>
-              <p className="text-[11px] text-indigo-700 dark:text-indigo-400">Includes Invoices, Parties, Catalog, Payments & Logs</p>
-            </div>
-            <Button size="sm" onClick={handleDownloadFullBackup} leftIcon={<Download className="w-4 h-4" />}>
-              Download JSON Backup
             </Button>
           </div>
         </div>

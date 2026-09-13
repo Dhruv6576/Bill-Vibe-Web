@@ -1,5 +1,5 @@
-﻿import { supabase, isSupabaseConfigured } from '../lib/supabase';
-import { Business, Party, Product, Invoice, Payment, Expense, Profile } from '../types';
+import { supabase, isSupabaseConfigured } from '../lib/supabase';
+import { Business, Party, Product, Invoice, Payment, PaymentType, Expense, Profile, ItemType } from '../types';
 
 /**
  * Direct real-time Supabase Database Sync Engine
@@ -117,6 +117,18 @@ export const supabaseSync = {
   async syncProduct(product: Product): Promise<void> {
     if (!isSupabaseConfigured() || !product?.id) return;
     try {
+      const metaPayload = {
+        item_type: product.item_type || 'raw_material',
+        avg_cost_price: product.avg_cost_price,
+        last_purchase_price: product.last_purchase_price,
+        min_selling_price: product.min_selling_price,
+        bom_id: product.bom_id,
+      };
+
+      const cleanDesc = (product.description || '').replace(/\[PRODUCT_META:.*?\]\s*/g, '').trim();
+      const metaTag = `[PRODUCT_META:${JSON.stringify(metaPayload)}]`;
+      const finalDesc = cleanDesc ? `${cleanDesc}\n${metaTag}` : metaTag;
+
       const { error } = await supabase.from('products').upsert({
         id: product.id,
         business_id: product.business_id,
@@ -124,7 +136,7 @@ export const supabaseSync = {
         name: product.name,
         sku: product.sku || null,
         hsn_code: product.hsn_code || null,
-        description: product.description || null,
+        description: finalDesc,
         unit: product.unit || 'PCS',
         selling_price: Number(product.selling_price) || 0,
         purchase_price: Number(product.purchase_price) || 0,
@@ -238,6 +250,25 @@ export const supabaseSync = {
   async syncPayment(payment: Payment): Promise<void> {
     if (!isSupabaseConfigured() || !payment?.id) return;
     try {
+      const isTransfer = payment.payment_type === 'party_to_party' || Boolean(payment.to_party_id);
+      let noteText: string | null = payment.notes || null;
+
+      if (isTransfer) {
+        const meta = {
+          payment_type: 'party_to_party',
+          from_party_id: payment.from_party_id || payment.party_id,
+          from_party_name: payment.from_party_name || '',
+          to_party_id: payment.to_party_id || '',
+          to_party_name: payment.to_party_name || '',
+          party_name: payment.party_name || `${payment.from_party_name || 'Party 1'} ➔ ${payment.to_party_name || 'Party 2'}`,
+        };
+        const cleanUserNotes = (payment.notes || '')
+          .replace(/\[TRANSFER_DATA:.*?\]\s*/g, '')
+          .replace(/\[Transfer:.*?\]\s*/g, '')
+          .trim();
+        noteText = `[TRANSFER_DATA:${JSON.stringify(meta)}] [Transfer: ${meta.from_party_name || 'Party 1'} ➔ ${meta.to_party_name || 'Party 2'}]${cleanUserNotes ? ' ' + cleanUserNotes : ''}`.trim();
+      }
+
       const { error } = await supabase.from('payments').upsert({
         id: payment.id,
         business_id: payment.business_id,
@@ -248,7 +279,7 @@ export const supabaseSync = {
         amount: Number(payment.amount) || 0,
         payment_method: payment.payment_method || 'cash',
         reference_number: payment.reference_number || null,
-        notes: payment.notes || null,
+        notes: noteText,
       });
       if (error) {
         console.warn('Supabase syncPayment error:', error.message || error);
@@ -301,7 +332,7 @@ export const supabaseSync = {
       const payments = JSON.parse(localStorage.getItem('billvibe_payments') || '[]');
       const expenses = JSON.parse(localStorage.getItem('billvibe_expenses') || '[]');
 
-      for (const b of businesses) {
+      for (const b of businesses.filter((x: any) => !businessId || x.id === businessId)) {
         await supabaseSync.syncBusiness(b);
       }
       for (const p of parties.filter((x: any) => !businessId || x.business_id === businessId)) {
@@ -330,14 +361,58 @@ export const supabaseSync = {
   async pullBusinesses(ownerId: string): Promise<Business[]> {
     if (!isSupabaseConfigured() || !ownerId) return [];
     try {
-      const { data, error } = await supabase
+      const { data: owned, error: ownedErr } = await supabase
         .from('businesses')
         .select('*')
         .eq('owner_id', ownerId);
-      if (error || !data) return [];
-      return data as Business[];
-    } catch {
+
+      const { data: memberships } = await supabase
+        .from('business_members')
+        .select('business_id')
+        .eq('user_id', ownerId);
+
+      let memberBiz: Business[] = [];
+      if (memberships && memberships.length > 0) {
+        const memberBizIds = memberships.map((m: any) => m.business_id);
+        const { data: mData } = await supabase
+          .from('businesses')
+          .select('*')
+          .in('id', memberBizIds);
+        if (mData) memberBiz = mData as Business[];
+      }
+
+      const combined = [...(owned || []), ...memberBiz];
+      const unique = Array.from(new Map(combined.map((b) => [b.id, b])).values());
+      return unique as Business[];
+    } catch (err) {
+      console.warn('Error pulling businesses:', err);
       return [];
+    }
+  },
+
+  // Pull Full Business Data for multi-device hydration
+  async pullFullBusinessData(businessId: string): Promise<{
+    parties: Party[];
+    products: Product[];
+    invoices: Invoice[];
+    payments: Payment[];
+    expenses: Expense[];
+  }> {
+    if (!isSupabaseConfigured() || !businessId) {
+      return { parties: [], products: [], invoices: [], payments: [], expenses: [] };
+    }
+    try {
+      const [parties, products, invoices, payments, expenses] = await Promise.all([
+        this.pullParties(businessId),
+        this.pullProducts(businessId),
+        this.pullInvoices(businessId),
+        this.pullPayments(businessId),
+        this.pullExpenses(businessId),
+      ]);
+      return { parties, products, invoices, payments, expenses };
+    } catch (err) {
+      console.warn('Error pulling full business data:', err);
+      return { parties: [], products: [], invoices: [], payments: [], expenses: [] };
     }
   },
 
@@ -350,7 +425,13 @@ export const supabaseSync = {
         .eq('business_id', businessId)
         .eq('is_active', true);
       if (error || !data) return [];
-      return data as Party[];
+      return data.map((p: any) => ({
+        ...p,
+        type: p.type || p.party_type || 'customer',
+        credit_limit: Number(p.credit_limit) || 0,
+        opening_balance: Number(p.opening_balance) || 0,
+        current_balance: Number(p.current_balance) || 0,
+      })) as Party[];
     } catch {
       return [];
     }
@@ -365,7 +446,42 @@ export const supabaseSync = {
         .eq('business_id', businessId)
         .eq('is_active', true);
       if (error || !data) return [];
-      return data as Product[];
+
+      return data.map((raw: any) => {
+        let itemType: ItemType = raw.item_type || 'raw_material';
+        let avgCost = raw.avg_cost_price ?? raw.purchase_price ?? 0;
+        let lastPurchase = raw.last_purchase_price ?? raw.purchase_price ?? 0;
+        let minSelling = raw.min_selling_price ?? 0;
+        let bomId = raw.bom_id;
+        let cleanDesc = raw.description || '';
+
+        if (cleanDesc && typeof cleanDesc === 'string') {
+          const match = cleanDesc.match(/\[PRODUCT_META:(.*?)\]/);
+          if (match && match[1]) {
+            try {
+              const meta = JSON.parse(match[1]);
+              if (meta.item_type) itemType = meta.item_type;
+              if (meta.avg_cost_price !== undefined) avgCost = meta.avg_cost_price;
+              if (meta.last_purchase_price !== undefined) lastPurchase = meta.last_purchase_price;
+              if (meta.min_selling_price !== undefined) minSelling = meta.min_selling_price;
+              if (meta.bom_id) bomId = meta.bom_id;
+            } catch (err) {
+              console.warn('Error parsing PRODUCT_META:', err);
+            }
+          }
+          cleanDesc = cleanDesc.replace(/\[PRODUCT_META:.*?\]\s*/g, '').trim();
+        }
+
+        return {
+          ...raw,
+          item_type: itemType,
+          avg_cost_price: avgCost,
+          last_purchase_price: lastPurchase,
+          min_selling_price: minSelling,
+          bom_id: bomId,
+          description: cleanDesc,
+        };
+      }) as Product[];
     } catch {
       return [];
     }
@@ -394,7 +510,59 @@ export const supabaseSync = {
         .select('*')
         .eq('business_id', businessId);
       if (error || !data) return [];
-      return data as Payment[];
+      
+      return data.map((raw: any) => {
+        let paymentType: PaymentType = 'party_to_business';
+        let fromPartyId = raw.from_party_id || raw.party_id;
+        let fromPartyName = raw.from_party_name;
+        let toPartyId = raw.to_party_id;
+        let toPartyName = raw.to_party_name;
+        let partyName = raw.party_name;
+        let cleanNotes = raw.notes || '';
+
+        if (cleanNotes && typeof cleanNotes === 'string') {
+          const jsonMatch = cleanNotes.match(/\[TRANSFER_DATA:(.*?)\]/);
+          if (jsonMatch && jsonMatch[1]) {
+            try {
+              const meta = JSON.parse(jsonMatch[1]);
+              paymentType = 'party_to_party';
+              fromPartyId = meta.from_party_id || fromPartyId;
+              fromPartyName = meta.from_party_name || fromPartyName;
+              toPartyId = meta.to_party_id || toPartyId;
+              toPartyName = meta.to_party_name || toPartyName;
+              partyName = meta.party_name || `${fromPartyName || 'Party 1'} ➔ ${toPartyName || 'Party 2'}`;
+            } catch (err) {
+              console.warn('Error parsing payment TRANSFER_DATA:', err);
+            }
+          }
+
+          if (!toPartyName && cleanNotes.includes('[Transfer:')) {
+            const legacyMatch = cleanNotes.match(/\[Transfer:\s*(.*?)\s*➔\s*(.*?)\]/);
+            if (legacyMatch) {
+              paymentType = 'party_to_party';
+              if (!fromPartyName) fromPartyName = legacyMatch[1].trim();
+              if (!toPartyName) toPartyName = legacyMatch[2].trim();
+              if (!partyName) partyName = `${fromPartyName} ➔ ${toPartyName}`;
+            }
+          }
+
+          cleanNotes = cleanNotes
+            .replace(/\[TRANSFER_DATA:.*?\]\s*/g, '')
+            .replace(/\[Transfer:.*?\]\s*/g, '')
+            .trim();
+        }
+
+        return {
+          ...raw,
+          payment_type: paymentType,
+          from_party_id: fromPartyId,
+          from_party_name: fromPartyName,
+          to_party_id: toPartyId,
+          to_party_name: toPartyName,
+          party_name: partyName,
+          notes: cleanNotes || undefined,
+        } as Payment;
+      });
     } catch {
       return [];
     }
