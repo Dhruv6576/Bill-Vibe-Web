@@ -29,3 +29,8 @@ coverage
 *.njsproj
 *.sln
 *.sw?
+
+# Playwright MCP scratch
+.playwright-mcp/
+# SDD workspace
+.superpowers/

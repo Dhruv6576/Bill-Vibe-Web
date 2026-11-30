@@ -10,7 +10,10 @@ export async function signIn(_prev: string | null, form: FormData): Promise<stri
     email: String(form.get('email') ?? ''),
     password: String(form.get('password') ?? ''),
   });
-  if (error) return error.message === 'Invalid login credentials' ? 'Wrong email or password.' : toSaveError(error);
+  if (error) {
+    if (error.message === 'Invalid login credentials') return 'Wrong email or password.';
+    return toSaveError(error).startsWith('No internet') ? 'Cannot reach the server. Check the internet and try again.' : error.message;
+  }
   redirect('/');
 }
 

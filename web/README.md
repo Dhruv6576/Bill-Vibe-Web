@@ -1,36 +1,39 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# BillVibe
 
-## Getting Started
+Billing, stock register and accounts for one owner: GST invoices, purchases, party ledger, payments, expenses, and CA reports.
+Built with Next.js and Supabase. Supabase is the only place data is stored.
 
-First, run the development server:
+## Develop
 
-```bash
+```
+npm install
+cp .env.example .env.local     # put your Supabase URL and anon key here
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Tests
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Command | What it checks |
+|---|---|
+| `npm test` | GST math, numbering, forms, reports, PDFs |
+| `npm run test:db` | All SQL (tables, RLS, atomic save functions, views) on an in-process Postgres (PGlite). No Docker needed. |
+| `npm run typecheck` | TypeScript |
+| `E2E_EMAIL=… E2E_PASSWORD=… npm run e2e` | Full flow in a browser against a **scratch** Supabase project |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Go-live checklist (one time)
 
-## Learn More
+1. Create a Supabase project in the Mumbai region.
+2. Apply the database migrations, either with `npx supabase link` followed by `npx supabase db push`, or by pasting each file in `supabase/migrations/` (in order) into the SQL editor.
+3. Supabase dashboard → Authentication → create the owner user (email and password).
+4. In the SQL editor: `insert into app_owner (user_id) select id from auth.users where email = '<owner email>';`
+5. Authentication → Sign In / Providers: **turn off "Allow new users to sign up"**.
+6. Settings → API (Data API): set **Max rows = 100000**.
+7. Vercel: import the repo, set the root directory to `web`, and add `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
+8. Backups: follow `../docs/RESTORE.md` (one-time setup, then one test restore).
+9. Log in, fill in Settings, then enter opening stock per item and the opening balance per party.
 
-To learn more about Next.js, take a look at the following resources:
+## Where things live
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- `supabase/migrations/`: schema, row-level security, audit log, and the atomic save functions (`save_invoice`, `save_purchase`, …)
+- `src/lib/gst.ts`: tax calculation. `src/lib/document.ts`: the server recomputes every amount before saving.
+- `src/app/(app)/`: screens. `src/app/api/`: PDF, Excel and backup downloads.
