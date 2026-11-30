@@ -1,0 +1,40 @@
+'use server';
+
+import { revalidatePath } from 'next/cache';
+import { attempt, must } from '@/lib/action';
+import { businessSchema, parse } from '@/lib/schemas';
+import { ownerSupabase } from '@/lib/supabase/server';
+
+export async function saveBusiness(input: Record<string, string>) {
+  return attempt(async () => {
+    const values = parse(businessSchema, input);
+    const supabase = await ownerSupabase();
+    must(await supabase.from('business_settings').upsert({ id: 1, ...values }));
+    revalidatePath('/', 'layout');
+    return { id: '1' };
+  });
+}
+
+const MAX_BYTES = 1024 * 1024;
+const TYPES: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg' };
+
+export async function uploadAsset(form: FormData) {
+  return attempt(async () => {
+    const kind = form.get('kind');
+    const file = form.get('file');
+    if (kind !== 'logo' && kind !== 'signature') throw new Error('Unknown image type');
+    if (!(file instanceof File) || file.size === 0) throw new Error('Choose an image');
+    if (!TYPES[file.type]) throw new Error('Use a PNG or JPG image');
+    if (file.size > MAX_BYTES) throw new Error('Image must be under 1 MB');
+
+    const supabase = await ownerSupabase();
+    const exists = must(await supabase.from('business_settings').select('id').maybeSingle());
+    if (!exists) throw new Error('Save business details first');
+
+    const path = `${kind}.${TYPES[file.type]}`;
+    must(await supabase.storage.from('assets').upload(path, file, { upsert: true, contentType: file.type }));
+    must(await supabase.from('business_settings').update({ [`${kind}_path`]: path }).eq('id', 1));
+    revalidatePath('/settings');
+    return { path };
+  });
+}

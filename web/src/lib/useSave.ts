@@ -8,10 +8,12 @@ export function useSave<A, T>(action: (a: A) => Promise<SaveResult<T>>) {
   const [state, setState] = useState<SaveState>('idle');
   const [error, setError] = useState<string>();
   const inFlight = useRef<Promise<SaveResult<T>> | null>(null);
+  const last = useRef<{ a: A } | null>(null);
 
   const run = useCallback(
     (a: A): Promise<SaveResult<T>> => {
       if (inFlight.current) return inFlight.current;
+      last.current = { a };
       setState('saving');
       setError(undefined);
       const p = action(a)
@@ -29,5 +31,8 @@ export function useSave<A, T>(action: (a: A) => Promise<SaveResult<T>>) {
     [action],
   );
 
-  return { state, error, run };
+  /** Re-run with the last input (for the Retry button). */
+  const retry = useCallback(() => (last.current ? run(last.current.a) : Promise.resolve(null)), [run]);
+
+  return { state, error, run, retry };
 }

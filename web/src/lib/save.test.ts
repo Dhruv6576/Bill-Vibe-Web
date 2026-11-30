@@ -66,4 +66,15 @@ describe('useSave', () => {
     expect(calls).toBe(1);
     await act(async () => { d.resolve({ ok: true, data: { id: 'x' } }); await a; });
   });
+
+  test('retry resends the last input', async () => {
+    const seen: number[] = [];
+    let fail = true;
+    const { result } = renderHook(() => useSave(async (n: number) => { seen.push(n); return fail ? { ok: false as const, error: 'x' } : { ok: true as const, data: { id: 'y' } }; }));
+    await act(async () => { await result.current.run(7); });
+    fail = false;
+    await act(async () => { await result.current.retry(); });
+    expect(seen).toEqual([7, 7]);
+    expect(result.current.state).toBe('saved');
+  });
 });

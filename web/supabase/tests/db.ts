@@ -32,7 +32,7 @@ let base: Promise<PGlite> | undefined;
 async function build(): Promise<PGlite> {
   const db = await PGlite.create();
   await db.exec(SUPABASE_STANDIN);
-  for (const f of readdirSync(migrationsDir).filter((f) => f.endsWith('.sql')).sort()) {
+  for (const f of readdirSync(migrationsDir).filter((f) => f.endsWith('.sql') && !f.includes('storage')).sort()) {
     await db.exec(readFileSync(path.join(migrationsDir, f), 'utf8'));
   }
   await db.query(`insert into auth.users (id, email) values ($1, 'owner@test'), ($2, 'stranger@test')`, [OWNER, STRANGER]);
