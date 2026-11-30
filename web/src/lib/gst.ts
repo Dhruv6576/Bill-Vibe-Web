@@ -1,0 +1,115 @@
+// All money is integer paise. Quantities may be fractional.
+
+export type GstRate = 0 | 5 | 12 | 18 | 28;
+export const GST_RATES: GstRate[] = [0, 5, 12, 18, 28];
+
+export type LineIn = { qty: number; ratePaise: number; discountPct: number; gstRate: GstRate };
+export type DocIn = {
+  lines: LineIn[];
+  freightPaise: number;
+  packingPaise: number;
+  billDiscountPaise: number;
+  interState: boolean;
+};
+export type Tax = { cgst: number; sgst: number; igst: number };
+export type LineOut = LineIn & Tax & { grossPaise: number; billDiscountPaise: number; taxablePaise: number };
+export type DocOut = Tax & {
+  lines: LineOut[];
+  chargesTaxablePaise: number;
+  chargesRate: number;
+  chargesCgst: number;
+  chargesSgst: number;
+  chargesIgst: number;
+  taxablePaise: number;
+  roundOffPaise: number;
+  totalPaise: number;
+};
+
+function tax(taxable: number, rate: number, interState: boolean): Tax {
+  if (interState) return { cgst: 0, sgst: 0, igst: Math.round((taxable * rate) / 100) };
+  const half = Math.round((taxable * rate) / 200);
+  return { cgst: half, sgst: half, igst: 0 };
+}
+
+/** Split `amount` across `weights` in proportion; parts sum exactly. Ties go to the earliest index. */
+function allocate(amount: number, weights: number[]): number[] {
+  const total = weights.reduce((s, w) => s + w, 0);
+  if (amount === 0 || total === 0) return weights.map(() => 0);
+  const exact = weights.map((w) => (amount * w) / total);
+  const parts = exact.map(Math.floor);
+  let left = amount - parts.reduce((s, p) => s + p, 0);
+  const order = exact
+    .map((e, i) => ({ i, frac: e - Math.floor(e) }))
+    .sort((a, b) => b.frac - a.frac || a.i - b.i);
+  for (const { i } of order) {
+    if (left <= 0) break;
+    parts[i] += 1;
+    left -= 1;
+  }
+  return parts;
+}
+
+export function calcDocument(d: DocIn): DocOut {
+  const afterLine = d.lines.map((l) => {
+    const gross = Math.round(l.qty * l.ratePaise);
+    return { gross, after: Math.round((gross * (100 - l.discountPct)) / 100) };
+  });
+  const goods = afterLine.reduce((s, a) => s + a.after, 0);
+  if (d.billDiscountPaise > goods) throw new Error('Bill discount is more than the goods value');
+
+  const shares = allocate(d.billDiscountPaise, afterLine.map((a) => a.after));
+  const lines: LineOut[] = d.lines.map((l, i) => {
+    const taxablePaise = afterLine[i].after - shares[i];
+    return {
+      ...l,
+      grossPaise: afterLine[i].gross,
+      billDiscountPaise: shares[i],
+      taxablePaise,
+      ...tax(taxablePaise, l.gstRate, d.interState),
+    };
+  });
+
+  const chargesTaxablePaise = d.freightPaise + d.packingPaise;
+  const chargesRate = d.lines.length ? Math.max(...d.lines.map((l) => l.gstRate)) : 0;
+  const ct = tax(chargesTaxablePaise, chargesRate, d.interState);
+
+  const sum = (k: keyof Tax) => lines.reduce((s, l) => s + l[k], 0) + ct[k];
+  const cgst = sum('cgst');
+  const sgst = sum('sgst');
+  const igst = sum('igst');
+  const taxablePaise = lines.reduce((s, l) => s + l.taxablePaise, 0) + chargesTaxablePaise;
+  const pre = taxablePaise + cgst + sgst + igst;
+  const totalPaise = Math.round(pre / 100) * 100;
+
+  return {
+    lines,
+    chargesTaxablePaise,
+    chargesRate,
+    chargesCgst: ct.cgst,
+    chargesSgst: ct.sgst,
+    chargesIgst: ct.igst,
+    taxablePaise,
+    cgst,
+    sgst,
+    igst,
+    roundOffPaise: totalPaise - pre,
+    totalPaise,
+  };
+}
+
+/** "1,250.50" -> 125050. Returns NaN for invalid input. */
+export function rupeesToPaise(s: string): number {
+  const clean = s.replace(/[,\s₹]/g, '');
+  if (!/^-?\d+(\.\d{0,2})?$/.test(clean)) return NaN;
+  const [whole, frac = ''] = clean.replace('-', '').split('.');
+  const paise = Number(whole) * 100 + Number(frac.padEnd(2, '0'));
+  return clean.startsWith('-') ? -paise : paise;
+}
+
+const inr = new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+/** 12345678 -> "₹1,23,456.78" */
+export function formatINR(paise: number): string {
+  const s = '₹' + inr.format(Math.abs(paise) / 100);
+  return paise < 0 ? '-' + s : s;
+}
