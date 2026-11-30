@@ -224,4 +224,21 @@ describe('app payload builder against the real database', () => {
       expect(Number(inv.total_paise)).toBe(header.total_paise);
     }
   });
+
+  test('purchase payload with ITC flags and IGST is accepted', async () => {
+    const { buildDocPayload, docInputSchema } = await import('../../src/lib/document');
+    const { parse } = await import('../../src/lib/schemas');
+    const input = parse(docInputSchema, {
+      id: randomUUID(), date: '2026-11-30', party_id: party, place_of_supply: '27', supplier_bill_no: 'S-99',
+      freight: '40', packing: '', bill_discount: '10', notes: '',
+      lines: [
+        { item_id: itemB, description: 'PCB', hsn: '8534', qty: '500', unit: 'pcs', rate: '12.34', discount_pct: '0', gst_rate: '18', itc_eligible: true },
+        { item_id: itemA, description: 'Tools', hsn: '', qty: '1', unit: 'pcs', rate: '999', discount_pct: '0', gst_rate: '28', itc_eligible: false },
+      ],
+    });
+    const { header, lines } = buildDocPayload(input, '24');
+    await ownerQuery(db, 'select save_purchase($1, $2, $3)', [input.id, header, JSON.stringify(lines)]);
+    expect((await db.query('select itc_eligible from purchase_line order by position')).rows).toEqual([{ itc_eligible: true }, { itc_eligible: false }]);
+    expect(await stock(itemB)).toBe(500);
+  });
 });
