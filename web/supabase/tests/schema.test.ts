@@ -140,3 +140,11 @@ describe('idempotent saves (retry after a lost response)', () => {
   });
 });
 
+describe('hardening', () => {
+  test('internal helper functions are not callable by signed-in users', async () => {
+    for (const fn of ['_assert_owner()', `_assert_unlocked('2026-01-01')`, `_set_invoice_status(gen_random_uuid(), true)`]) {
+      await expect(ownerQuery(db, `select ${fn}`)).rejects.toThrow(/permission denied/);
+    }
+  });
+});
+
