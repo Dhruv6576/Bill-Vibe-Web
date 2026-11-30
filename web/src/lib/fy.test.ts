@@ -12,3 +12,10 @@ test('formatDocNo', () => {
   expect(formatDocNo('BV', '2026-27', 1)).toBe('BV/2026-27/0001');
   expect(formatDocNo('INV', '2026-27', 12345)).toBe('INV/2026-27/12345');
 });
+
+import { todayIST } from './fy';
+
+test('todayIST uses India time, not UTC', () => {
+  expect(todayIST(new Date('2026-11-30T20:00:00Z'))).toBe('2026-12-01');
+  expect(todayIST(new Date('2026-11-30T10:00:00Z'))).toBe('2026-11-30');
+});

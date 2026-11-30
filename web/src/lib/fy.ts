@@ -8,3 +8,8 @@ export function fyLabel(d: Date | string): string {
 export function formatDocNo(prefix: string, fy: string, seq: number): string {
   return `${prefix}/${fy}/${String(seq).padStart(4, '0')}`;
 }
+
+/** Today's date in India as YYYY-MM-DD (server clocks run in UTC). */
+export function todayIST(now = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(now);
+}

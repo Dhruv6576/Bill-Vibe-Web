@@ -32,7 +32,7 @@ function deferred<T>() {
 describe('useSave', () => {
   test('saving then saved', async () => {
     const d = deferred<SaveResult<{ id: string }>>();
-    const { result } = renderHook(() => useSave((_: number) => d.promise));
+    const { result } = renderHook(() => useSave(() => d.promise));
     let p!: Promise<SaveResult<{ id: string }>>;
     act(() => { p = result.current.run(1); });
     expect(result.current.state).toBe('saving');

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { GST_RATES, type GstRate, rupeesToPaise } from './gst';
 import { GST_STATES, isValidGstin } from './states';
 
 // Form inputs arrive as strings. Empty text is stored as null.
@@ -40,3 +41,45 @@ export const businessSchema = z.object({
   terms: optText,
 });
 export type BusinessInput = z.output<typeof businessSchema>;
+
+// ---------- money & quantity inputs ----------
+/** Rupees text ("1,250.50", blank = 0) -> paise. */
+export const rupees = z
+  .string()
+  .optional()
+  .transform((v) => (v?.trim() ? rupeesToPaise(v) : 0))
+  .refine((p) => Number.isFinite(p) && p >= 0, 'Enter an amount like 1250.50');
+
+export const quantity = z.coerce.number({ error: 'Enter a number' }).refine((n) => n > 0, 'Quantity must be more than 0');
+
+const gstRate = z.coerce.number().refine((n): n is GstRate => (GST_RATES as number[]).includes(n), 'Choose a GST rate');
+
+export const uuid = z.uuid({ error: 'Missing id' });
+export const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Choose a date');
+
+// ---------- items & stock ----------
+export const itemSchema = z.object({
+  name: z.string().trim().min(1, 'Item name is required'),
+  kind: z.enum(['component', 'product'], { error: 'Choose component or product' }),
+  unit: z.string().trim().min(1, 'Unit is required'),
+  hsn: optText,
+  gst_rate: gstRate,
+  sale_rate: rupees,
+  purchase_rate: rupees,
+  low_stock_qty: z.string().optional().transform((v) => (v?.trim() ? Number(v) : 0)).refine((n) => n >= 0, 'Low stock level must be 0 or more'),
+}).transform(({ sale_rate, purchase_rate, ...rest }) => ({ ...rest, sale_rate_paise: sale_rate, purchase_rate_paise: purchase_rate }));
+
+export const stockEntrySchema = z
+  .object({
+    item_id: uuid,
+    date: isoDate,
+    kind: z.enum(['opening', 'made', 'used', 'adjust']),
+    qty: quantity,
+    direction: z.enum(['in', 'out']).optional(),
+    reason: optText,
+  })
+  .refine((e) => e.kind !== 'adjust' || e.reason, { message: 'Write a reason for the adjustment', path: ['reason'] })
+  .transform(({ direction, qty, ...e }) => ({
+    ...e,
+    qty: e.kind === 'used' || (e.kind === 'adjust' && direction === 'out') ? -qty : qty,
+  }));

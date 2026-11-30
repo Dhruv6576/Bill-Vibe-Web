@@ -1,9 +1,11 @@
 import { expect, test } from 'vitest';
-import { attempt, must } from './action';
+import { attempt, maybe, must } from './action';
 
 test('must returns data or throws the Supabase error', () => {
   expect(must({ data: 5, error: null })).toBe(5);
   expect(() => must({ data: null, error: { message: 'party is in use' } })).toThrow('party is in use');
+  expect(() => must({ data: null, error: null })).toThrow('Not found');
+  expect(maybe({ data: null, error: null })).toBeNull();
 });
 
 test('attempt wraps success and failure', async () => {

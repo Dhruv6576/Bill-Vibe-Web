@@ -1,9 +1,18 @@
 import { type SaveResult, toSaveError } from './save';
 
-/** Unwrap a Supabase response, throwing its error so `attempt` can report it. */
-export function must<T>(r: { data: T; error: { message: string } | null }): T {
+type Res<T> = { data: T; error: { message: string } | null };
+
+/** Unwrap a Supabase response, throwing its error (or "not found" for no data) so `attempt` can report it. */
+export function must<T>(r: Res<T>): NonNullable<T> {
   if (r.error) throw new Error(r.error.message);
+  if (r.data == null) throw new Error('Not found');
   return r.data;
+}
+
+/** Like `must`, but no data is fine (use with maybeSingle). */
+export function maybe<T>(r: Res<T>): T | null {
+  if (r.error) throw new Error(r.error.message);
+  return r.data ?? null;
 }
 
 /** Run a server action body; any throw becomes { ok: false, error } in plain words. Never swallows. */
