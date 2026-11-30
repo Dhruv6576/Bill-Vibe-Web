@@ -1,8 +1,7 @@
-import type { PGlite } from '@electric-sql/pglite';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
-import { as, newDb, OWNER, ownerQuery, STRANGER } from './db';
+import { as, type DB, newDb, OWNER, ownerQuery, STRANGER } from './db';
 
-let db: PGlite;
+let db: DB;
 beforeEach(async () => { db = await newDb(); });
 afterEach(async () => { await db.close(); });
 

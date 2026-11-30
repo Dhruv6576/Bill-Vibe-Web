@@ -1,6 +1,8 @@
 // Test harness: real Postgres (PGlite, in-process) with a minimal stand-in for
 // Supabase's auth schema and roles, so migrations and RLS run unchanged.
-import { PGlite, type Transaction } from '@electric-sql/pglite';
+import { PGlite, type PGliteInterface, type Transaction } from '@electric-sql/pglite';
+
+export type DB = PGliteInterface;
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
@@ -39,13 +41,13 @@ async function build(): Promise<PGlite> {
 }
 
 /** A fresh database with all migrations applied and the owner registered. Close it after the test. */
-export async function newDb(): Promise<PGlite> {
+export async function newDb(): Promise<DB> {
   base ??= build();
   return (await base).clone();
 }
 
 /** Run `fn` inside a transaction as the given Supabase user (role `authenticated`). Rolls back on error. */
-export async function as<T>(db: PGlite, uid: string, fn: (tx: Transaction) => Promise<T>): Promise<T> {
+export async function as<T>(db: DB, uid: string, fn: (tx: Transaction) => Promise<T>): Promise<T> {
   return db.transaction(async (tx) => {
     await tx.exec(`set local role authenticated; set local request.jwt.claims = '{"sub":"${uid}"}'`);
     return fn(tx);
@@ -53,6 +55,6 @@ export async function as<T>(db: PGlite, uid: string, fn: (tx: Transaction) => Pr
 }
 
 /** Shorthand: run one query as the owner and return its rows. */
-export async function ownerQuery<R = Record<string, unknown>>(db: PGlite, sql: string, params: unknown[] = []): Promise<R[]> {
+export async function ownerQuery<R = Record<string, unknown>>(db: DB, sql: string, params: unknown[] = []): Promise<R[]> {
   return as(db, OWNER, async (tx) => (await tx.query<R>(sql, params)).rows);
 }
