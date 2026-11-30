@@ -55,3 +55,23 @@ describe('stockEntrySchema', () => {
     expect(() => parse(stockEntrySchema, { ...base, kind: 'made', qty: '0' })).toThrow('Quantity must be more than 0');
   });
 });
+
+import { partySchema } from './schemas';
+
+describe('partySchema', () => {
+  const p = { name: 'Shah Traders', kind: 'customer', gstin: '', state_code: '24', phone: '', address: '', opening: '1,000', opening_side: 'receive' };
+  test('opening balance sign follows the toggle', () => {
+    expect(parse(partySchema, p).opening_balance_paise).toBe(100000);
+    expect(parse(partySchema, { ...p, opening_side: 'pay' }).opening_balance_paise).toBe(-100000);
+    expect(parse(partySchema, { ...p, opening: '' }).opening_balance_paise).toBe(0);
+  });
+  test('state is taken from GSTIN when left blank', () => {
+    expect(parse(partySchema, { ...p, gstin: '27AAPFU0939F1ZV', state_code: '' }).state_code).toBe('27');
+  });
+  test('GSTIN state must match the chosen state', () => {
+    expect(() => parse(partySchema, { ...p, gstin: '27AAPFU0939F1ZV', state_code: '24' })).toThrow('GSTIN belongs to state 27');
+  });
+  test('state required without GSTIN', () => {
+    expect(() => parse(partySchema, { ...p, state_code: '' })).toThrow('Choose a state');
+  });
+});

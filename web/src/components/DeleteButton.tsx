@@ -18,7 +18,7 @@ export function DeleteButton({ action, id, label, redirectTo }: {
     <div className="flex flex-wrap items-center gap-3">
       <span>Sure? You can restore it from Settings → Recycle bin.</span>
       <button type="button" className="btn btn-danger" disabled={del.state === 'saving'}
-        onClick={async () => { const r = await del.run(id); if (r.ok) (redirectTo ? router.push(redirectTo) : router.refresh()); }}>
+        onClick={async () => { const r = await del.run(id); if (!r.ok) return; if (redirectTo) router.push(redirectTo); else router.refresh(); }}>
         Yes, {label.toLowerCase()}
       </button>
       <button type="button" className="btn" onClick={() => setConfirming(false)}>No</button>

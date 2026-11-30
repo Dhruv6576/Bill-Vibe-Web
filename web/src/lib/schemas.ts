@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { GST_RATES, type GstRate, rupeesToPaise } from './gst';
-import { GST_STATES, isValidGstin } from './states';
+import { GST_STATES, isValidGstin, stateFromGstin } from './states';
 
 // Form inputs arrive as strings. Empty text is stored as null.
 export const optText = z.string().trim().optional().transform((v) => v || null);
@@ -83,3 +83,26 @@ export const stockEntrySchema = z
     ...e,
     qty: e.kind === 'used' || (e.kind === 'adjust' && direction === 'out') ? -qty : qty,
   }));
+
+// ---------- parties ----------
+export const partySchema = z
+  .object({
+    name: z.string().trim().min(1, 'Party name is required'),
+    kind: z.enum(['customer', 'supplier', 'both']),
+    gstin: optGstin,
+    state_code: z.string().optional().default(''),
+    phone: optText,
+    address: optText,
+    opening: rupees,
+    opening_side: z.enum(['receive', 'pay']).default('receive'),
+  })
+  .transform(({ opening, opening_side, ...p }) => ({
+    ...p,
+    state_code: p.state_code || (p.gstin ? stateFromGstin(p.gstin) : ''),
+    opening_balance_paise: opening_side === 'pay' ? -opening : opening,
+  }))
+  .refine((p) => GST_STATES.some((s) => s.code === p.state_code), { message: 'Choose a state', path: ['state_code'] })
+  .refine((p) => !p.gstin || stateFromGstin(p.gstin) === p.state_code, {
+    error: (iss) => `GSTIN belongs to state ${stateFromGstin((iss.input as { gstin: string }).gstin)}; change the state or the GSTIN`,
+    path: ['state_code'],
+  });
