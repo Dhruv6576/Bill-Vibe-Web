@@ -43,7 +43,7 @@ export default async function ItemsPage({ searchParams }: { searchParams: Search
             <tbody>
               {items.map((i) => {
                 const n = qty.get(i.id) ?? 0;
-                const low = n <= Number(i.low_stock_qty);
+                const low = Number(i.low_stock_qty) > 0 && n <= Number(i.low_stock_qty);
                 return (
                   <tr key={i.id}>
                     <td>
