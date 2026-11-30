@@ -108,8 +108,13 @@ export function rupeesToPaise(s: string): number {
 
 const inr = new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
+/** 12345678 -> "1,23,456.78" (no symbol; for PDFs) */
+export function formatAmount(paise: number): string {
+  const s = inr.format(Math.abs(paise) / 100);
+  return paise < 0 ? '-' + s : s;
+}
+
 /** 12345678 -> "₹1,23,456.78" */
 export function formatINR(paise: number): string {
-  const s = '₹' + inr.format(Math.abs(paise) / 100);
-  return paise < 0 ? '-' + s : s;
+  return paise < 0 ? '-₹' + formatAmount(-paise) : '₹' + formatAmount(paise);
 }

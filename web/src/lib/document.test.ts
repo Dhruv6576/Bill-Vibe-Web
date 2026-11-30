@@ -60,3 +60,20 @@ describe('buildDocPayload', () => {
     expect(() => buildDocPayload(parse(docInputSchema, { ...raw, bill_discount: '99999' }), '24')).toThrow(/Bill discount/);
   });
 });
+
+import { taxByRate } from './document';
+
+describe('taxByRate', () => {
+  test('groups lines by rate; freight joins the highest rate; sums equal the header', () => {
+    const input = parse(docInputSchema, {
+      ...raw,
+      lines: [raw.lines[0], { ...raw.lines[0], gst_rate: '5', rate: '100' }],
+    });
+    const { header, lines } = buildDocPayload(input, '24');
+    const rows = taxByRate(header, lines);
+    expect(rows.map((r) => r.rate)).toEqual([5, 18]);
+    expect(rows[1].taxable).toBe(250000 + 10000);
+    const sum = (k: 'taxable' | 'cgst' | 'sgst' | 'igst') => rows.reduce((s, r) => s + r[k], 0);
+    expect([sum('taxable'), sum('cgst'), sum('sgst'), sum('igst')]).toEqual([header.taxable_paise, header.cgst_paise, header.sgst_paise, header.igst_paise]);
+  });
+});

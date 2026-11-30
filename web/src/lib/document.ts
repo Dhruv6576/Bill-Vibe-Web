@@ -76,3 +76,29 @@ export function buildDocPayload(input: DocInput, businessStateCode: string) {
   }));
   return { header, lines };
 }
+
+type Money = { taxable_paise: number; cgst_paise: number; sgst_paise: number; igst_paise: number };
+
+/** Tax summary by GST rate for the invoice PDF. Freight/packing (taxed at the highest rate) join that rate's row. */
+export function taxByRate(header: Money & { freight_paise: number; packing_paise: number }, lines: (Money & { gst_rate: number })[]) {
+  const n = (v: number) => Number(v);
+  const rows = new Map<number, { rate: number; taxable: number; cgst: number; sgst: number; igst: number }>();
+  for (const l of lines) {
+    const r = rows.get(n(l.gst_rate)) ?? { rate: n(l.gst_rate), taxable: 0, cgst: 0, sgst: 0, igst: 0 };
+    r.taxable += n(l.taxable_paise);
+    r.cgst += n(l.cgst_paise);
+    r.sgst += n(l.sgst_paise);
+    r.igst += n(l.igst_paise);
+    rows.set(r.rate, r);
+  }
+  const sorted = [...rows.values()].sort((a, b) => a.rate - b.rate);
+  const top = sorted.at(-1);
+  if (top) {
+    const lineSum = (k: 'cgst' | 'sgst' | 'igst' | 'taxable') => sorted.reduce((s, r) => s + r[k], 0);
+    top.taxable += n(header.taxable_paise) - lineSum('taxable');
+    top.cgst += n(header.cgst_paise) - lineSum('cgst');
+    top.sgst += n(header.sgst_paise) - lineSum('sgst');
+    top.igst += n(header.igst_paise) - lineSum('igst');
+  }
+  return sorted;
+}

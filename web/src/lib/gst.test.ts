@@ -78,3 +78,10 @@ describe('money helpers', () => {
     expect(formatINR(-5000)).toBe('-₹50.00');
   });
 });
+
+import { formatAmount } from './gst';
+
+test('formatAmount has no currency symbol (PDF fonts lack ₹)', () => {
+  expect(formatAmount(12345678)).toBe('1,23,456.78');
+  expect(formatAmount(-42)).toBe('-0.42');
+});
