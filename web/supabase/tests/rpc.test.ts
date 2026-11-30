@@ -203,3 +203,25 @@ describe('set_deleted', () => {
     await expect(ownerQuery(db, `select set_deleted('audit_log', $1, true)`, [OWNER])).rejects.toThrow();
   });
 });
+
+describe('app payload builder against the real database', () => {
+  test('buildDocPayload output with GST, freight, packing and discount is accepted', async () => {
+    const { buildDocPayload, docInputSchema } = await import('../../src/lib/document');
+    const { parse } = await import('../../src/lib/schemas');
+    for (const pos of ['24', '27']) {
+      const input = parse(docInputSchema, {
+        id: randomUUID(), date: '2026-11-30', party_id: party, place_of_supply: pos,
+        freight: '123.45', packing: '50', bill_discount: '77.77', notes: '',
+        lines: [
+          { item_id: itemA, description: 'SMPS', hsn: '8504', qty: '7', unit: 'pcs', rate: '333.33', discount_pct: '5', gst_rate: '18' },
+          { item_id: itemB, description: 'PCB', hsn: '8534', qty: '2.5', unit: 'pcs', rate: '99.99', discount_pct: '0', gst_rate: '12' },
+        ],
+      });
+      const { header, lines } = buildDocPayload(input, '24');
+      const [row] = await ownerQuery<{ doc_no: string }>(db, 'select * from save_invoice($1, $2, $3)', [input.id, header, JSON.stringify(lines)]);
+      expect(row.doc_no).toMatch(/^INV\/2026-27\/000[12]$/);
+      const [inv] = (await db.query<{ total_paise: string }>('select total_paise from invoice where id = $1', [input.id])).rows;
+      expect(Number(inv.total_paise)).toBe(header.total_paise);
+    }
+  });
+});

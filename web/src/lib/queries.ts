@@ -2,7 +2,7 @@
 import { maybe, must } from './action';
 import { withRunningBalance } from './register';
 import { createServerSupabase } from './supabase/server';
-import type { Business } from './types';
+import type { Business, Item, Party } from './types';
 
 export async function getBusiness(): Promise<Business | null> {
   const supabase = await createServerSupabase();
@@ -26,4 +26,41 @@ export async function getPartyLedger(partyId: string, opening: number): Promise<
   const supabase = await createServerSupabase();
   const rows = (must(await supabase.from('party_ledger').select('*').eq('party_id', partyId).neq('kind', 'opening')) as Omit<LedgerRow, 'balance'>[]);
   return withRunningBalance(rows.map((r) => ({ ...r, qty: Number(r.debit_paise) - Number(r.credit_paise) })), opening);
+}
+
+export type ItemWithStock = Item & { stock: number };
+
+/** Everything the invoice/purchase form needs. */
+export async function getDocFormData(mode: 'invoice' | 'purchase') {
+  const supabase = await createServerSupabase();
+  const [business, parties, items, stock] = await Promise.all([
+    getBusiness(),
+    supabase.from('party').select('*').is('deleted_at', null).in('kind', [mode === 'invoice' ? 'customer' : 'supplier', 'both']).order('name')
+      .then((r) => must(r) as Party[]),
+    supabase.from('item').select('*').is('deleted_at', null).order('name').then((r) => must(r) as Item[]),
+    supabase.from('item_stock').select('item_id, qty').then((r) => must(r) as { item_id: string; qty: number }[]),
+  ]);
+  const qty = new Map(stock.map((s) => [s.item_id, Number(s.qty)]));
+  return { business, parties, items: items.map((i): ItemWithStock => ({ ...i, stock: qty.get(i.id) ?? 0 })) };
+}
+
+export type DocLineRow = {
+  item_id: string; description: string; hsn: string | null; qty: number; unit: string; rate_paise: number;
+  discount_pct: number; gst_rate: number; taxable_paise: number; cgst_paise: number; sgst_paise: number; igst_paise: number;
+  itc_eligible?: boolean;
+};
+export type DocRow = {
+  id: string; date: string; party_id: string; inter_state: boolean; place_of_supply?: string; doc_no?: string;
+  supplier_bill_no?: string | null; status?: 'active' | 'cancelled'; deleted_at?: string | null;
+  freight_paise: number; packing_paise: number; bill_discount_paise: number; taxable_paise: number;
+  cgst_paise: number; sgst_paise: number; igst_paise: number; round_off_paise: number; total_paise: number; notes: string | null;
+  party: Party; lines: DocLineRow[];
+};
+
+export async function getDocument(table: 'invoice' | 'purchase', id: string): Promise<DocRow | null> {
+  const supabase = await createServerSupabase();
+  const lineTable = `${table}_line`;
+  const row = maybe(await supabase.from(table).select(`*, party:party_id(*), lines:${lineTable}(*)`).eq('id', id).maybeSingle()) as DocRow | null;
+  if (row) row.lines.sort((a, b) => (a as unknown as { position: number }).position - (b as unknown as { position: number }).position);
+  return row;
 }
