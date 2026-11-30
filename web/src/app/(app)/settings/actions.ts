@@ -2,7 +2,8 @@
 
 import { revalidatePath } from 'next/cache';
 import { attempt, maybe, must } from '@/lib/action';
-import { businessSchema, parse } from '@/lib/schemas';
+import { monthEnd } from '@/lib/month';
+import { businessSchema, parse, uuid } from '@/lib/schemas';
 import { ownerSupabase } from '@/lib/supabase/server';
 
 export async function saveBusiness(input: Record<string, string>) {
@@ -38,3 +39,28 @@ export async function uploadAsset(form: FormData) {
     return { path };
   });
 }
+
+/** GST filed up to this month: invoices/purchases on or before its last day can no longer change. null = unlock. */
+export async function setLockedMonth(month: string | null) {
+  return attempt(async () => {
+    const lockedUntil = month ? monthEnd(month) : null;
+    const supabase = await ownerSupabase();
+    maybe(await supabase.from('business_settings').update({ locked_until: lockedUntil }).eq('id', 1));
+    revalidatePath('/settings');
+    return { id: '1' };
+  });
+}
+
+type Restorable = 'party' | 'item' | 'payment' | 'expense' | 'purchase';
+async function restore(table: Restorable, id: string) {
+  return attempt(async () => {
+    const supabase = await ownerSupabase();
+    maybe(await supabase.rpc('set_deleted', { p_table: table, p_id: parse(uuid, id), p_deleted: false }));
+    revalidatePath('/', 'layout');
+    return { id };
+  });
+}
+export async function restoreParty(id: string) { return restore('party', id); }
+export async function restoreItem(id: string) { return restore('item', id); }
+export async function restorePayment(id: string) { return restore('payment', id); }
+export async function restoreExpense(id: string) { return restore('expense', id); }

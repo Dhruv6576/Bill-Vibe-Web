@@ -19,3 +19,11 @@ export async function buildWorkbook(sheets: Sheet[]): Promise<Buffer> {
   }
   return Buffer.from(await wb.xlsx.writeBuffer());
 }
+
+/** Backup workbook: every table as a sheet; JSON columns (audit log) become text. */
+export function fullExportSheets(tables: Record<string, Record<string, unknown>[]>): Sheet[] {
+  return Object.entries(tables).map(([name, rows]) => ({
+    name,
+    rows: rows.map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v !== null && typeof v === 'object' ? JSON.stringify(v) : v]))),
+  }));
+}

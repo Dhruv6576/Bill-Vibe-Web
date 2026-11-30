@@ -15,3 +15,11 @@ test('safeMonth', () => {
   expect(safeMonth('2026-13', '2000-01')).toBe('2000-01');
   expect(safeMonth(undefined, '2000-01')).toBe('2000-01');
 });
+
+import { monthEnd } from './month';
+
+test('monthEnd', () => {
+  expect(monthEnd('2026-10')).toBe('2026-10-31');
+  expect(monthEnd('2028-02')).toBe('2028-02-29');
+  expect(monthEnd('2026-12')).toBe('2026-12-31');
+});

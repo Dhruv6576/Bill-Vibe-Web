@@ -13,3 +13,11 @@ export function monthRange(month: string): { from: string; to: string } {
 export function safeMonth(input: string | undefined, fallback: string): string {
   return input && /^\d{4}-(0[1-9]|1[0-2])$/.test(input) ? input : fallback;
 }
+
+/** "2026-10" -> "2026-10-31" (last day of that month). */
+export function monthEnd(month: string): string {
+  const { to } = monthRange(month);
+  const d = new Date(`${to}T00:00:00Z`);
+  d.setUTCDate(0);
+  return d.toISOString().slice(0, 10);
+}

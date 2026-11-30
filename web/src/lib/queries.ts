@@ -64,3 +64,14 @@ export async function getDocument(table: 'invoice' | 'purchase', id: string): Pr
   if (row) row.lines.sort((a, b) => (a as unknown as { position: number }).position - (b as unknown as { position: number }).position);
   return row;
 }
+
+/** Every row of a table, 1000 at a time (the API caps a single request at 1000 rows). */
+export async function fetchAll(table: string): Promise<Record<string, unknown>[]> {
+  const supabase = await createServerSupabase();
+  const out: Record<string, unknown>[] = [];
+  for (let from = 0; ; from += 1000) {
+    const page = must(await supabase.from(table).select('*').order('id').range(from, from + 999)) as Record<string, unknown>[];
+    out.push(...page);
+    if (page.length < 1000) return out;
+  }
+}

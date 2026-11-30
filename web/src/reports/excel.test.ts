@@ -14,3 +14,11 @@ test('one sheet per entry, header row from object keys, empty sheet says so', as
   expect(wb.getWorksheet('b2b')!.getRow(3).values).toEqual([undefined, 'INV/2', 12]);
   expect(wb.getWorksheet('b2cl')!.getRow(1).values).toEqual([undefined, 'No data for this period']);
 });
+
+import { fullExportSheets } from './excel';
+
+test('full export: one sheet per table, objects stored as JSON text', () => {
+  const sheets = fullExportSheets({ party: [{ id: '1', name: 'A' }], audit_log: [{ id: 1, old: { name: 'x' }, new: null }] });
+  expect(sheets.map((s) => s.name)).toEqual(['party', 'audit_log']);
+  expect(sheets[1].rows[0]).toEqual({ id: 1, old: '{"name":"x"}', new: null });
+});
