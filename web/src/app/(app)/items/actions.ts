@@ -1,19 +1,19 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { attempt, maybe, must } from '@/lib/action';
+import { attempt, isAlreadySaved, maybe } from '@/lib/action';
 import { itemSchema, parse, stockEntrySchema, uuid } from '@/lib/schemas';
 import { ownerSupabase } from '@/lib/supabase/server';
 
-export async function saveItem(args: { id: string | null; input: Record<string, string> }) {
+/** Create or edit. The form sends a stable id, so a retried create cannot make a duplicate. */
+export async function saveItem(args: { id: string; input: Record<string, string> }) {
   return attempt(async () => {
+    const id = parse(uuid, args.id);
     const values = parse(itemSchema, args.input);
     const supabase = await ownerSupabase();
-    const row = args.id
-      ? must(await supabase.from('item').update(values).eq('id', parse(uuid, args.id)).select('id').single())
-      : must(await supabase.from('item').insert(values).select('id').single());
+    maybe(await supabase.from('item').upsert({ id, ...values }));
     revalidatePath('/items');
-    return { id: row.id as string };
+    return { id };
   });
 }
 
@@ -21,10 +21,11 @@ export async function saveStockEntry(input: Record<string, string>) {
   return attempt(async () => {
     const entry = parse(stockEntrySchema, input);
     const supabase = await ownerSupabase();
-    const row = must(await supabase.from('stock_movement').insert({ ...entry, source_kind: 'manual' }).select('id').single());
+    const { error } = await supabase.from('stock_movement').insert({ ...entry, source_kind: 'manual' });
+    if (error && !isAlreadySaved(error)) throw new Error(error.message);
     revalidatePath(`/items/${entry.item_id}`);
     revalidatePath('/items');
-    return { id: row.id as string };
+    return { id: entry.id };
   });
 }
 

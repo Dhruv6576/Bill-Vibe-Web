@@ -15,6 +15,7 @@ const LABEL: Record<Kind, string> = { opening: 'Opening stock', made: 'Made', us
 export function StockEntryForm({ item, showOpening }: { item: Item; showOpening: boolean }) {
   const [kind, setKind] = useState<Kind | null>(null);
   const save = useSave(saveStockEntry);
+  const [id, setId] = useState(() => crypto.randomUUID()); // same id on retry = no double entry
   const kinds: Kind[] = [
     ...(showOpening ? (['opening'] as const) : []),
     item.kind === 'product' ? 'made' : 'used',
@@ -37,8 +38,8 @@ export function StockEntryForm({ item, showOpening }: { item: Item; showOpening:
           onSubmit={async (e) => {
             e.preventDefault();
             const form = e.currentTarget;
-            const r = await save.run(formObject(form));
-            if (r.ok) form.reset();
+            const r = await save.run({ ...formObject(form), id });
+            if (r.ok) { form.reset(); setId(crypto.randomUUID()); }
           }}
         >
           <input type="hidden" name="item_id" value={item.id} />

@@ -42,7 +42,7 @@ describe('itemSchema', () => {
 });
 
 describe('stockEntrySchema', () => {
-  const base = { item_id: '9b0f6a8e-2c1d-4c55-9a51-6f4f0a1b2c3d', date: '2026-11-30', qty: '30', direction: 'in', reason: '' };
+  const base = { id: '1c6f7a2e-3b4d-4e5f-8a9b-0c1d2e3f4a5b', item_id: '9b0f6a8e-2c1d-4c55-9a51-6f4f0a1b2c3d', date: '2026-11-30', qty: '30', direction: 'in', reason: '' };
   test('used is stored negative, made positive', () => {
     expect(parse(stockEntrySchema, { ...base, kind: 'used' }).qty).toBe(-30);
     expect(parse(stockEntrySchema, { ...base, kind: 'made' }).qty).toBe(30);
@@ -73,5 +73,30 @@ describe('partySchema', () => {
   });
   test('state required without GSTIN', () => {
     expect(() => parse(partySchema, { ...p, state_code: '' })).toThrow('Choose a state');
+  });
+});
+
+import { expenseSchema, paymentSchema } from './schemas';
+
+describe('paymentSchema', () => {
+  const pay = { id: '1c6f7a2e-3b4d-4e5f-8a9b-0c1d2e3f4a5b', party_id: '9b0f6a8e-2c1d-4c55-9a51-6f4f0a1b2c3d', date: '2026-11-30', direction: 'in', mode: 'upi', amount: '2,000', reference: '' };
+  test('amount becomes paise; empty links become null', () => {
+    const r = parse(paymentSchema, { ...pay, invoice_id: '', purchase_id: '' });
+    expect([r.amount_paise, r.invoice_id, r.purchase_id, r.reference]).toEqual([200000, null, null, null]);
+  });
+  test('zero amount is rejected', () => {
+    expect(() => parse(paymentSchema, { ...pay, amount: '0' })).toThrow('Amount must be more than 0');
+  });
+  test('cannot link both an invoice and a purchase', () => {
+    expect(() => parse(paymentSchema, { ...pay, invoice_id: pay.party_id, purchase_id: pay.party_id })).toThrow('either an invoice or a purchase');
+  });
+});
+
+describe('expenseSchema', () => {
+  test('category required, amount positive', () => {
+    const e = { id: '1c6f7a2e-3b4d-4e5f-8a9b-0c1d2e3f4a5b', date: '2026-11-30', category: 'Electricity', amount: '1500', mode: 'bank', note: '' };
+    expect(parse(expenseSchema, e).amount_paise).toBe(150000);
+    expect(() => parse(expenseSchema, { ...e, category: ' ' })).toThrow('Category is required');
+    expect(() => parse(expenseSchema, { ...e, amount: '' })).toThrow('Amount must be more than 0');
   });
 });

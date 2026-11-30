@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { attempt, maybe, must } from './action';
+import { attempt, isAlreadySaved, maybe, must } from './action';
 
 test('must returns data or throws the Supabase error', () => {
   expect(must({ data: 5, error: null })).toBe(5);
@@ -14,4 +14,10 @@ test('attempt wraps success and failure', async () => {
     ok: false,
     error: 'This month is locked (GST filed). Unlock it in Settings to change it.',
   });
+});
+
+test('isAlreadySaved: only a primary-key duplicate counts as already saved', () => {
+  expect(isAlreadySaved({ code: '23505', message: 'duplicate key value violates unique constraint "payment_pkey"' })).toBe(true);
+  expect(isAlreadySaved({ code: '23505', message: 'duplicate key value violates unique constraint "item_name_uq"' })).toBe(false);
+  expect(isAlreadySaved(null)).toBe(false);
 });

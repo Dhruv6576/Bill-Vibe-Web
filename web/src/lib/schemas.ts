@@ -71,6 +71,7 @@ export const itemSchema = z.object({
 
 export const stockEntrySchema = z
   .object({
+    id: uuid,
     item_id: uuid,
     date: isoDate,
     kind: z.enum(['opening', 'made', 'used', 'adjust']),
@@ -106,3 +107,34 @@ export const partySchema = z
     error: (iss) => `GSTIN belongs to state ${stateFromGstin((iss.input as { gstin: string }).gstin)}; change the state or the GSTIN`,
     path: ['state_code'],
   });
+
+// ---------- money in / out ----------
+const amount = rupees.refine((p) => p > 0, 'Amount must be more than 0');
+const mode = z.enum(['cash', 'bank', 'upi', 'cheque'], { error: 'Choose how it was paid' });
+const optUuid = z.string().optional().transform((v) => v || null).pipe(z.uuid().nullable());
+
+export const paymentSchema = z
+  .object({
+    id: uuid,
+    party_id: uuid,
+    date: isoDate,
+    direction: z.enum(['in', 'out']),
+    mode,
+    amount,
+    reference: optText,
+    invoice_id: optUuid,
+    purchase_id: optUuid,
+  })
+  .refine((p) => !(p.invoice_id && p.purchase_id), 'A payment can be against either an invoice or a purchase, not both')
+  .transform(({ amount, ...p }) => ({ ...p, amount_paise: amount }));
+
+export const expenseSchema = z
+  .object({
+    id: uuid,
+    date: isoDate,
+    category: z.string().trim().min(1, 'Category is required'),
+    amount,
+    mode,
+    note: optText,
+  })
+  .transform(({ amount, ...e }) => ({ ...e, amount_paise: amount }));

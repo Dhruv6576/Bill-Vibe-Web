@@ -1,6 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
+import { useState } from 'react';
 import { formObject, TextField } from '@/components/fields';
 import { SaveStatus } from '@/components/SaveStatus';
 import { GST_RATES } from '@/lib/gst';
@@ -13,13 +14,14 @@ const rupeeText = (p?: number) => (p ? (p / 100).toFixed(2) : '');
 export function ItemForm({ item }: { item?: Item }) {
   const router = useRouter();
   const save = useSave(saveItem);
+  const [id] = useState(() => item?.id ?? crypto.randomUUID());
 
   return (
     <form
       className="card grid gap-4 sm:grid-cols-2"
       onSubmit={async (e) => {
         e.preventDefault();
-        const r = await save.run({ id: item?.id ?? null, input: formObject(e.currentTarget) });
+        const r = await save.run({ id, input: formObject(e.currentTarget) });
         if (r.ok && !item) router.push(`/items/${r.data.id}`);
       }}
     >

@@ -119,3 +119,24 @@ describe('views and functions', () => {
     expect(r).toEqual({ a: '2025-26', b: '2026-27' });
   });
 });
+
+describe('idempotent saves (retry after a lost response)', () => {
+  test('owner can upsert a party by id: second call edits, no duplicate', async () => {
+    const id = '1c6f7a2e-3b4d-4e5f-8a9b-0c1d2e3f4a5b';
+    const up = (name: string) => ownerQuery(db,
+      `insert into party (id, name, kind, state_code) values ($1, $2, 'customer', '24')
+       on conflict (id) do update set name = excluded.name`, [id, name]);
+    await up('First');
+    await up('Second');
+    expect(await ownerQuery(db, 'select name from party')).toEqual([{ name: 'Second' }]);
+  });
+
+  test('repeating a stock entry insert fails with a primary-key duplicate (treated as already saved)', async () => {
+    const item = await addItem();
+    const id = '2d7a8b3f-4c5e-4f6a-9b0c-1d2e3f4a5b6c';
+    const ins = () => ownerQuery(db, `insert into stock_movement (id, item_id, date, qty, kind, source_kind) values ($1, $2, '2026-11-30', 5, 'made', 'manual')`, [id, item]);
+    await ins();
+    await expect(ins()).rejects.toThrow(/stock_movement_pkey/);
+  });
+});
+

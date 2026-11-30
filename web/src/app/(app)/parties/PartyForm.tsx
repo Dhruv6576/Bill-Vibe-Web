@@ -12,6 +12,7 @@ import { saveParty } from './actions';
 export function PartyForm({ party }: { party?: Party }) {
   const router = useRouter();
   const save = useSave(saveParty);
+  const [id] = useState(() => party?.id ?? crypto.randomUUID());
   const [stateCode, setStateCode] = useState(party?.state_code ?? '');
   const opening = party?.opening_balance_paise ?? 0;
 
@@ -20,7 +21,7 @@ export function PartyForm({ party }: { party?: Party }) {
       className="card grid gap-4 sm:grid-cols-2"
       onSubmit={async (e) => {
         e.preventDefault();
-        const r = await save.run({ id: party?.id ?? null, input: formObject(e.currentTarget) });
+        const r = await save.run({ id, input: formObject(e.currentTarget) });
         if (r.ok && !party) router.push(`/parties/${r.data.id}`);
       }}
     >
