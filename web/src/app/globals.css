@@ -1,26 +1,28 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
+/* Light, high-contrast, large text: built for one non-technical user on phone and PC. */
+html { font-size: 17px; }
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: #f8fafc;
+  color: #0f172a;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+@layer components {
+  .page-title { @apply mb-4 text-2xl font-bold; }
+  .card { @apply rounded-xl border border-slate-200 bg-white p-4 shadow-sm; }
+  .btn {
+    @apply inline-flex min-h-11 items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2
+      font-semibold hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-primary { @apply border-blue-700 bg-blue-700 text-white hover:bg-blue-800; }
+  .btn-danger { @apply border-red-700 bg-red-700 text-white hover:bg-red-800; }
+  .field { @apply flex flex-col gap-1; }
+  .field > span { @apply text-sm font-semibold text-slate-700; }
+  .field input, .field select, .field textarea {
+    @apply min-h-11 rounded-lg border border-slate-300 bg-white px-3 py-2 text-base focus:border-blue-600 focus:outline-none;
+  }
+  .table { @apply w-full border-collapse text-left; }
+  .table th { @apply border-b border-slate-200 px-2 py-2 text-sm font-semibold text-slate-600; }
+  .table td { @apply border-b border-slate-100 px-2 py-3; }
 }

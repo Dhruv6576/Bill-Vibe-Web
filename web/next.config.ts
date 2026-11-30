@@ -1,9 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
-  cacheComponents: true,
-  partialPrefetching: true,
+  // Always-fresh data: no cacheComponents / partial prefetching for a billing app.
   turbopack: {
     rules: {
       "*.css": {
