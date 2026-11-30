@@ -1,0 +1,28 @@
+import { expect, test } from 'vitest';
+import type { InvoiceRow } from './gstr';
+import { type ReportData, reportSheets } from './sheets';
+
+const invoice: InvoiceRow = {
+  doc_no: 'INV/2026-27/0001', date: '2026-11-30', party_name: 'Shah Traders', party_gstin: null, place_of_supply: '24', inter_state: false,
+  status: 'active', freight_paise: 0, packing_paise: 0, taxable_paise: 100000, cgst_paise: 9000, sgst_paise: 9000, igst_paise: 0, total_paise: 118000,
+  lines: [{ hsn: '8504', description: 'SMPS', unit: 'pcs', qty: 1, gst_rate: 18, taxable_paise: 100000, cgst_paise: 9000, sgst_paise: 9000, igst_paise: 0 }],
+};
+const data: ReportData = {
+  invoices: [invoice],
+  purchases: [],
+  expenses: [{ date: '2026-11-02', category: 'Electricity', mode: 'bank', amount_paise: 150000, note: null }],
+  stock: [{ name: 'PCB', kind: 'component', unit: 'pcs', qty: -2, purchase_rate_paise: 1234 }],
+};
+
+test('CA pack has every sheet once', () => {
+  expect(reportSheets('all', data).map((s) => s.name)).toEqual(['sales', 'purchases', 'b2b', 'b2cl', 'b2cs', 'hsn', 'gstr3b', 'stock', 'expenses']);
+});
+
+test('amounts are rupees; dates are DD-MM-YYYY; negative stock is valued at 0', () => {
+  const [sales] = reportSheets('sales', data);
+  expect(sales.rows[0]).toMatchObject({ Date: '30-11-2026', Taxable: 1000, CGST: 90, Total: 1180, 'Place of supply': '24-Gujarat' });
+  const [g3b] = reportSheets('gstr3b', data);
+  expect(g3b.rows[2]).toMatchObject({ 'Taxable value': 1000, CGST: 90, SGST: 90 });
+  const [stock] = reportSheets('stock', data);
+  expect(stock.rows[0]).toMatchObject({ Stock: -2, 'Value at purchase rate': 0 });
+});
