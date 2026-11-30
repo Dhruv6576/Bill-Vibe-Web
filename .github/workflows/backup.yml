@@ -1,0 +1,50 @@
+# Nightly encrypted backup of the BillVibe database.
+# Secrets (repo Settings -> Secrets and variables -> Actions):
+#   SUPABASE_DB_URL  Supabase "Session pooler" connection string (port 5432), with the database password
+#   AGE_PUBLIC_KEY   public key from `age-keygen` (the private key stays offline with the owner)
+# GitHub emails you when a scheduled run fails. See docs/RESTORE.md to restore.
+name: Nightly database backup
+
+on:
+  schedule:
+    - cron: '30 20 * * *' # 02:00 IST
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Install pg_dump 17 and age
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-common age
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -qq postgresql-client-17
+
+      - name: Dump and encrypt
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          AGE_PUBLIC_KEY: ${{ secrets.AGE_PUBLIC_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "$SUPABASE_DB_URL" && test -n "$AGE_PUBLIC_KEY"
+          day=$(date -u +%F)
+          PG=/usr/lib/postgresql/17/bin
+          # All business data (schema + rows + grants)
+          $PG/pg_dump "$SUPABASE_DB_URL" -Fc --no-owner -n public | age -r "$AGE_PUBLIC_KEY" > "billvibe-public-$day.dump.age"
+          # The owner's login, so app_owner still matches after a restore
+          $PG/pg_dump "$SUPABASE_DB_URL" -Fc --no-owner --data-only -t auth.users -t auth.identities | age -r "$AGE_PUBLIC_KEY" > "billvibe-auth-$day.dump.age"
+          size=$(stat -c %s "billvibe-public-$day.dump.age")
+          echo "public dump: $size bytes"
+          if [ "$size" -lt 10240 ]; then echo "::error::Backup is suspiciously small ($size bytes)"; exit 1; fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: billvibe-backup-${{ github.run_id }}
+          path: billvibe-*.dump.age
+          retention-days: 30
+          if-no-files-found: error
