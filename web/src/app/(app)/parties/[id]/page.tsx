@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Balance } from '@/components/Balance';
 import { DeleteButton } from '@/components/DeleteButton';
+import { SharePdfButton } from '@/components/SharePdfButton';
 import { maybe } from '@/lib/action';
 import { formatINR } from '@/lib/gst';
 import { getPartyLedger, type LedgerRow } from '@/lib/queries';
@@ -37,7 +38,7 @@ export default async function PartyPage({ params }: { params: Promise<{ id: stri
         <Link href={`/payments?new=1&party=${id}&direction=in`} className="btn btn-primary">Receive payment</Link>
         <Link href={`/payments?new=1&party=${id}&direction=out`} className="btn">Pay</Link>
         <Link href={`/invoices/new?party=${id}`} className="btn">New invoice</Link>
-        <a href={`/api/pdf/statement/${id}`} className="btn" target="_blank">Statement PDF</a>
+        <SharePdfButton url={`/api/pdf/statement/${id}`} filename={`Statement-${party.name.replace(/[^\w-]+/g, '_')}.pdf`} label="Share statement PDF" />
       </div>
 
       <section className="card overflow-x-auto p-0">
