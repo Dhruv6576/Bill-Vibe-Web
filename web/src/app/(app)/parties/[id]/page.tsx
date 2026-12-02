@@ -1,4 +1,4 @@
-import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Phone, ReceiptText } from 'lucide-react';
+import { ArrowDownLeft, ArrowDownUp, ArrowLeftRight, ArrowUpRight, Phone, ReceiptText, Truck } from 'lucide-react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Balance } from '@/components/Balance';
@@ -16,23 +16,46 @@ import { deleteParty } from '../actions';
 import { PartyForm } from '../PartyForm';
 
 /** Accounting style: Dr = they owe us, Cr = we owe them. */
-const drcr = (p: number) => (p === 0 ? formatINR(0) : `${formatINR(Math.abs(p))} ${p > 0 ? 'Dr' : 'Cr'}`);
 
-const KIND: Record<LedgerRow['kind'], { label: string; href: (id: string) => string }> = {
-  invoice: { label: 'Invoice', href: (id) => `/invoices/${id}` },
-  purchase: { label: 'Purchase', href: (id) => `/purchases/${id}` },
-  payment_in: { label: 'Payment received', href: () => '/payments' },
-  payment_out: { label: 'Payment made', href: () => '/payments' },
+type Look = { label: string; icon: typeof ReceiptText; tone: string; bar: string; href: (id: string) => string };
+const KIND: Record<LedgerRow['kind'] | 'transfer', Look> = {
+  invoice: { label: 'Sale invoice', icon: ReceiptText, tone: 'bg-gold/15 text-gold', bar: 'border-l-gold', href: (id) => `/invoices/${id}` },
+  purchase: { label: 'Purchase bill', icon: Truck, tone: 'bg-warn-soft text-warn', bar: 'border-l-warn', href: (id) => `/purchases/${id}` },
+  payment_in: { label: 'Money received', icon: ArrowDownLeft, tone: 'bg-receive-soft text-receive', bar: 'border-l-receive', href: () => '/payments' },
+  payment_out: { label: 'Money paid', icon: ArrowUpRight, tone: 'bg-pay-soft text-pay', bar: 'border-l-pay', href: () => '/payments' },
+  transfer: { label: 'Party transfer', icon: ArrowLeftRight, tone: 'bg-hover-2 text-foreground', bar: 'border-l-muted-foreground', href: () => '/payments' },
 };
+const lookOf = (r: LedgerRow) => (r.ref.startsWith('Transfer ') ? KIND.transfer : KIND[r.kind]);
+const refOf = (r: LedgerRow) => (r.ref.startsWith('Transfer ') ? r.ref.slice('Transfer '.length) : r.ref);
 
-export default async function PartyPage({ params }: { params: Promise<{ id: string }> }) {
+/** "1,000.00 Dr" in green (they owe us) or "1,000.00 Cr" in red (we owe them). */
+function DrCr({ paise }: { paise: number }) {
+  if (paise === 0) return <span className="text-muted-foreground">{formatINR(0)}</span>;
+  return (
+    <span className={paise > 0 ? 'text-receive' : 'text-pay'}>
+      {formatINR(Math.abs(paise))} <span className="text-[0.7rem] font-bold">{paise > 0 ? 'Dr' : 'Cr'}</span>
+    </span>
+  );
+}
+
+export default async function PartyPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ order?: string }> }) {
   const { id } = await params;
+  const oldestFirst = (await searchParams).order === 'old';
   const supabase = await createServerSupabase();
   const party = maybe(await supabase.from('party').select('*').eq('id', id).maybeSingle()) as Party | null;
   if (!party) notFound();
   const opening = Number(party.opening_balance_paise);
   const rows = await getPartyLedger(id, opening);
   const balance = rows.at(-1)?.balance ?? opening;
+  const totalDebit = rows.reduce((s, r) => s + Number(r.debit_paise), 0);
+  const totalCredit = rows.reduce((s, r) => s + Number(r.credit_paise), 0);
+  const shown = oldestFirst ? rows : [...rows].reverse();
+  const openingRow = (
+    <tr key="opening" className="border-l-4 border-l-transparent bg-muted/40">
+      <td></td><td className="font-medium">Opening balance</td><td></td><td></td>
+      <td className="num text-right font-semibold whitespace-nowrap"><DrCr paise={opening} /></td>
+    </tr>
+  );
   const supplierFirst = party.kind === 'supplier';
   const receive = <Link key="in" href={`/payments?new=1&party=${id}&direction=in`} className={`btn ${supplierFirst ? '' : 'btn-primary'}`}><ArrowDownLeft aria-hidden />Receive payment</Link>;
   const pay = <Link key="out" href={`/payments?new=1&party=${id}&direction=out`} className={`btn ${supplierFirst ? 'btn-primary' : ''}`}><ArrowUpRight aria-hidden />Pay</Link>;
@@ -59,25 +82,62 @@ export default async function PartyPage({ params }: { params: Promise<{ id: stri
       </div>
 
       <section className="space-y-3">
-        <h2 className="section-title">Ledger</h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="section-title">Ledger</h2>
+          <Link href={oldestFirst ? `/parties/${id}` : `/parties/${id}?order=old`} className="btn">
+            <ArrowDownUp aria-hidden />{oldestFirst ? 'Oldest first' : 'Newest first'}
+          </Link>
+        </div>
+
+        <div className="grid grid-cols-3 gap-2 text-sm">
+          <div className="rounded-xl border bg-card px-3 py-2">
+            <div className="text-xs text-muted-foreground">Debit total</div>
+            <div className="num font-semibold">{formatINR(totalDebit)}</div>
+            <div className="text-[0.7rem] text-muted-foreground">your bills to them, money you paid</div>
+          </div>
+          <div className="rounded-xl border bg-card px-3 py-2">
+            <div className="text-xs text-muted-foreground">Credit total</div>
+            <div className="num font-semibold">{formatINR(totalCredit)}</div>
+            <div className="text-[0.7rem] text-muted-foreground">their bills, money you got</div>
+          </div>
+          <div className={`rounded-xl px-3 py-2 ${balance > 0 ? 'bg-receive-soft' : balance < 0 ? 'bg-pay-soft' : 'border bg-card'}`}>
+            <div className="text-xs text-muted-foreground">Closing balance</div>
+            <div className="num font-semibold"><DrCr paise={balance} /></div>
+            <div className="text-[0.7rem] text-muted-foreground">{balance > 0 ? 'they owe you' : balance < 0 ? 'you owe them' : 'settled'}</div>
+          </div>
+        </div>
+
         <div className="overflow-x-auto rounded-[20px] border bg-card">
-          <table className="table">
-            <thead><tr><th>Date</th><th>Particulars</th><th className="text-right">Debit</th><th className="text-right">Credit</th><th className="text-right">Balance</th></tr></thead>
+          <table className="table min-w-[640px]">
+            <thead><tr><th>Date</th><th>Entry</th><th className="text-right">Debit</th><th className="text-right">Credit</th><th className="text-right">Balance</th></tr></thead>
             <tbody>
-              <tr className="bg-muted/40"><td></td><td className="font-medium">Opening balance</td><td></td><td></td><td className="num text-right font-semibold whitespace-nowrap">{drcr(opening)}</td></tr>
-              {rows.map((r) => (
-                <tr key={`${r.kind}-${r.source_id}`}>
-                  <td className="whitespace-nowrap">{formatDate(r.date)}</td>
-                  <td><Link href={KIND[r.kind].href(r.source_id)} className="font-medium text-primary hover:underline">{KIND[r.kind].label}</Link> <span className="text-muted-foreground">{r.ref}</span></td>
-                  <td className="num text-right">{Number(r.debit_paise) ? formatINR(Number(r.debit_paise)) : ''}</td>
-                  <td className="num text-right">{Number(r.credit_paise) ? formatINR(Number(r.credit_paise)) : ''}</td>
-                  <td className={`num text-right font-semibold whitespace-nowrap ${r.balance < 0 ? 'text-pay' : ''}`}>{drcr(r.balance)}</td>
-                </tr>
-              ))}
+              {oldestFirst && openingRow}
+              {shown.map((r) => {
+                const look = lookOf(r);
+                const Icon = look.icon;
+                return (
+                  <tr key={`${r.kind}-${r.source_id}`} className={`border-l-4 ${look.bar}`}>
+                    <td className="whitespace-nowrap text-muted-foreground">{formatDate(r.date)}</td>
+                    <td>
+                      <Link href={look.href(r.source_id)} className="inline-flex items-center gap-2 hover:underline">
+                        <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap ${look.tone}`}><Icon className="size-3.5" aria-hidden />{look.label}</span>
+                        <span className="text-muted-foreground">{refOf(r)}</span>
+                      </Link>
+                    </td>
+                    <td className="num text-right font-medium">{Number(r.debit_paise) ? formatINR(Number(r.debit_paise)) : ''}</td>
+                    <td className="num text-right font-medium">{Number(r.credit_paise) ? formatINR(Number(r.credit_paise)) : ''}</td>
+                    <td className="num text-right font-semibold whitespace-nowrap"><DrCr paise={r.balance} /></td>
+                  </tr>
+                );
+              })}
+              {!oldestFirst && openingRow}
             </tbody>
           </table>
         </div>
-        <p className="text-sm text-muted-foreground">Debit: they owe more (invoice, money paid to them). Credit: they owe less (purchase, money received).</p>
+        <p className="text-sm text-muted-foreground">
+          <span className="font-semibold text-receive">Dr</span> = they owe you. <span className="font-semibold text-pay">Cr</span> = you owe them.
+          Debit adds to what they owe (your bill to them, money you paid them). Credit takes away (their bill to you, money you got from them).
+        </p>
       </section>
 
       <section className="space-y-3">

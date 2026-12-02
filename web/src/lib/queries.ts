@@ -25,7 +25,9 @@ export type LedgerRow = {
 export async function getPartyLedger(partyId: string, opening: number): Promise<LedgerRow[]> {
   const supabase = await createServerSupabase();
   const rows = (must(await supabase.from('party_ledger').select('*').eq('party_id', partyId).neq('kind', 'opening')) as Omit<LedgerRow, 'balance'>[]);
-  return withRunningBalance(rows.map((r) => ({ ...r, qty: Number(r.debit_paise) - Number(r.credit_paise) })), opening);
+  // Same day and same save time: bills before the payments against them (the sort below is stable).
+  const billsFirst = [...rows].sort((a, b) => Number(b.kind === 'invoice' || b.kind === 'purchase') - Number(a.kind === 'invoice' || a.kind === 'purchase'));
+  return withRunningBalance(billsFirst.map((r) => ({ ...r, qty: Number(r.debit_paise) - Number(r.credit_paise) })), opening);
 }
 
 export type ItemWithStock = Item & { stock: number };
