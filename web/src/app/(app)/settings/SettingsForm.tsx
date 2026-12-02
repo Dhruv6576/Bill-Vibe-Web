@@ -14,9 +14,9 @@ export function SettingsForm({ initial, logoUrl, signatureUrl }: { initial: Busi
   const b = initial;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {!b && <p className="rounded-xl border border-primary/30 bg-primary/5 p-4 font-medium text-primary">Fill in your business details to start billing.</p>}
-      <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); save.run(formObject(e.currentTarget)); }}>
+      <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); save.run(formObject(e.currentTarget)); }}>
         <Group title="Business" hint="Printed at the top of every invoice.">
           <TextField label="Business name" name="name" defaultValue={b?.name} required />
           <TextField label="Tagline" name="tagline" defaultValue={b?.tagline ?? ''} placeholder="e.g. All Type SMPS Manufacturer" />

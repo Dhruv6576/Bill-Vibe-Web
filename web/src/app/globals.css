@@ -186,13 +186,13 @@
 
 /* App building blocks, in the same look. */
 @layer components {
-  .page-title { @apply text-[1.75rem] leading-tight font-semibold tracking-tight; }
+  .page-title { @apply text-[1.5rem] leading-tight font-semibold tracking-tight; }
   .section-title { @apply text-[0.95rem] font-semibold; }
 
-  .card { @apply rounded-[20px] border bg-card p-4 text-card-foreground sm:p-5; }
+  .card { @apply rounded-2xl border bg-card p-4 text-card-foreground; }
 
   .btn {
-    @apply inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-full border border-input bg-transparent px-4 text-sm font-medium
+    @apply inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-full border border-input bg-transparent px-3.5 text-sm font-medium
       whitespace-nowrap transition-all outline-none hover:bg-hover-2
       focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50;
   }
@@ -201,10 +201,10 @@
   .btn-danger { @apply border-transparent bg-destructive text-white hover:bg-destructive/90; }
   .btn-quiet { @apply border-transparent bg-transparent hover:bg-hover-2; }
 
-  .field { @apply flex flex-col gap-2; }
+  .field { @apply flex flex-col gap-1.5; }
   .field > span { @apply text-[0.82rem] leading-none font-semibold text-muted-foreground; }
   .field input:not([type=checkbox], [type=radio]), .field select, .field textarea, .input {
-    @apply h-11 w-full min-w-0 rounded-xl border border-input bg-card px-3.5 py-1 text-base transition-[color,box-shadow,border-color]
+    @apply h-10 w-full min-w-0 rounded-lg border border-input bg-card px-3 py-1 text-base transition-[color,box-shadow,border-color]
       outline-none placeholder:text-muted-foreground/70 focus-visible:border-gold-2 focus-visible:ring-[3px] focus-visible:ring-gold-2/25
       disabled:cursor-not-allowed disabled:opacity-50;
   }
@@ -212,13 +212,13 @@
   .field textarea { @apply h-auto min-h-20 py-2.5; }
   .field input[type=file] { @apply h-auto py-2; }
 
-  .rows { @apply divide-y overflow-hidden rounded-[20px] border bg-card; }
-  .row { @apply flex min-h-15 items-center gap-3 px-5 py-3 transition-colors; }
+  .rows { @apply divide-y overflow-hidden rounded-2xl border bg-card; }
+  .row { @apply flex min-h-13 items-center gap-3 px-4 py-2.5 transition-colors; }
   a.row:hover { @apply bg-hover; }
 
   .table { @apply w-full border-collapse text-left text-sm; }
-  .table th { @apply h-11 border-b px-4 text-left align-middle text-xs font-semibold tracking-wide whitespace-nowrap text-muted-foreground uppercase; }
-  .table td { @apply border-b px-4 py-3 align-top; }
+  .table th { @apply h-10 border-b px-3 text-left align-middle text-xs font-semibold tracking-wide whitespace-nowrap text-muted-foreground uppercase; }
+  .table td { @apply border-b px-3 py-2.5 align-middle; }
   .table tbody tr:last-child td { @apply border-b-0; }
   .table tbody tr:hover { @apply bg-hover; }
 

@@ -9,7 +9,7 @@ export default async function SettingsPage() {
   const business = await getBusiness();
   const [logoUrl, signatureUrl] = await Promise.all([signedAssetUrl(business?.logo_path), signedAssetUrl(business?.signature_path)]);
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader title="Settings" />
       <SettingsForm initial={business} logoUrl={logoUrl} signatureUrl={signatureUrl} />
       {business && <MonthLock lockedUntil={business.locked_until} />}

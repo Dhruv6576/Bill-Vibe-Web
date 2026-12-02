@@ -14,7 +14,7 @@ export default async function PurchasePage({ params }: { params: Promise<{ id: s
   if (!doc) notFound();
   const deleted = !!doc.deleted_at;
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <PageHeader back={{ href: '/purchases', label: 'Purchases' }}
         title={doc.supplier_bill_no ? `Purchase bill ${doc.supplier_bill_no}` : 'Purchase'}
         sub={<>{formatDate(doc.date)}{deleted && <span className="chip ml-3 bg-pay-soft text-pay">Deleted</span>}</>} />

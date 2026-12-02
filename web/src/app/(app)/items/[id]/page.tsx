@@ -48,7 +48,7 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
   const tone = stock < 0 ? 'text-pay' : low ? 'text-warn' : 'text-foreground';
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader title={item.name} back={{ href: '/items', label: 'Items' }}
         sub={<>{item.kind === 'product' ? 'Finished product' : 'Component'}{item.hsn ? `, HSN ${item.hsn}` : ''}, GST {item.gst_rate}%</>} />
 

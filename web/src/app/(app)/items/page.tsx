@@ -21,7 +21,7 @@ export default async function ItemsPage({ searchParams }: { searchParams: Search
   const tab = (k: string, label: string) => ({ label, active: kind === k, href: `/items?kind=${k}${q ? `&q=${encodeURIComponent(q)}` : ''}` });
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <PageHeader title="Items & Stock">
         <Link href="/items/new" className="btn btn-primary"><Plus aria-hidden />New item</Link>
       </PageHeader>

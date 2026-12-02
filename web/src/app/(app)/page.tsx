@@ -76,7 +76,7 @@ export default async function HomePage() {
   const needs = summary.low_stock.length;
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-4">
       {/* 1. Greeting band */}
       <section className="anim-rise relative isolate overflow-hidden rounded-[20px] border bg-gradient-to-br from-white via-[#FBF8F3] to-[#F4F1EA] px-6 py-5 sm:px-7 dark:from-[#1B1B19] dark:via-[#141413] dark:to-[#131311]">
         <div aria-hidden className="pointer-events-none absolute inset-x-6 top-0 h-px bg-gradient-to-r from-transparent via-white/25 to-transparent" />

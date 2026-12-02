@@ -33,7 +33,7 @@ export default async function BinPage() {
   ];
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <PageHeader title="Recycle bin" back={{ href: '/settings', label: 'Settings' }} sub="Nothing is ever erased. Restore anything here." />
       {groups.map((g) => (
         <section key={g.title} className="card space-y-2">

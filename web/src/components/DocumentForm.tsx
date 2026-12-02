@@ -1,9 +1,10 @@
 'use client';
 
-import { TriangleAlert, X } from 'lucide-react';
+import { Columns2, Eye, PencilLine, TriangleAlert, X, ZoomIn, ZoomOut } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
+import { InvoicePaper, PaperFrame } from '@/components/InvoicePaper';
 import { Picker } from '@/components/Picker';
 import { SaveStatus } from '@/components/SaveStatus';
 import { todayIST } from '@/lib/fy';
@@ -11,7 +12,7 @@ import { calcDocument, formatINR, GST_RATES, type GstRate, rupeesToPaise } from 
 import type { DocRow, ItemWithStock } from '@/lib/queries';
 import type { SaveResult } from '@/lib/save';
 import { GST_STATES, stateName } from '@/lib/states';
-import type { Party } from '@/lib/types';
+import type { Business, Party } from '@/lib/types';
 import { useSave } from '@/lib/useSave';
 
 type Line = {
@@ -53,8 +54,10 @@ function writeDraft(f: Form | null) {
   try { if (f) localStorage.setItem(DRAFT_KEY, JSON.stringify(f)); else localStorage.removeItem(DRAFT_KEY); } catch { /* storage blocked: draft is a convenience only */ }
 }
 
-export function DocumentForm({ mode, parties, items, businessState, doc, copyFrom, defaultPartyId, save: action }: {
+export function DocumentForm({ mode, parties, items, businessState, business, doc, copyFrom, defaultPartyId, save: action }: {
   mode: 'invoice' | 'purchase';
+  /** Shown in the live invoice preview. */
+  business?: Business;
   parties: Party[];
   items: ItemWithStock[];
   businessState: string;
@@ -125,9 +128,49 @@ export function DocumentForm({ mode, parties, items, businessState, doc, copyFro
   };
 
   const who = mode === 'invoice' ? 'Customer' : 'Supplier';
+  const canPreview = mode === 'invoice' && !!business;
+  const [view, setView] = useState<'form' | 'split' | 'preview'>('split');
+  const [zoom, setZoom] = useState(0.62);
+  const showForm = !canPreview || view !== 'preview';
+  const showPaper = canPreview && view !== 'form';
+
+  const previewDoc: DocRow = {
+    id: f.id, date: f.date, party_id: f.party_id, inter_state: interState, place_of_supply: f.place_of_supply, doc_no: doc?.doc_no,
+    status: 'active', freight_paise: paise(f.freight), packing_paise: paise(f.packing), bill_discount_paise: paise(f.bill_discount),
+    taxable_paise: totals?.taxablePaise ?? 0, cgst_paise: totals?.cgst ?? 0, sgst_paise: totals?.sgst ?? 0, igst_paise: totals?.igst ?? 0,
+    round_off_paise: totals?.roundOffPaise ?? 0, total_paise: totals?.totalPaise ?? 0, notes: f.notes || null,
+    party: party as Party,
+    lines: totals ? f.lines.map((l, i) => ({
+      item_id: l.item_id, description: l.description, hsn: l.hsn || null, qty: num(l.qty), unit: l.unit, rate_paise: paise(l.rate),
+      discount_pct: num(l.discount_pct), gst_rate: num(l.gst_rate), taxable_paise: totals!.lines[i].taxablePaise,
+      cgst_paise: totals!.lines[i].cgst, sgst_paise: totals!.lines[i].sgst, igst_paise: totals!.lines[i].igst,
+    })) : [],
+  };
 
   return (
-    <form className="space-y-6" onSubmit={(e) => { e.preventDefault(); submit(); }}>
+    <div className="space-y-3">
+      {canPreview && (
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="seg" role="group" aria-label="Layout">
+            {([['form', 'Form', PencilLine], ['split', 'Split view', Columns2], ['preview', 'Full preview', Eye]] as const).map(([v, label, Icon]) => (
+              <a key={v} href="#" aria-current={view === v ? 'true' : undefined} className={v === 'split' ? 'hidden gap-1.5 lg:inline-flex' : 'gap-1.5'}
+                onClick={(e) => { e.preventDefault(); setView(v); setZoom(v === 'preview' ? 1 : 0.62); }}>
+                <Icon className="size-4" />{label}
+              </a>
+            ))}
+          </div>
+          {showPaper && (
+            <div className="flex items-center gap-1 rounded-full border bg-card p-1">
+              <button type="button" aria-label="Zoom out" className="grid size-8 place-items-center rounded-full hover:bg-hover-2" onClick={() => setZoom((z) => Math.max(0.4, +(z - 0.1).toFixed(2)))}><ZoomOut className="size-4" /></button>
+              <span className="num w-12 text-center text-xs font-semibold">{Math.round(zoom * 100)}%</span>
+              <button type="button" aria-label="Zoom in" className="grid size-8 place-items-center rounded-full hover:bg-hover-2" onClick={() => setZoom((z) => Math.min(1.5, +(z + 0.1).toFixed(2)))}><ZoomIn className="size-4" /></button>
+            </div>
+          )}
+          <span className="text-xs text-muted-foreground">The preview updates as you type.</span>
+        </div>
+      )}
+      <div className={showForm && showPaper ? 'grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]' : ''}>
+    <form className={`space-y-4 ${showForm ? '' : 'hidden'}`} onSubmit={(e) => { e.preventDefault(); submit(); }}>
       {draft && (
         <div role="status" className="flex flex-wrap items-center gap-3 rounded-xl border border-warn/40 bg-warn-soft p-4">
           <span className="min-w-0 flex-1 text-warn">You have an unsaved invoice from before.</span>
@@ -273,6 +316,20 @@ export function DocumentForm({ mode, parties, items, businessState, doc, copyFro
         {save.state !== 'idle' && save.state !== 'saving' && <div className="w-full"><SaveStatus state={save.state} error={save.error} onRetry={save.retry} /></div>}
       </div>
     </form>
+        {showPaper && business && (
+          <div className={`${view === 'split' ? 'hidden lg:sticky lg:top-20 lg:block lg:max-h-[calc(100vh-6rem)] lg:overflow-auto lg:rounded-2xl' : ''}`}>
+            <PaperFrame zoom={zoom}><InvoicePaper doc={previewDoc} business={business} draft /></PaperFrame>
+            {view === 'preview' && (
+              <div className="mt-3 flex justify-end">
+                <button type="button" className="btn btn-gold rounded-full px-6 text-base font-semibold" disabled={save.state === 'saving' || !!missing} onClick={submit}>
+                  {save.state === 'saving' ? 'Saving…' : doc ? 'Save changes' : 'Save invoice'}
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
   );
 }
 

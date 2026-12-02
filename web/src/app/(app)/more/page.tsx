@@ -6,7 +6,7 @@ import { signOut } from '../../login/actions';
 
 export default function MorePage() {
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <PageHeader title="More" />
       <nav className="rows">
         {MORE_LINKS.map(({ href, label, icon: Icon }) => (

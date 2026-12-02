@@ -38,7 +38,7 @@ export default async function PartyPage({ params }: { params: Promise<{ id: stri
   const pay = <Link key="out" href={`/payments?new=1&party=${id}&direction=out`} className={`btn ${supplierFirst ? 'btn-primary' : ''}`}><ArrowUpRight aria-hidden />Pay</Link>;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader title={party.name} back={{ href: '/parties', label: 'Parties' }}
         sub={<span className="flex flex-wrap gap-x-4">
           <span>{party.gstin ? `GSTIN ${party.gstin}` : 'No GSTIN'}</span>

@@ -12,10 +12,10 @@ export default async function NewInvoicePage({ searchParams }: { searchParams: P
   ]);
   if (!business) redirect('/settings');
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <PageHeader title="New invoice" back={{ href: '/invoices', label: 'Invoices' }}
         sub={copy ? `Copied from ${copy.doc_no}. Check quantities and rates, then save.` : undefined} />
-      <DocumentForm mode="invoice" parties={parties} items={items} businessState={business.state_code}
+      <DocumentForm mode="invoice" parties={parties} items={items} businessState={business.state_code} business={business}
         defaultPartyId={party} copyFrom={copy ?? undefined} save={saveInvoice} />
     </div>
   );

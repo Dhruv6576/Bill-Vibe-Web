@@ -22,7 +22,7 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
   const total = filtered.reduce((s, r) => s + Number(r.total_paise), 0);
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <PageHeader title="Purchases" sub="Stock that arrived from suppliers">
         <Link href="/purchases/new" className="btn btn-primary"><Plus aria-hidden />New purchase</Link>
       </PageHeader>

@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useRef, useState } from 'react';
+import { toast } from 'sonner';
 import { type SaveResult, type SaveState, toSaveError } from './save';
 
 /** Wrap a server action so the UI always knows: saving, saved, or not saved (with reason). */
@@ -22,6 +23,8 @@ export function useSave<A, T>(action: (a: A) => Promise<SaveResult<T>>) {
           const out: SaveResult<T> = r.ok ? r : { ok: false, error: toSaveError({ message: r.error }) };
           setState(out.ok ? 'saved' : 'error');
           if (!out.ok) setError(out.error);
+          // Pop-up notice as well as the inline status, so the result is seen even after scrolling.
+          if (out.ok) toast.success('Saved'); else toast.error(`Not saved: ${out.error}`);
           return out;
         })
         .finally(() => { inFlight.current = null; });

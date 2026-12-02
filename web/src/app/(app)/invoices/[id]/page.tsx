@@ -1,64 +1,103 @@
-import { ArrowDownLeft, Ban, Copy, Pencil, RotateCcw } from 'lucide-react';
+import { ArrowDownLeft, Ban, Copy, Download, Pencil, Printer, RotateCcw } from 'lucide-react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import QRCode from 'qrcode';
 import { ActionButton } from '@/components/ActionButton';
 import { Balance } from '@/components/Balance';
-import { DocumentView } from '@/components/DocumentView';
-import { SharePdfButton } from '@/components/SharePdfButton';
+import { InvoicePaper } from '@/components/InvoicePaper';
 import { PageHeader } from '@/components/kit';
+import { SharePdfButton } from '@/components/SharePdfButton';
 import { must } from '@/lib/action';
+import { allocateParty, type LedgerLite } from '@/lib/allocation';
 import { formatINR } from '@/lib/gst';
 import { formatDate } from '@/lib/month';
-import { getDocument } from '@/lib/queries';
+import { getBusiness, getDocument, signedAssetUrl } from '@/lib/queries';
 import { createServerSupabase } from '@/lib/supabase/server';
+import { upiUri } from '@/lib/upi';
 import { cancelInvoice, restoreInvoice } from '../actions';
+
+const PILL: Record<string, [string, string]> = {
+  paid: ['Paid', 'bg-receive-soft text-receive'], partial: ['Partly paid', 'bg-warn-soft text-warn'],
+  unpaid: ['Unpaid', 'bg-pay-soft text-pay'], cancelled: ['Cancelled', 'bg-hover-2 text-muted-foreground'],
+};
 
 export default async function InvoicePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const supabase = await createServerSupabase();
-  const [doc, linked] = await Promise.all([
-    getDocument('invoice', id),
-    supabase.from('payment').select('amount_paise').eq('invoice_id', id).is('deleted_at', null).then((r) => must(r) as { amount_paise: number }[]),
+  const [doc, business] = await Promise.all([getDocument('invoice', id), getBusiness()]);
+  if (!doc || !business) notFound();
+
+  const [ledger, balance, logoUrl, signatureUrl] = await Promise.all([
+    supabase.from('party_ledger').select('kind, source_id, date, created_at, debit_paise, credit_paise').eq('party_id', doc.party_id).then((r) => must(r) as LedgerLite[]),
+    supabase.from('party_balance').select('balance_paise').eq('party_id', doc.party_id).maybeSingle().then((r) => r.data as { balance_paise: number } | null),
+    signedAssetUrl(business.logo_path),
+    signedAssetUrl(business.signature_path),
   ]);
-  if (!doc) notFound();
-  const balance = must(await supabase.from('party_balance').select('balance_paise').eq('party_id', doc.party_id).maybeSingle()) as { balance_paise: number } | null;
   const cancelled = doc.status === 'cancelled';
-  const received = linked.reduce((s, p) => s + Number(p.amount_paise), 0);
+  const alloc = allocateParty(ledger).get(id) ?? { paid: 0, due: Number(doc.total_paise), status: 'unpaid' as const };
+  const status = cancelled ? 'cancelled' : alloc.status;
+  const total = Number(doc.total_paise);
+  const upiQr = business.upi_id && !cancelled && alloc.due > 0
+    ? await QRCode.toDataURL(upiUri({ upiId: business.upi_id, payeeName: business.name, amountPaise: total, note: doc.doc_no }), { margin: 1 })
+    : undefined;
+  const pdf = `/api/pdf/invoice/${id}`;
+  const filename = `${doc.doc_no!.replaceAll('/', '-')}.pdf`;
 
   return (
-    <div className="space-y-5">
-      <PageHeader back={{ href: '/invoices', label: 'Invoices' }}
-        title={<>Invoice {doc.doc_no}</>}
-        sub={<>{formatDate(doc.date)}{cancelled && <span className="chip ml-3 bg-pay-soft text-pay">Cancelled</span>}</>} />
+    <div className="space-y-4">
+      <PageHeader back={{ href: '/invoices', label: 'Invoices' }} title={<>Invoice <span className="font-mono">{doc.doc_no}</span></>}
+        sub={<span className="flex flex-wrap items-center gap-2">{formatDate(doc.date)}<span className={`chip ${PILL[status][1]}`}>{PILL[status][0]}</span></span>} />
 
-      <div className="flex flex-wrap gap-2">
-        <SharePdfButton url={`/api/pdf/invoice/${id}`} filename={`${doc.doc_no!.replaceAll('/', '-')}.pdf`}
-          text={`Invoice ${doc.doc_no} for ${formatINR(Number(doc.total_paise))}`} />
-        {!cancelled && <Link href={`/payments?new=1&party=${doc.party_id}&direction=in&invoice=${id}`} className="btn"><ArrowDownLeft aria-hidden />Receive payment</Link>}
-        {!cancelled && <Link href={`/invoices/${id}/edit`} className="btn"><Pencil aria-hidden />Edit</Link>}
-        <Link href={`/invoices/new?from=${id}`} className="btn"><Copy aria-hidden />Copy to new</Link>
-      </div>
-
-      {!cancelled && (
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="card py-3">
-            <div className="text-sm text-muted-foreground">Received against this invoice</div>
-            <div className="num font-semibold">{formatINR(received)}{received >= Number(doc.total_paise) && received > 0 ? ' (fully paid)' : ''}</div>
+      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
+        {/* The invoice paper */}
+        <div className="order-2 overflow-auto rounded-2xl border bg-[#2a2825]/40 p-3 sm:p-5 xl:order-1 dark:bg-black/40">
+          <div className="mx-auto w-[794px] [zoom:0.45] sm:[zoom:0.75] lg:[zoom:0.85] 2xl:[zoom:1]">
+            <InvoicePaper doc={doc} business={business} logoUrl={logoUrl} signatureUrl={signatureUrl} upiQr={upiQr} />
           </div>
-          <Link href={`/parties/${doc.party_id}`} className="card block py-3 hover:border-primary/40">
-            <div className="text-sm text-muted-foreground">{doc.party.name}: overall balance</div>
-            <div className="num"><Balance paise={Number(balance?.balance_paise ?? 0)} /></div>
-          </Link>
         </div>
-      )}
 
-      <DocumentView doc={doc} />
+        {/* Actions and money */}
+        <aside className="order-1 space-y-3 xl:sticky xl:top-20 xl:order-2">
+          <section className="card space-y-3">
+            <div>
+              <div className="text-xs font-medium text-muted-foreground">Invoice total</div>
+              <div className="kpi-num is-gold mt-1 text-3xl">{formatINR(total)}</div>
+            </div>
+            {!cancelled && (
+              <dl className="grid grid-cols-2 gap-2 text-sm">
+                <div className="rounded-xl bg-receive-soft px-3 py-2"><dt className="text-xs text-receive">Received</dt><dd className="num font-semibold text-receive">{formatINR(alloc.paid)}</dd></div>
+                <div className="rounded-xl bg-pay-soft px-3 py-2"><dt className="text-xs text-pay">Due</dt><dd className="num font-semibold text-pay">{formatINR(alloc.due)}</dd></div>
+              </dl>
+            )}
+            <div className="grid gap-2">
+              <SharePdfButton url={pdf} filename={filename} label="Share on WhatsApp" text={`Invoice ${doc.doc_no} for ${formatINR(total)}`} />
+              <div className="grid grid-cols-2 gap-2">
+                <a href={pdf} download={filename} className="btn"><Download />Download</a>
+                <a href={pdf} target="_blank" rel="noopener" className="btn"><Printer />Print</a>
+              </div>
+              {!cancelled && alloc.due > 0 && (
+                <Link href={`/payments?new=1&party=${doc.party_id}&direction=in&invoice=${id}`} className="btn btn-gold font-semibold"><ArrowDownLeft />Receive payment</Link>
+              )}
+              <div className="grid grid-cols-2 gap-2">
+                {!cancelled && <Link href={`/invoices/${id}/edit`} className="btn"><Pencil />Edit</Link>}
+                <Link href={`/invoices/new?from=${id}`} className={`btn ${cancelled ? 'col-span-2' : ''}`}><Copy />Copy to new</Link>
+              </div>
+            </div>
+          </section>
 
-      <div className="border-t border-border pt-4">
-        {cancelled
-          ? <ActionButton action={restoreInvoice} id={id} label="Restore invoice" icon={<RotateCcw aria-hidden />} />
-          : <ActionButton action={cancelInvoice} id={id} label="Cancel invoice" danger quiet icon={<Ban aria-hidden />}
-              confirm="Cancel this invoice? Stock and the party balance go back. The number is kept." />}
+          <Link href={`/parties/${doc.party_id}`} className="card block hover:border-gold-2/40">
+            <div className="text-xs text-muted-foreground">{doc.party.name}: overall balance</div>
+            <div className="num mt-0.5"><Balance paise={Number(balance?.balance_paise ?? 0)} /></div>
+            {doc.party.phone && <div className="mt-1 text-xs text-muted-foreground">Phone {doc.party.phone}</div>}
+          </Link>
+
+          <div className="px-1">
+            {cancelled
+              ? <ActionButton action={restoreInvoice} id={id} label="Restore invoice" icon={<RotateCcw aria-hidden />} />
+              : <ActionButton action={cancelInvoice} id={id} label="Cancel invoice" danger quiet icon={<Ban aria-hidden />}
+                  confirm="Cancel this invoice? Stock and the party balance go back. The number is kept." />}
+          </div>
+        </aside>
       </div>
     </div>
   );

@@ -26,7 +26,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const tax = (t: typeof g.net) => t.cgst + t.sgst + t.igst;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader title="Reports" sub="Monthly summary and Excel files for your CA" />
       <MonthNav month={month} path="/reports" />
 

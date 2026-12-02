@@ -14,7 +14,7 @@ export default async function EditPurchasePage({ params }: { params: Promise<{ i
   // Purchases store only inter_state; rebuild the supplier state the form shows.
   const withState = { ...doc, place_of_supply: doc.inter_state ? doc.party.state_code : business.state_code };
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <PageHeader title="Edit purchase" back={{ href: `/purchases/${id}`, label: 'Back to purchase' }} />
       <DocumentForm mode="purchase" parties={allParties} items={items} businessState={business.state_code} doc={withState} save={savePurchase} />
     </div>

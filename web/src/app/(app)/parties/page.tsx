@@ -26,7 +26,7 @@ export default async function PartiesPage({ searchParams }: { searchParams: Sear
   const tab = (k: string, label: string) => ({ label, active: kind === k, href: `/parties?kind=${k}${q ? `&q=${encodeURIComponent(q)}` : ''}` });
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <PageHeader title="Parties" sub="Customers and suppliers">
         <Link href="/parties/new" className="btn btn-primary"><Plus aria-hidden />New party</Link>
       </PageHeader>

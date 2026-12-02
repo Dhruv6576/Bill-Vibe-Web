@@ -30,7 +30,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
   const sum = (d: 'in' | 'out') => rows.filter((r) => r.direction === d).reduce((s, r) => s + Number(r.amount_paise), 0);
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <PageHeader title="Payments" sub="Money received and paid">
         {!params.new && <Link href="/payments?new=1" className="btn btn-primary"><Plus aria-hidden />New payment</Link>}
       </PageHeader>

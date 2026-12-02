@@ -13,9 +13,9 @@ export default async function EditInvoicePage({ params }: { params: Promise<{ id
   // A party deleted after billing must still appear in its own invoice.
   const allParties = parties.some((p) => p.id === doc.party_id) ? parties : [doc.party, ...parties];
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <PageHeader title={`Edit invoice ${doc.doc_no}`} back={{ href: `/invoices/${id}`, label: 'Back to invoice' }} />
-      <DocumentForm mode="invoice" parties={allParties} items={items} businessState={business.state_code} doc={doc} save={saveInvoice} />
+      <DocumentForm mode="invoice" parties={allParties} items={items} businessState={business.state_code} business={business} doc={doc} save={saveInvoice} />
     </div>
   );
 }

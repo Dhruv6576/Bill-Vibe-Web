@@ -26,7 +26,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
     .sort((a, b) => b[1] - a[1]);
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <PageHeader title="Expenses" sub="Rent, electricity, wages and other running costs" />
 
       <section className="space-y-3">

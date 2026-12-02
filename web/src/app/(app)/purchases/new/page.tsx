@@ -9,7 +9,7 @@ export default async function NewPurchasePage({ searchParams }: { searchParams: 
   const { business, parties, items } = await getDocFormData('purchase');
   if (!business) redirect('/settings');
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <PageHeader title="New purchase" sub="Enter the supplier bill for stock that arrived." back={{ href: '/purchases', label: 'Purchases' }} />
       <DocumentForm mode="purchase" parties={parties} items={items} businessState={business.state_code} defaultPartyId={party} save={savePurchase} />
     </div>
