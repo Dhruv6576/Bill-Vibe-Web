@@ -130,6 +130,12 @@ export const paymentSchema = z
   .refine((p) => !(p.invoice_id && p.purchase_id), 'A payment can be against either an invoice or a purchase, not both')
   .transform(({ amount, ...p }) => ({ ...p, amount_paise: amount }));
 
+/** Party 1 pays Party 2 directly (for example a customer pays our supplier). */
+export const transferSchema = z
+  .object({ id: uuid, date: isoDate, from_party_id: z.uuid({ error: 'Choose who paid' }), to_party_id: z.uuid({ error: 'Choose who got the money' }), amount, reference: optText })
+  .refine((t) => t.from_party_id !== t.to_party_id, { message: 'Choose two different parties', path: ['to_party_id'] })
+  .transform(({ amount, ...t }) => ({ ...t, amount_paise: amount }));
+
 export const expenseSchema = z
   .object({
     id: uuid,

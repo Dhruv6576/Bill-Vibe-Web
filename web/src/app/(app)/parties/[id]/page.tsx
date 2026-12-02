@@ -1,4 +1,4 @@
-import { ArrowDownLeft, ArrowUpRight, Phone, ReceiptText } from 'lucide-react';
+import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Phone, ReceiptText } from 'lucide-react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Balance } from '@/components/Balance';
@@ -53,6 +53,7 @@ export default async function PartyPage({ params }: { params: Promise<{ id: stri
 
       <div className="flex flex-wrap gap-2">
         {supplierFirst ? [pay, receive] : [receive, pay]}
+        <Link href={`/payments?transfer=1&from=${id}`} className="btn"><ArrowLeftRight aria-hidden />Pays another party</Link>
         <Link href={`/invoices/new?party=${id}`} className="btn"><ReceiptText aria-hidden />New invoice</Link>
         <SharePdfButton url={`/api/pdf/statement/${id}`} filename={`Statement-${party.name.replace(/[^\w-]+/g, '_')}.pdf`} label="Share statement" />
       </div>

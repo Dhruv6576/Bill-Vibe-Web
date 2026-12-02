@@ -37,7 +37,7 @@ export default async function HomePage() {
     q<{ item_id: string; description: string; taxable_paise: number }[]>(supabase.from('invoice_line')
       .select('item_id, description, taxable_paise, invoice:invoice_id!inner(date, status)')
       .gte('invoice.date', monthFrom).lt('invoice.date', monthTo).eq('invoice.status', 'active')),
-    q<{ amount_paise: number }[]>(supabase.from('payment').select('amount_paise').eq('direction', 'in').is('deleted_at', null).gte('date', monthFrom).lt('date', monthTo)),
+    q<{ amount_paise: number }[]>(supabase.from('payment').select('amount_paise').eq('direction', 'in').neq('mode', 'transfer').is('deleted_at', null).gte('date', monthFrom).lt('date', monthTo)),
     q<{ item_id: string; qty: number }[]>(supabase.from('item_stock').select('item_id, qty')),
     q<{ id: string; low_stock_qty: number }[]>(supabase.from('item').select('id, low_stock_qty').is('deleted_at', null)),
     q<{ party_id: string; balance_paise: number }[]>(supabase.from('party_balance').select('party_id, balance_paise').gt('balance_paise', 0).order('balance_paise', { ascending: false }).limit(5)),

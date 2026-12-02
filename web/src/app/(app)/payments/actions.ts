@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { attempt, isAlreadySaved, maybe } from '@/lib/action';
-import { expenseSchema, parse, paymentSchema, uuid } from '@/lib/schemas';
+import { expenseSchema, parse, paymentSchema, transferSchema, uuid } from '@/lib/schemas';
 import { ownerSupabase } from '@/lib/supabase/server';
 
 export async function savePayment(input: Record<string, string>) {
@@ -13,6 +13,18 @@ export async function savePayment(input: Record<string, string>) {
     if (error && !isAlreadySaved(error)) throw new Error(error.message);
     revalidatePath('/', 'layout');
     return { id: values.id };
+  });
+}
+
+export async function saveTransfer(input: Record<string, string>) {
+  return attempt(async () => {
+    const t = parse(transferSchema, input);
+    const supabase = await ownerSupabase();
+    maybe(await supabase.rpc('save_transfer', {
+      p_id: t.id, p_date: t.date, p_from: t.from_party_id, p_to: t.to_party_id, p_amount_paise: t.amount_paise, p_reference: t.reference ?? '',
+    }));
+    revalidatePath('/', 'layout');
+    return { id: t.id };
   });
 }
 

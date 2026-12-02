@@ -72,7 +72,9 @@ export function subject(row: AuditRow, names: Names): string {
   switch (row.table_name) {
     case 'invoice': return `Invoice ${r.doc_no}${party ? ` for ${party}` : ''}, ${money('total_paise')}`;
     case 'purchase': return `Purchase${r.supplier_bill_no ? ` bill ${r.supplier_bill_no}` : ''}${party ? ` from ${party}` : ''}, ${money('total_paise')}`;
-    case 'payment': return `${r.direction === 'in' ? 'Money received from' : 'Money paid to'} ${party ?? 'a party'}, ${money('amount_paise')} by ${r.mode}`;
+    case 'payment':
+      if (r.mode === 'transfer') return `Party transfer: ${party ?? 'a party'} ${r.direction === 'in' ? 'paid' : 'was paid'} ${money('amount_paise')} (${r.reference})`;
+      return `${r.direction === 'in' ? 'Money received from' : 'Money paid to'} ${party ?? 'a party'}, ${money('amount_paise')} by ${r.mode}`;
     case 'expense': return `Expense: ${r.category}, ${money('amount_paise')}`;
     case 'party': return `Party ${r.name}`;
     case 'item': return `Item ${r.name}`;
