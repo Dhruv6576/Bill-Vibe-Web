@@ -1,32 +1,62 @@
 'use client';
 
 import { Eye, LoaderCircle, Share2 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { toSaveError } from '@/lib/save';
 
-/** On phones: opens the share sheet (WhatsApp) with the PDF file. Elsewhere: downloads it. Plus a "View" link. */
-export function SharePdfButton({ url, filename, label = 'Share PDF', text }: { url: string; filename: string; label?: string; text?: string }) {
+const isPhone = () => typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches && !!navigator.canShare;
+
+/**
+ * Phones: the share sheet opens with the PDF file attached (pick WhatsApp).
+ * Computers: the PDF downloads and WhatsApp opens on the party's chat with the message typed; drag the PDF in.
+ * The PDF is fetched before the tap on phones, because the browser only allows sharing right after a tap.
+ */
+export function SharePdfButton({ url, filename, label = 'Share PDF', text, wa }: { url: string; filename: string; label?: string; text?: string; wa?: string | null }) {
+  const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState('');
   const [error, setError] = useState('');
 
+  useEffect(() => {
+    if (!isPhone()) return;
+    let live = true;
+    fetch(url).then(async (res) => {
+      if (live && res.ok) setFile(new File([await res.blob()], filename, { type: 'application/pdf' }));
+    }).catch(() => {});
+    return () => { live = false; };
+  }, [url, filename]);
+
+  const download = () => {
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.click();
+  };
+
   const share = async () => {
-    setBusy(true);
     setError('');
+    setNote('');
+    if (!isPhone()) {
+      if (wa) window.open(wa, '_blank', 'noopener');
+      download();
+      setNote(wa ? 'PDF downloaded. Drag it into the WhatsApp chat that just opened.' : 'PDF downloaded.');
+      return;
+    }
+    setBusy(true);
     try {
-      const res = await fetch(url);
-      if (!res.ok) throw new Error(`Could not make the PDF (${res.status})`);
-      const file = new File([await res.blob()], filename, { type: 'application/pdf' });
-      if (navigator.canShare?.({ files: [file] })) {
-        await navigator.share({ files: [file], title: filename, text });
-      } else {
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(file);
-        a.download = filename;
-        a.click();
-        URL.revokeObjectURL(a.href);
+      let f = file;
+      if (!f) {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`Could not make the PDF (${res.status})`);
+        f = new File([await res.blob()], filename, { type: 'application/pdf' });
+        setFile(f);
       }
+      if (navigator.canShare({ files: [f] })) await navigator.share({ files: [f], title: filename, text });
+      else download();
     } catch (e) {
-      if ((e as Error).name !== 'AbortError') setError(toSaveError(e));
+      const name = (e as Error).name;
+      if (name === 'NotAllowedError') setError('Tap the button again to share.');
+      else if (name !== 'AbortError') setError(toSaveError(e));
     } finally {
       setBusy(false);
     }
@@ -39,6 +69,7 @@ export function SharePdfButton({ url, filename, label = 'Share PDF', text }: { u
         {busy ? 'Making PDF…' : label}
       </button>
       <a href={url} target="_blank" rel="noopener" className="btn"><Eye aria-hidden />View</a>
+      {note && <span role="status" className="w-full text-sm text-muted-foreground">{note}</span>}
       {error && <span role="alert" className="w-full text-pay">{error}</span>}
     </>
   );

@@ -33,3 +33,10 @@ export function waLink(phone: string | null | undefined, text: string): string |
   const n = waNumber(phone);
   return n ? `https://wa.me/${n}?text=${encodeURIComponent(text)}` : null;
 }
+
+/** Message sent with an invoice PDF. */
+export function invoiceMessage(p: { party: string; docNo: string; date: string; totalPaise: number; duePaise: number; business: { name: string; phone: string | null } }): string {
+  const due = p.duePaise > 0 ? `Amount due: ${formatINR(p.duePaise)}.` : 'This invoice is fully paid.';
+  return [`Dear ${p.party},`, `Please find attached invoice ${p.docNo} dated ${formatDate(p.date)} for ${formatINR(p.totalPaise)}.`, due, 'Thank you.',
+    [p.business.name, p.business.phone].filter(Boolean).join('\n')].join('\n\n');
+}

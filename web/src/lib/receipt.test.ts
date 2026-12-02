@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { paymentMessage, waLink, waNumber } from './receipt';
+import { invoiceMessage, paymentMessage, waLink, waNumber } from './receipt';
 
 const base = {
   party: 'Patel Electronics', direction: 'in' as const, amountPaise: 2500000, date: '2026-12-02', mode: 'upi', reference: 'UPI 4821',
@@ -27,4 +27,11 @@ test('phone numbers become wa.me numbers', () => {
   expect(waNumber('0261 2345678')).toBeNull(); // landline
   expect(waNumber('')).toBeNull();
   expect(waLink('9825041237', 'a b&c')).toBe('https://wa.me/919825041237?text=a%20b%26c');
+});
+
+test('invoice message', () => {
+  const m = invoiceMessage({ party: 'Ambika Traders', docNo: 'SHE/2026-27/0068', date: '2026-12-02', totalPaise: 10890800, duePaise: 10890800, business: base.business });
+  expect(m).toBe('Dear Ambika Traders,\n\nPlease find attached invoice SHE/2026-27/0068 dated 2 Dec 2026 for ₹1,08,908.00.\n\n'
+    + 'Amount due: ₹1,08,908.00.\n\nThank you.\n\nShree Hari Electronic\n+91 99794 64222');
+  expect(invoiceMessage({ party: 'A', docNo: 'X', date: '2026-12-02', totalPaise: 100, duePaise: 0, business: base.business })).toContain('fully paid');
 });

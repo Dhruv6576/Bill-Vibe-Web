@@ -13,6 +13,7 @@ import { formatINR } from '@/lib/gst';
 import { formatDate } from '@/lib/month';
 import { getBusiness, getDocument, signedAssetUrl } from '@/lib/queries';
 import { createServerSupabase } from '@/lib/supabase/server';
+import { invoiceMessage, waLink } from '@/lib/receipt';
 import { upiUri } from '@/lib/upi';
 import { cancelInvoice, restoreInvoice } from '../actions';
 
@@ -41,6 +42,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
     ? await QRCode.toDataURL(upiUri({ upiId: business.upi_id, payeeName: business.name, amountPaise: total, note: doc.doc_no }), { margin: 1 })
     : undefined;
   const pdf = `/api/pdf/invoice/${id}`;
+  const message = invoiceMessage({ party: doc.party.name, docNo: doc.doc_no!, date: doc.date, totalPaise: total, duePaise: cancelled ? 0 : alloc.due, business: { name: business.name, phone: business.phone ?? null } });
   const filename = `${doc.doc_no!.replaceAll('/', '-')}.pdf`;
 
   return (
@@ -70,7 +72,8 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
               </dl>
             )}
             <div className="grid gap-2">
-              <SharePdfButton url={pdf} filename={filename} label="Share on WhatsApp" text={`Invoice ${doc.doc_no} for ${formatINR(total)}`} />
+              <SharePdfButton url={pdf} filename={filename} label="Share on WhatsApp" text={message}
+                wa={waLink(doc.party.phone, message)} />
               <div className="grid grid-cols-2 gap-2">
                 <a href={pdf} download={filename} className="btn"><Download />Download</a>
                 <a href={pdf} target="_blank" rel="noopener" className="btn"><Printer />Print</a>

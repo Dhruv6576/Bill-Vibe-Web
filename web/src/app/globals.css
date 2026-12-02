@@ -230,3 +230,23 @@
 
   .skeleton { @apply rounded-xl bg-hover-2 motion-safe:animate-pulse; }
 }
+
+/* Scrollbars, as in the POS-IMS reference: the sidebar hides its bar (it still scrolls),
+   the page bar is a slim rounded thumb on a clear track that turns gold under the pointer. */
+[data-sidebar="content"] { scrollbar-width: none; }
+[data-sidebar="content"]::-webkit-scrollbar { display: none; }
+html { scrollbar-gutter: stable; }
+html::-webkit-scrollbar { width: 11px; height: 0; }
+html::-webkit-scrollbar-track { background: var(--background); }
+html::-webkit-scrollbar-thumb {
+  min-height: 48px;
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--foreground) 22%, transparent) padding-box;
+}
+html::-webkit-scrollbar-thumb:hover { background: var(--gold-2) padding-box; }
+html::-webkit-scrollbar-thumb:active { background: var(--gold-3) padding-box; }
+html::-webkit-scrollbar-button { display: none; }
+@supports (-moz-appearance: none) {
+  html { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--foreground) 24%, transparent) transparent; }
+}
