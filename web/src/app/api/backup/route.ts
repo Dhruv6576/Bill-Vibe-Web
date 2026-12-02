@@ -9,8 +9,8 @@ const TABLES = ['business_settings', 'party', 'item', 'stock_movement', 'invoice
 
 export async function GET() {
   const supabase = await createServerSupabase();
-  const { data } = await supabase.auth.getUser();
-  if (!data.user) return new Response('Please log in', { status: 401 });
+  const { data } = await supabase.auth.getClaims();
+  if (!data?.claims) return new Response('Please log in', { status: 401 });
 
   const tables = Object.fromEntries(await Promise.all(TABLES.map(async (t) => [t, await fetchAll(t)] as const)));
   const buf = await buildWorkbook(fullExportSheets(tables));

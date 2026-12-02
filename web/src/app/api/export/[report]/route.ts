@@ -7,8 +7,8 @@ import { type Report, REPORTS, reportSheets } from '@/reports/sheets';
 
 export async function GET(req: Request, { params }: { params: Promise<{ report: string }> }) {
   const supabase = await createServerSupabase();
-  const { data } = await supabase.auth.getUser();
-  if (!data.user) return new Response('Please log in', { status: 401 });
+  const { data } = await supabase.auth.getClaims();
+  if (!data?.claims) return new Response('Please log in', { status: 401 });
 
   const { report } = await params;
   if (!REPORTS.includes(report as Report)) return new Response('Unknown report', { status: 404 });

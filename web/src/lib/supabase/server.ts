@@ -29,7 +29,7 @@ export async function createServerSupabase() {
 /** Returns the client if the current user is the owner, otherwise throws. Use at the top of every server action. */
 export async function ownerSupabase() {
   const supabase = await createServerSupabase();
-  const { data } = await supabase.auth.getUser();
-  if (!data.user) throw new Error('Please log in again.');
+  const { data } = await supabase.auth.getClaims();
+  if (!data?.claims) throw new Error('Please log in again.');
   return supabase;
 }
