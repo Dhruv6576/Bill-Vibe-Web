@@ -8,7 +8,7 @@ const inter = Inter({ subsets: ['latin'], variable: '--font-inter', display: 'sw
 const script = Parisienne({ subsets: ['latin'], weight: '400', variable: '--font-script', display: 'swap' });
 
 export const metadata: Metadata = {
-  title: 'BillVibe',
+  title: 'Munim',
   description: 'Billing, stock and accounts',
 };
 

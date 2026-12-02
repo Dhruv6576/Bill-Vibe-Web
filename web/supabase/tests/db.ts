@@ -1,6 +1,7 @@
 // Test harness: real Postgres (PGlite, in-process) with a minimal stand-in for
 // Supabase's auth schema and roles, so migrations and RLS run unchanged.
 import { PGlite, type PGliteInterface, type Transaction } from '@electric-sql/pglite';
+import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
 
 export type DB = PGliteInterface;
 import { readdirSync, readFileSync } from 'node:fs';
@@ -13,6 +14,8 @@ const SUPABASE_STANDIN = `
   create role anon nologin;
   create role authenticated nologin;
   create schema auth;
+  create schema extensions;
+  create extension pgcrypto with schema extensions;
   create table auth.users (id uuid primary key, email text);
   create function auth.uid() returns uuid language sql stable as $$
     select (nullif(current_setting('request.jwt.claims', true), '')::json->>'sub')::uuid
@@ -30,7 +33,7 @@ const migrationsDir = path.resolve(__dirname, '../migrations');
 let base: Promise<PGlite> | undefined;
 
 async function build(): Promise<PGlite> {
-  const db = await PGlite.create();
+  const db = await PGlite.create({ extensions: { pgcrypto } });
   await db.exec(SUPABASE_STANDIN);
   for (const f of readdirSync(migrationsDir).filter((f) => f.endsWith('.sql') && !f.includes('storage')).sort()) {
     await db.exec(readFileSync(path.join(migrationsDir, f), 'utf8'));

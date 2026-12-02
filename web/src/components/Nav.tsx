@@ -15,6 +15,7 @@ const GROUPS = [
   { label: 'Billing', hrefs: ['/', '/invoices', '/purchases'] },
   { label: 'Stock and parties', hrefs: ['/items', '/parties'] },
   { label: 'Money', hrefs: ['/payments', '/expenses', '/reports'] },
+  { label: 'Safety', hrefs: ['/audit'] },
 ];
 
 /** Square brand mark with the business initial. */
@@ -42,7 +43,7 @@ export function AppSidebar({ businessName }: { businessName: string }) {
                 <BrandMark name={businessName} />
                 <span className="grid flex-1 text-left leading-tight">
                   <span className="truncate text-[0.95rem] font-bold tracking-tight text-white">{businessName}</span>
-                  <span className="truncate text-xs text-white/45">Billing and stock</span>
+                  <span className="truncate text-xs text-white/45">Munim · billing and stock</span>
                 </span>
               </Link>
             </SidebarMenuButton>

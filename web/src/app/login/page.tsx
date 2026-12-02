@@ -1,7 +1,9 @@
 'use client';
 
-import { LoaderCircle, Zap } from 'lucide-react';
-import { useActionState } from 'react';
+import { LoaderCircle } from 'lucide-react';
+import { useSearchParams } from 'next/navigation';
+import { Suspense, useActionState } from 'react';
+import { AppLogo } from '@/components/Brand';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -9,14 +11,17 @@ import { Label } from '@/components/ui/label';
 import { signIn } from './actions';
 
 export default function LoginPage() {
+  return <Suspense><Login /></Suspense>;
+}
+
+function Login() {
   const [error, action, pending] = useActionState(signIn, null);
+  const reason = useSearchParams().get('reason');
+  const notice = reason === 'pin' ? 'Too many wrong PINs. Log in with your password.' : null;
   return (
     <main className="flex min-h-svh flex-col items-center justify-center gap-6 bg-muted p-6 md:p-10">
       <div className="flex w-full max-w-sm flex-col gap-6">
-        <div className="flex items-center gap-2 self-center font-medium">
-          <span className="grid size-7 place-items-center rounded-md bg-primary text-primary-foreground"><Zap className="size-4" aria-hidden /></span>
-          BillVibe
-        </div>
+        <div className="self-center"><AppLogo /></div>
         <Card>
           <CardHeader className="text-center">
             <CardTitle className="text-xl">Welcome back</CardTitle>
@@ -32,6 +37,7 @@ export default function LoginPage() {
                 <Label htmlFor="password">Password</Label>
                 <Input id="password" name="password" type="password" autoComplete="current-password" required className="h-10" />
               </div>
+              {notice && !error && <p role="status" className="rounded-md bg-warn-soft px-3 py-2 text-sm text-warn">{notice}</p>}
               {error && <p role="alert" className="rounded-md bg-pay-soft px-3 py-2 text-sm text-pay">{error}</p>}
               <Button type="submit" size="lg" className="w-full" disabled={pending}>
                 {pending && <LoaderCircle className="animate-spin" aria-hidden />}

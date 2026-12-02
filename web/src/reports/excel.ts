@@ -5,7 +5,7 @@ export type Sheet = { name: string; rows: Record<string, unknown>[] };
 /** Plain workbook: one sheet per entry, bold header row taken from the first row's keys. */
 export async function buildWorkbook(sheets: Sheet[]): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
-  wb.creator = 'BillVibe';
+  wb.creator = 'Munim';
   for (const { name, rows } of sheets) {
     const ws = wb.addWorksheet(name.slice(0, 31));
     if (rows.length === 0) {

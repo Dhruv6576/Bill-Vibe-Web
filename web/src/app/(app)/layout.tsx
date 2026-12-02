@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { AppSidebar, MobileTabs } from '@/components/Nav';
 import { CommandPalette } from '@/components/CommandPalette';
 import { CreateMenu } from '@/components/CreateMenu';
+import { IdleLock } from '@/components/IdleLock';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { Toaster } from '@/components/ui/sonner';
 import { Separator } from '@/components/ui/separator';
@@ -23,7 +24,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   if (!owner) {
     return (
       <main className="mx-auto mt-16 max-w-md space-y-4 p-6">
-        <p className="text-lg">This account is not the owner of this BillVibe.</p>
+        <p className="text-lg">This account is not the owner of this Munim account.</p>
         <form action={signOut}><button className="btn">Log out</button></form>
       </main>
     );
@@ -45,6 +46,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       </SidebarInset>
       <MobileTabs />
       <Toaster />
+      <IdleLock />
     </SidebarProvider>
   );
 }

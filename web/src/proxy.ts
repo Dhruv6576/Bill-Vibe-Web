@@ -1,10 +1,12 @@
 import { createServerClient } from '@supabase/ssr';
 import { type NextRequest, NextResponse } from 'next/server';
+import { LOCK_COOKIE, lockCookieOptions, lockTokenFresh, makeLockToken } from './lib/lock';
 import { supabaseEnv } from './lib/supabase/server';
 
 // getClaims verifies the JWT locally (asymmetric signing keys), so no Auth round trip per request.
-// Refreshes the Supabase session cookie and sends logged-out visitors to /login.
-// Real authorisation is RLS in the database; this is only the redirect.
+// 1. Refreshes the Supabase session cookie and sends logged-out visitors to /login.
+// 2. Idle lock: after 15 minutes without a request, pages go to /lock (PIN) and APIs answer 401.
+// Real authorisation is RLS in the database; this is only the gate.
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
   const { url, key } = supabaseEnv();
@@ -19,10 +21,22 @@ export async function proxy(request: NextRequest) {
     },
   });
 
+  const path = request.nextUrl.pathname;
   const { data } = await supabase.auth.getClaims();
-  if (!data?.claims && !request.nextUrl.pathname.startsWith('/login')) {
-    return NextResponse.redirect(new URL('/login', request.url));
+  const sub = data?.claims?.sub;
+  if (!sub) {
+    return path.startsWith('/login') ? response : NextResponse.redirect(new URL('/login', request.url));
   }
+  if (path.startsWith('/login') || path.startsWith('/lock')) return response;
+
+  if (!(await lockTokenFresh(request.cookies.get(LOCK_COOKIE)?.value, sub))) {
+    if (path.startsWith('/api/')) return NextResponse.json({ error: 'locked' }, { status: 401 });
+    const to = new URL('/lock', request.url);
+    to.searchParams.set('next', path + request.nextUrl.search);
+    return NextResponse.redirect(to);
+  }
+  // Sliding window: every request counts as activity.
+  response.cookies.set(LOCK_COOKIE, await makeLockToken(sub), lockCookieOptions);
   return response;
 }
 

@@ -64,3 +64,14 @@ export async function restoreParty(id: string) { return restore('party', id); }
 export async function restoreItem(id: string) { return restore('item', id); }
 export async function restorePayment(id: string) { return restore('payment', id); }
 export async function restoreExpense(id: string) { return restore('expense', id); }
+
+export async function setAppPin(input: { current: string; pin: string }) {
+  return attempt(async () => {
+    if (!/^\d{4}$/.test(input.pin)) throw new Error('PIN must be 4 digits');
+    const supabase = await ownerSupabase();
+    const { error } = await supabase.rpc('set_pin', { p_old: input.current || null, p_new: input.pin });
+    if (error) throw new Error(error.message === 'current PIN is wrong' ? 'Current PIN is wrong' : error.message);
+    revalidatePath('/settings');
+    return { id: 'pin' };
+  });
+}
