@@ -1,52 +1,58 @@
+import { ChevronRight, Plus } from 'lucide-react';
 import Link from 'next/link';
+import { Empty, Meta, MonthNav, PageHeader, SearchBox } from '@/components/ui';
 import { must } from '@/lib/action';
 import { todayIST } from '@/lib/fy';
 import { formatINR } from '@/lib/gst';
-import { monthRange, safeMonth } from '@/lib/month';
+import { formatDate, monthRange, safeMonth } from '@/lib/month';
 import { createServerSupabase } from '@/lib/supabase/server';
 
 type Row = { id: string; supplier_bill_no: string | null; date: string; total_paise: number; party: { name: string } };
 
 export default async function PurchasesPage({ searchParams }: { searchParams: Promise<{ month?: string; q?: string }> }) {
   const params = await searchParams;
-  const q = (params.q ?? '').toLowerCase();
+  const q = params.q ?? '';
   const month = safeMonth(params.month, todayIST().slice(0, 7));
   const { from, to } = monthRange(month);
   const supabase = await createServerSupabase();
   const rows = must(await supabase.from('purchase').select('id, supplier_bill_no, date, total_paise, party:party_id!inner(name)')
     .is('deleted_at', null).gte('date', from).lt('date', to).order('date', { ascending: false })) as unknown as Row[];
-  const filtered = q ? rows.filter((r) => r.party.name.toLowerCase().includes(q) || (r.supplier_bill_no ?? '').toLowerCase().includes(q)) : rows;
+  const needle = q.toLowerCase();
+  const filtered = q ? rows.filter((r) => r.party.name.toLowerCase().includes(needle) || (r.supplier_bill_no ?? '').toLowerCase().includes(needle)) : rows;
   const total = filtered.reduce((s, r) => s + Number(r.total_paise), 0);
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="page-title mb-0">Purchases</h1>
-        <Link href="/purchases/new" className="btn btn-primary">+ New purchase</Link>
+    <div className="space-y-5">
+      <PageHeader title="Purchases" sub="Stock that arrived from suppliers">
+        <Link href="/purchases/new" className="btn btn-primary"><Plus aria-hidden />New purchase</Link>
+      </PageHeader>
+
+      <div className="flex flex-wrap items-center gap-3">
+        <MonthNav month={month} path="/purchases" keep={{ q }} />
+        <SearchBox q={q} placeholder="Search supplier or bill no." keep={{ month }} />
       </div>
-      <form className="flex flex-wrap gap-2">
-        <input type="month" name="month" defaultValue={month} className="min-h-11 rounded-lg border border-slate-300 px-3" />
-        <input name="q" defaultValue={params.q ?? ''} placeholder="Supplier or bill no." className="min-h-11 flex-1 rounded-lg border border-slate-300 px-3" />
-        <button className="btn">Show</button>
-      </form>
-      <p className="text-lg">Month total: <strong>{formatINR(total)}</strong></p>
-      {filtered.length === 0 ? <p className="card">No purchases in this month.</p> : (
-        <div className="card overflow-x-auto p-0">
-          <table className="table">
-            <thead><tr><th>Date</th><th>Supplier</th><th className="text-right">Total</th></tr></thead>
-            <tbody>
-              {filtered.map((r) => (
-                <tr key={r.id}>
-                  <td>
-                    <Link href={`/purchases/${r.id}`} className="font-semibold text-blue-800">{r.date}</Link>
-                    {r.supplier_bill_no && <div className="text-sm">Bill {r.supplier_bill_no}</div>}
-                  </td>
-                  <td>{r.party.name}</td>
-                  <td className="text-right whitespace-nowrap">{formatINR(Number(r.total_paise))}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+
+      <div className="flex items-baseline justify-between rounded-xl bg-board/5 px-4 py-3">
+        <span className="text-muted">{filtered.length} {filtered.length === 1 ? 'purchase' : 'purchases'}</span>
+        <span><span className="text-muted">Total </span><strong className="num text-lg">{formatINR(total)}</strong></span>
+      </div>
+
+      {filtered.length === 0 ? (
+        <Empty action={!q && <Link href="/purchases/new" className="btn btn-primary"><Plus aria-hidden />New purchase</Link>}>
+          {q ? `No purchase matches “${q}” in this month.` : 'No purchases in this month.'}
+        </Empty>
+      ) : (
+        <div className="rows">
+          {filtered.map((r) => (
+            <Link key={r.id} href={`/purchases/${r.id}`} className="row">
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-semibold">{r.party.name}</span>
+                <Meta><span>{formatDate(r.date)}</span>{r.supplier_bill_no && <span>Bill {r.supplier_bill_no}</span>}</Meta>
+              </span>
+              <span className="num font-semibold whitespace-nowrap">{formatINR(Number(r.total_paise))}</span>
+              <ChevronRight className="size-5 shrink-0 text-muted" aria-hidden />
+            </Link>
+          ))}
         </div>
       )}
     </div>

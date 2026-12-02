@@ -1,5 +1,5 @@
-import { expect, test } from 'vitest';
-import { monthRange } from './month';
+import { describe, expect, it, test } from 'vitest';
+import { formatDate, monthLabel, monthRange, shiftMonth } from './month';
 
 test('monthRange', () => {
   expect(monthRange('2026-11')).toEqual({ from: '2026-11-01', to: '2026-12-01' });
@@ -22,4 +22,19 @@ test('monthEnd', () => {
   expect(monthEnd('2026-10')).toBe('2026-10-31');
   expect(monthEnd('2028-02')).toBe('2028-02-29');
   expect(monthEnd('2026-12')).toBe('2026-12-31');
+});
+
+describe('shiftMonth / monthLabel / formatDate', () => {
+  it('moves across year ends', () => {
+    expect(shiftMonth('2026-12', 1)).toBe('2027-01');
+    expect(shiftMonth('2026-01', -1)).toBe('2025-12');
+    expect(shiftMonth('2026-11', 0)).toBe('2026-11');
+  });
+  it('labels a month in words', () => {
+    expect(monthLabel('2026-11')).toBe('November 2026');
+  });
+  it('formats ISO dates for people', () => {
+    expect(formatDate('2026-12-02')).toBe('2 Dec 2026');
+    expect(formatDate('')).toBe('');
+  });
 });

@@ -1,7 +1,10 @@
+import { ArrowUpRight, Pencil, RotateCcw, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ActionButton } from '@/components/ActionButton';
 import { DocumentView } from '@/components/DocumentView';
+import { PageHeader } from '@/components/ui';
+import { formatDate } from '@/lib/month';
 import { getDocument } from '@/lib/queries';
 import { deletePurchase, restorePurchase } from '../actions';
 
@@ -11,21 +14,23 @@ export default async function PurchasePage({ params }: { params: Promise<{ id: s
   if (!doc) notFound();
   const deleted = !!doc.deleted_at;
   return (
-    <div className="max-w-4xl space-y-4">
-      <Link href="/purchases" className="text-blue-800">← Purchases</Link>
-      <h1 className="page-title">
-        Purchase{doc.supplier_bill_no ? ` – bill ${doc.supplier_bill_no}` : ''}
-        {deleted && <span className="ml-3 rounded bg-red-100 px-2 py-1 text-base text-red-800">DELETED</span>}
-      </h1>
-      <div className="flex flex-wrap gap-2">
-        {!deleted && <Link href={`/purchases/${id}/edit`} className="btn">Edit</Link>}
-        {!deleted && <Link href={`/payments?new=1&party=${doc.party_id}&direction=out&purchase=${id}`} className="btn">Pay supplier</Link>}
+    <div className="space-y-5">
+      <PageHeader back={{ href: '/purchases', label: 'Purchases' }}
+        title={doc.supplier_bill_no ? `Purchase bill ${doc.supplier_bill_no}` : 'Purchase'}
+        sub={<>{formatDate(doc.date)}{deleted && <span className="chip ml-3 bg-pay-soft text-pay">Deleted</span>}</>} />
+      {!deleted && (
+        <div className="flex flex-wrap gap-2">
+          <Link href={`/payments?new=1&party=${doc.party_id}&direction=out&purchase=${id}`} className="btn btn-primary"><ArrowUpRight aria-hidden />Pay supplier</Link>
+          <Link href={`/purchases/${id}/edit`} className="btn"><Pencil aria-hidden />Edit</Link>
+        </div>
+      )}
+      <DocumentView doc={doc} />
+      <div className="border-t border-line pt-4">
         {deleted
-          ? <ActionButton action={restorePurchase} id={id} label="Restore purchase" />
-          : <ActionButton action={deletePurchase} id={id} label="Delete purchase" danger
+          ? <ActionButton action={restorePurchase} id={id} label="Restore purchase" icon={<RotateCcw aria-hidden />} />
+          : <ActionButton action={deletePurchase} id={id} label="Delete purchase" danger quiet icon={<Trash2 aria-hidden />}
               confirm="Delete this purchase? Its stock and the supplier balance go back. You can restore it later." />}
       </div>
-      <DocumentView doc={doc} />
     </div>
   );
 }

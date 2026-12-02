@@ -21,3 +21,21 @@ export function monthEnd(month: string): string {
   d.setUTCDate(0);
   return d.toISOString().slice(0, 10);
 }
+
+/** "2026-12" + 1 -> "2027-01". */
+export function shiftMonth(month: string, by: number): string {
+  const [y, m] = month.split('-').map(Number);
+  const i = y * 12 + (m - 1) + by;
+  return `${Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, '0')}`;
+}
+
+/** "2026-11" -> "November 2026". */
+export function monthLabel(month: string): string {
+  return new Date(`${month}-01T00:00:00Z`).toLocaleDateString('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+}
+
+/** "2026-12-02" -> "2 Dec 2026". */
+export function formatDate(iso: string | null | undefined): string {
+  if (!iso) return '';
+  return new Date(`${iso.slice(0, 10)}T00:00:00Z`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+}

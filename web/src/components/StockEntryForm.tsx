@@ -1,5 +1,7 @@
 'use client';
 
+import { Factory, Package, SlidersHorizontal, Wrench } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { saveStockEntry } from '@/app/(app)/items/actions';
 import { formObject, TextField } from '@/components/fields';
@@ -9,10 +11,16 @@ import type { Item } from '@/lib/types';
 import { useSave } from '@/lib/useSave';
 
 type Kind = 'opening' | 'made' | 'used' | 'adjust';
-const LABEL: Record<Kind, string> = { opening: 'Opening stock', made: 'Made', used: 'Used', adjust: 'Adjust' };
+const KIND: Record<Kind, { label: string; hint: string; icon: typeof Package }> = {
+  opening: { label: 'Opening stock', hint: 'What you have today', icon: Package },
+  made: { label: 'Made', hint: 'Built in the workshop', icon: Factory },
+  used: { label: 'Used', hint: 'Used in building', icon: Wrench },
+  adjust: { label: 'Adjust', hint: 'Correct a count', icon: SlidersHorizontal },
+};
 
 /** Quick manual stock entries. Made only for products, Used only for components. */
 export function StockEntryForm({ item, showOpening }: { item: Item; showOpening: boolean }) {
+  const router = useRouter();
   const [kind, setKind] = useState<Kind | null>(null);
   const save = useSave(saveStockEntry);
   const [id, setId] = useState(() => crypto.randomUUID()); // same id on retry = no double entry
@@ -24,22 +32,28 @@ export function StockEntryForm({ item, showOpening }: { item: Item; showOpening:
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap gap-2">
-        {kinds.map((k) => (
-          <button key={k} type="button" className={`btn ${kind === k ? 'btn-primary' : ''}`} onClick={() => setKind(k)}>
-            {LABEL[k]}
-          </button>
-        ))}
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3" role="group" aria-label="Type of stock entry">
+        {kinds.map((k) => {
+          const { label, hint, icon: Icon } = KIND[k];
+          const on = kind === k;
+          return (
+            <button key={k} type="button" aria-pressed={on} onClick={() => setKind(k)}
+              className={`flex min-h-16 items-center gap-3 rounded-xl border p-3 text-left transition-colors ${on ? 'border-board bg-board text-white' : 'border-line bg-white hover:border-board/40'}`}>
+              <Icon className={`size-6 shrink-0 ${on ? '' : 'text-board'}`} aria-hidden />
+              <span><span className="block font-semibold">{label}</span><span className={`text-sm ${on ? 'text-white/80' : 'text-muted'}`}>{hint}</span></span>
+            </button>
+          );
+        })}
       </div>
       {kind && (
         <form
           key={kind}
-          className="card grid gap-3 sm:grid-cols-4"
+          className="card grid gap-4 sm:grid-cols-4"
           onSubmit={async (e) => {
             e.preventDefault();
             const form = e.currentTarget;
             const r = await save.run({ ...formObject(form), id });
-            if (r.ok) { form.reset(); setId(crypto.randomUUID()); }
+            if (r.ok) { form.reset(); setId(crypto.randomUUID()); router.refresh(); }
           }}
         >
           <input type="hidden" name="item_id" value={item.id} />
@@ -55,11 +69,11 @@ export function StockEntryForm({ item, showOpening }: { item: Item; showOpening:
                   <option value="out">Remove (−)</option>
                 </select>
               </label>
-              <TextField label="Reason" name="reason" required />
+              <TextField label="Reason" name="reason" required placeholder="e.g. counted, damaged" />
             </>
           )}
           <div className="flex flex-wrap items-center gap-3 sm:col-span-4">
-            <button className="btn btn-primary" disabled={save.state === 'saving'}>Save {LABEL[kind]}</button>
+            <button className="btn btn-primary" disabled={save.state === 'saving'}>Save {KIND[kind].label}</button>
             <SaveStatus state={save.state} error={save.error} onRetry={save.retry} />
           </div>
         </form>

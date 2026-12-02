@@ -1,15 +1,23 @@
+import { ChevronRight, LogOut } from 'lucide-react';
 import Link from 'next/link';
-import { MORE_LINKS } from '@/components/Nav';
+import { MORE_LINKS } from '@/components/navLinks';
+import { PageHeader } from '@/components/ui';
 import { signOut } from '../../login/actions';
 
 export default function MorePage() {
   return (
-    <div className="space-y-3">
-      <h1 className="page-title">More</h1>
-      {MORE_LINKS.map((l) => (
-        <Link key={l.href} href={l.href} className="card block text-lg font-semibold">{l.label}</Link>
-      ))}
-      <form action={signOut}><button className="btn w-full">Log out</button></form>
+    <div className="space-y-5">
+      <PageHeader title="More" />
+      <nav className="rows">
+        {MORE_LINKS.map(({ href, label, icon: Icon }) => (
+          <Link key={href} href={href} className="row text-lg font-medium">
+            <span className="grid size-10 place-items-center rounded-lg bg-board/8 text-board"><Icon className="size-5" aria-hidden /></span>
+            <span className="flex-1">{label}</span>
+            <ChevronRight className="size-5 text-muted" aria-hidden />
+          </Link>
+        ))}
+      </nav>
+      <form action={signOut}><button className="btn w-full"><LogOut aria-hidden />Log out</button></form>
     </div>
   );
 }

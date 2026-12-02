@@ -1,5 +1,6 @@
 'use client';
 
+import { Trash2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { SaveStatus } from '@/components/SaveStatus';
@@ -13,10 +14,12 @@ export function DeleteButton({ action, id, label, redirectTo }: {
   const router = useRouter();
   const [confirming, setConfirming] = useState(false);
   const del = useSave(action);
-  if (!confirming) return <button type="button" className="btn" onClick={() => setConfirming(true)}>{label}</button>;
+  if (!confirming) {
+    return <button type="button" className="btn btn-quiet text-pay hover:bg-pay/5" onClick={() => setConfirming(true)}><Trash2 aria-hidden />{label}</button>;
+  }
   return (
-    <div className="flex flex-wrap items-center gap-3">
-      <span>Sure? You can restore it from Settings → Recycle bin.</span>
+    <div className="flex flex-wrap items-center gap-3 rounded-xl border border-pay/30 bg-pay-soft/60 p-3">
+      <span className="min-w-0 flex-1">Sure? You can restore it later from Settings → Recycle bin.</span>
       <button type="button" className="btn btn-danger" disabled={del.state === 'saving'}
         onClick={async () => { const r = await del.run(id); if (!r.ok) return; if (redirectTo) router.push(redirectTo); else router.refresh(); }}>
         Yes, {label.toLowerCase()}

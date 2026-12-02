@@ -1,5 +1,6 @@
 import { notFound, redirect } from 'next/navigation';
 import { DocumentForm } from '@/components/DocumentForm';
+import { PageHeader } from '@/components/ui';
 import { getDocFormData, getDocument } from '@/lib/queries';
 import { savePurchase } from '../../actions';
 
@@ -13,8 +14,8 @@ export default async function EditPurchasePage({ params }: { params: Promise<{ i
   // Purchases store only inter_state; rebuild the supplier state the form shows.
   const withState = { ...doc, place_of_supply: doc.inter_state ? doc.party.state_code : business.state_code };
   return (
-    <div className="max-w-4xl">
-      <h1 className="page-title">Edit purchase</h1>
+    <div className="space-y-5">
+      <PageHeader title="Edit purchase" back={{ href: `/purchases/${id}`, label: 'Back to purchase' }} />
       <DocumentForm mode="purchase" parties={allParties} items={items} businessState={business.state_code} doc={withState} save={savePurchase} />
     </div>
   );

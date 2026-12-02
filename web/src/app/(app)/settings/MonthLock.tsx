@@ -16,12 +16,12 @@ export function MonthLock({ lockedUntil }: { lockedUntil: string | null }) {
 
   return (
     <section className="card space-y-3">
-      <h2 className="text-lg font-bold">GST filed up to</h2>
-      <p className="text-slate-600">
+      <h2 className="section-title">GST filed up to</h2>
+      <p className="text-muted">
         {lockedUntil ? <>Locked up to <strong>{lockedUntil}</strong>. Bills on or before this date cannot be changed.</> : 'Nothing locked.'}
       </p>
       <div className="flex flex-wrap items-center gap-2">
-        <input type="month" value={month} onChange={(e) => setMonth(e.target.value)} className="min-h-11 rounded-lg border border-slate-300 px-3" />
+        <input type="month" value={month} onChange={(e) => setMonth(e.target.value)} className="input w-auto" />
         <button type="button" className="btn btn-primary" disabled={!month || save.state === 'saving'} onClick={() => run(month)}>Lock</button>
         {lockedUntil && !askUnlock && <button type="button" className="btn" onClick={() => setAskUnlock(true)}>Unlock</button>}
         {askUnlock && (

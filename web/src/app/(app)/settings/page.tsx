@@ -1,4 +1,6 @@
+import { Archive, Download } from 'lucide-react';
 import Link from 'next/link';
+import { PageHeader } from '@/components/ui';
 import { getBusiness, signedAssetUrl } from '@/lib/queries';
 import { MonthLock } from './MonthLock';
 import { SettingsForm } from './SettingsForm';
@@ -7,16 +9,16 @@ export default async function SettingsPage() {
   const business = await getBusiness();
   const [logoUrl, signatureUrl] = await Promise.all([signedAssetUrl(business?.logo_path), signedAssetUrl(business?.signature_path)]);
   return (
-    <div className="max-w-3xl">
-      <h1 className="page-title">Settings</h1>
+    <div className="space-y-6">
+      <PageHeader title="Settings" />
       <SettingsForm initial={business} logoUrl={logoUrl} signatureUrl={signatureUrl} />
-      {business && <div className="mt-6"><MonthLock lockedUntil={business.locked_until} /></div>}
-      <section className="card mt-6 space-y-3">
-        <h2 className="text-lg font-bold">Safety</h2>
-        <p className="text-slate-600">The database is also backed up automatically every night.</p>
+      {business && <MonthLock lockedUntil={business.locked_until} />}
+      <section className="card space-y-3">
+        <h2 className="section-title">Safety</h2>
+        <p className="text-muted">Everything is saved on the server and backed up every night. Download a full copy any time.</p>
         <div className="flex flex-wrap gap-3">
-          <a href="/api/backup" className="btn">Download full backup (Excel)</a>
-          <Link href="/settings/bin" className="btn">Recycle bin</Link>
+          <a href="/api/backup" className="btn"><Download aria-hidden />Download full backup (Excel)</a>
+          <Link href="/settings/bin" className="btn"><Archive aria-hidden />Recycle bin</Link>
         </div>
       </section>
     </div>

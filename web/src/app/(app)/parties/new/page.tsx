@@ -1,9 +1,10 @@
+import { PageHeader } from '@/components/ui';
 import { PartyForm } from '../PartyForm';
 
 export default function NewPartyPage() {
   return (
-    <div className="max-w-3xl">
-      <h1 className="page-title">New party</h1>
+    <div className="space-y-5">
+      <PageHeader title="New party" back={{ href: '/parties', label: 'Parties' }} sub="A customer you sell to, or a supplier you buy from." />
       <PartyForm />
     </div>
   );

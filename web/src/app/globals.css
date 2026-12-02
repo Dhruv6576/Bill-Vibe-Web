@@ -1,28 +1,83 @@
 @import "tailwindcss";
 
-/* Light, high-contrast, large text: built for one non-technical user on phone and PC. */
-html { font-size: 17px; }
-body {
-  background: #f8fafc;
-  color: #0f172a;
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+/*
+  Design: a workshop ledger for an electronics maker.
+  Board  = PCB solder-mask green (structure, primary actions).
+  Copper = copper trace (the one bold accent: New invoice, active place).
+  Paper  = calm working surface. Large text, big tap targets for one non-technical owner.
+*/
+@theme {
+  --font-sans: var(--font-plex), ui-sans-serif, system-ui, sans-serif;
+  --color-board: #0f3b2c;
+  --color-board-2: #17543f;
+  --color-board-ink: #b9d4c6;
+  --color-copper: #a85a22;
+  --color-copper-2: #8c4917;
+  --color-copper-soft: #f7e9dc;
+  --color-paper: #f1f3ef;
+  --color-ink: #17211c;
+  --color-muted: #59655f;
+  --color-line: #dbe1da;
+  --color-receive: #0b7a4e;
+  --color-receive-soft: #e2f2e9;
+  --color-pay: #b3261e;
+  --color-pay-soft: #fbe8e6;
+  --color-warn: #7a5000;
+  --color-warn-soft: #fff1d1;
 }
 
+html { font-size: 17px; -webkit-text-size-adjust: 100%; }
+body {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  -webkit-font-smoothing: antialiased;
+}
+:focus-visible { outline: 3px solid var(--color-copper); outline-offset: 2px; border-radius: 6px; }
+/* Inputs show their own green focus ring instead. */
+input:not([type=checkbox], [type=radio], [type=file]):focus-visible, select:focus-visible, textarea:focus-visible { outline: none; }
+.num { font-variant-numeric: tabular-nums; }
+
 @layer components {
-  .page-title { @apply mb-4 text-2xl font-bold; }
-  .card { @apply rounded-xl border border-slate-200 bg-white p-4 shadow-sm; }
+  .page-title { @apply text-[1.7rem] leading-tight font-semibold tracking-tight; }
+  .section-title { @apply text-lg font-semibold; }
+
+  .card { @apply rounded-xl border border-line bg-white p-4 sm:p-5; }
+
   .btn {
-    @apply inline-flex min-h-11 items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2
-      font-semibold hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-lg border border-line bg-white px-4
+      font-semibold text-ink transition-colors hover:border-board/40 hover:bg-paper
+      disabled:cursor-not-allowed disabled:opacity-50;
   }
-  .btn-primary { @apply border-blue-700 bg-blue-700 text-white hover:bg-blue-800; }
-  .btn-danger { @apply border-red-700 bg-red-700 text-white hover:bg-red-800; }
-  .field { @apply flex flex-col gap-1; }
-  .field > span { @apply text-sm font-semibold text-slate-700; }
-  .field input, .field select, .field textarea {
-    @apply min-h-11 rounded-lg border border-slate-300 bg-white px-3 py-2 text-base focus:border-blue-600 focus:outline-none;
+  .btn svg { @apply size-5 shrink-0; }
+  .btn-primary { @apply border-board bg-board text-white hover:border-board-2 hover:bg-board-2; }
+  .btn-copper { @apply border-copper bg-copper text-white hover:border-copper-2 hover:bg-copper-2; }
+  .btn-danger { @apply border-pay bg-pay text-white hover:bg-pay/90; }
+  .btn-quiet { @apply border-transparent bg-transparent text-board hover:border-transparent hover:bg-board/5; }
+
+  .field { @apply flex flex-col gap-1.5; }
+  .field > span { @apply text-[0.85rem] font-medium text-muted; }
+  .field input:not([type=checkbox]), .field select, .field textarea, .input {
+    @apply min-h-12 w-full rounded-lg border border-line bg-white px-3 py-2 text-base text-ink
+      placeholder:text-muted/70 focus:border-board focus:ring-3 focus:ring-board/15 focus:outline-none;
   }
+  .field input[type=file] { @apply py-2.5; }
+
+  /* Tap-friendly list: whole row is the link. */
+  .rows { @apply divide-y divide-line overflow-hidden rounded-xl border border-line bg-white; }
+  .row { @apply flex min-h-16 items-center gap-3 px-4 py-3 transition-colors; }
+  a.row:hover { @apply bg-paper/70; }
+
   .table { @apply w-full border-collapse text-left; }
-  .table th { @apply border-b border-slate-200 px-2 py-2 text-sm font-semibold text-slate-600; }
-  .table td { @apply border-b border-slate-100 px-2 py-3; }
+  .table th { @apply border-b border-line bg-paper/60 px-3 py-2.5 text-sm font-medium whitespace-nowrap text-muted; }
+  .table td { @apply border-b border-line/70 px-3 py-3 align-top; }
+  .table tbody tr:last-child td { @apply border-b-0; }
+
+  .chip { @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-sm font-semibold; }
+
+  /* Segmented filter (All / Products / Components). */
+  .seg { @apply inline-flex rounded-lg border border-line bg-white p-1; }
+  .seg a { @apply rounded-md px-3.5 py-2 font-medium text-muted hover:text-ink; }
+  .seg a[aria-current="true"] { @apply bg-board text-white; }
+
+  .skeleton { @apply rounded-lg bg-line/70 motion-safe:animate-pulse; }
 }

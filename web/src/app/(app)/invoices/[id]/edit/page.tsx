@@ -1,5 +1,6 @@
 import { notFound, redirect } from 'next/navigation';
 import { DocumentForm } from '@/components/DocumentForm';
+import { PageHeader } from '@/components/ui';
 import { getDocFormData, getDocument } from '@/lib/queries';
 import { saveInvoice } from '../../actions';
 
@@ -12,8 +13,8 @@ export default async function EditInvoicePage({ params }: { params: Promise<{ id
   // A party deleted after billing must still appear in its own invoice.
   const allParties = parties.some((p) => p.id === doc.party_id) ? parties : [doc.party, ...parties];
   return (
-    <div className="max-w-4xl">
-      <h1 className="page-title">Edit invoice {doc.doc_no}</h1>
+    <div className="space-y-5">
+      <PageHeader title={`Edit invoice ${doc.doc_no}`} back={{ href: `/invoices/${id}`, label: 'Back to invoice' }} />
       <DocumentForm mode="invoice" parties={allParties} items={items} businessState={business.state_code} doc={doc} save={saveInvoice} />
     </div>
   );

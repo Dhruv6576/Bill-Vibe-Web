@@ -15,38 +15,44 @@ export function SettingsForm({ initial, logoUrl, signatureUrl }: { initial: Busi
 
   return (
     <div className="space-y-6">
-      {!b && <p className="card border-blue-300 bg-blue-50">Fill your business details to start billing.</p>}
-      <form
-        className="card grid gap-4 sm:grid-cols-2"
-        onSubmit={(e) => { e.preventDefault(); save.run(formObject(e.currentTarget)); }}
-      >
-        <h2 className="text-lg font-bold sm:col-span-2">Business details</h2>
-        <TextField label="Business name" name="name" defaultValue={b?.name} required />
-        <TextField label="GSTIN" name="gstin" defaultValue={b?.gstin ?? ''} maxLength={15}
-          onBlur={(e) => { const s = stateFromGstin(e.target.value); if (s) setStateCode(s); }} />
-        <TextField label="Address" name="address" defaultValue={b?.address ?? ''} />
-        <TextField label="City" name="city" defaultValue={b?.city ?? ''} />
-        <StateSelect key={stateCode} defaultValue={stateCode} />
-        <TextField label="Pincode" name="pincode" defaultValue={b?.pincode ?? ''} inputMode="numeric" />
-        <TextField label="PAN" name="pan" defaultValue={b?.pan ?? ''} />
-        <TextField label="Phone" name="phone" defaultValue={b?.phone ?? ''} inputMode="tel" />
-        <TextField label="Email" name="email" defaultValue={b?.email ?? ''} type="email" />
+      {!b && <p className="rounded-xl border border-board/30 bg-board/5 p-4 font-medium text-board">Fill in your business details to start billing.</p>}
+      <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); save.run(formObject(e.currentTarget)); }}>
+        <Group title="Business" hint="Printed at the top of every invoice.">
+          <TextField label="Business name" name="name" defaultValue={b?.name} required />
+          <TextField label="Tagline" name="tagline" defaultValue={b?.tagline ?? ''} placeholder="e.g. All Type SMPS Manufacturer" />
+          <TextField label="GSTIN" name="gstin" defaultValue={b?.gstin ?? ''} maxLength={15}
+            onBlur={(e) => { const s = stateFromGstin(e.target.value); if (s) setStateCode(s); }} />
+          <TextField label="PAN" name="pan" defaultValue={b?.pan ?? ''} />
+          <TextField label="Contact person" name="contact_person" defaultValue={b?.contact_person ?? ''} />
+          <TextField label="Phone" name="phone" defaultValue={b?.phone ?? ''} inputMode="tel" />
+          <TextField label="Email" name="email" defaultValue={b?.email ?? ''} type="email" />
+        </Group>
 
-        <h2 className="mt-2 text-lg font-bold sm:col-span-2">Bank and UPI (printed on invoice)</h2>
-        <TextField label="Bank name" name="bank_name" defaultValue={b?.bank_name ?? ''} />
-        <TextField label="Account name" name="account_name" defaultValue={b?.account_name ?? ''} />
-        <TextField label="Account number" name="account_number" defaultValue={b?.account_number ?? ''} />
-        <TextField label="IFSC" name="ifsc" defaultValue={b?.ifsc ?? ''} />
-        <TextField label="UPI ID" name="upi_id" defaultValue={b?.upi_id ?? ''} />
+        <Group title="Address">
+          <div className="sm:col-span-2"><TextField label="Address" name="address" defaultValue={b?.address ?? ''} /></div>
+          <TextField label="City" name="city" defaultValue={b?.city ?? ''} />
+          <TextField label="Pincode" name="pincode" defaultValue={b?.pincode ?? ''} inputMode="numeric" />
+          <StateSelect key={stateCode} defaultValue={stateCode} />
+        </Group>
 
-        <h2 className="mt-2 text-lg font-bold sm:col-span-2">Invoice</h2>
-        <TextField label="Invoice number prefix" name="invoice_prefix" defaultValue={b?.invoice_prefix ?? 'INV'} required />
-        <label className="field sm:col-span-2">
-          <span>Terms and conditions</span>
-          <textarea name="terms" rows={3} defaultValue={b?.terms ?? ''} />
-        </label>
+        <Group title="Bank and UPI" hint="Printed on the invoice with a UPI QR code so customers can pay.">
+          <TextField label="Bank name" name="bank_name" defaultValue={b?.bank_name ?? ''} />
+          <TextField label="Account name" name="account_name" defaultValue={b?.account_name ?? ''} />
+          <TextField label="Account number" name="account_number" defaultValue={b?.account_number ?? ''} inputMode="numeric" />
+          <TextField label="IFSC" name="ifsc" defaultValue={b?.ifsc ?? ''} />
+          <TextField label="UPI ID" name="upi_id" defaultValue={b?.upi_id ?? ''} placeholder="e.g. name@okaxis" />
+        </Group>
 
-        <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
+        <Group title="Invoice">
+          <TextField label="Invoice number prefix" name="invoice_prefix" defaultValue={b?.invoice_prefix ?? 'INV'} required />
+          <p className="self-end pb-3 text-sm text-muted">Numbers look like {b?.invoice_prefix ?? 'INV'}/2026-27/0001 and restart every April.</p>
+          <label className="field sm:col-span-2">
+            <span>Terms and conditions</span>
+            <textarea name="terms" rows={4} defaultValue={b?.terms ?? ''} />
+          </label>
+        </Group>
+
+        <div className="sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-10 flex flex-wrap items-center gap-3 rounded-xl border border-line bg-white/95 p-3 shadow-lg shadow-board/10 backdrop-blur lg:bottom-4">
           <button className="btn btn-primary" disabled={save.state === 'saving'}>Save details</button>
           <SaveStatus state={save.state} error={save.error} onRetry={save.retry} />
         </div>
@@ -62,15 +68,31 @@ export function SettingsForm({ initial, logoUrl, signatureUrl }: { initial: Busi
   );
 }
 
+function Group({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
+  return (
+    <fieldset className="card grid gap-4 sm:grid-cols-2">
+      <legend className="sr-only">{title}</legend>
+      <div className="sm:col-span-2">
+        <h2 className="section-title">{title}</h2>
+        {hint && <p className="text-sm text-muted">{hint}</p>}
+      </div>
+      {children}
+    </fieldset>
+  );
+}
+
 function ImageUpload({ kind, label, url }: { kind: 'logo' | 'signature'; label: string; url?: string }) {
   const upload = useSave(uploadAsset);
   return (
     <form className="card space-y-3" onSubmit={(e) => { e.preventDefault(); upload.run(new FormData(e.currentTarget)); }}>
-      <h2 className="text-lg font-bold">{label}</h2>
-      {/* eslint-disable-next-line @next/next/no-img-element -- signed URL, not optimisable */}
-      {url && <img src={url} alt={label} className="max-h-24" />}
+      <h2 className="section-title">{label}</h2>
+      <div className="grid h-28 place-items-center rounded-lg border border-dashed border-line bg-paper/50 p-2">
+        {/* eslint-disable-next-line @next/next/no-img-element -- signed URL, not optimisable */}
+        {url ? <img src={url} alt={label} className="max-h-24 object-contain" /> : <span className="text-sm text-muted">No {label.toLowerCase()} yet</span>}
+      </div>
       <input type="hidden" name="kind" value={kind} />
-      <input type="file" name="file" accept="image/png,image/jpeg" required />
+      <input type="file" name="file" accept="image/png,image/jpeg" required className="block w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-board/10 file:px-3 file:py-2 file:font-semibold file:text-board" />
+      <p className="text-sm text-muted">PNG or JPG, under 1 MB.{kind === 'signature' ? ' Sign on white paper and take a clear photo.' : ''}</p>
       <div className="flex flex-wrap items-center gap-3">
         <button className="btn" disabled={upload.state === 'saving'}>Upload</button>
         <SaveStatus state={upload.state} error={upload.error} onRetry={upload.retry} />

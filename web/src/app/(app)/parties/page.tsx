@@ -1,6 +1,9 @@
+import { ChevronRight, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { Balance } from '@/components/Balance';
+import { Empty, Meta, PageHeader, SearchBox, Seg } from '@/components/ui';
 import { must } from '@/lib/action';
+import { formatINR } from '@/lib/gst';
 import { createServerSupabase } from '@/lib/supabase/server';
 import type { Party } from '@/lib/types';
 
@@ -17,40 +20,52 @@ export default async function PartiesPage({ searchParams }: { searchParams: Sear
     supabase.from('party_balance').select('party_id, balance_paise').then((r) => must(r) as { party_id: string; balance_paise: number }[]),
   ]);
   const bal = new Map(balances.map((b) => [b.party_id, Number(b.balance_paise)]));
-  const tab = (k: string, label: string) => (
-    <Link href={`/parties?kind=${k}${q ? `&q=${encodeURIComponent(q)}` : ''}`} className={`btn ${kind === k ? 'btn-primary' : ''}`}>{label}</Link>
-  );
+  const shown = parties.map((p) => bal.get(p.id) ?? 0);
+  const receive = shown.filter((b) => b > 0).reduce((s, b) => s + b, 0);
+  const pay = -shown.filter((b) => b < 0).reduce((s, b) => s + b, 0);
+  const tab = (k: string, label: string) => ({ label, active: kind === k, href: `/parties?kind=${k}${q ? `&q=${encodeURIComponent(q)}` : ''}` });
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="page-title mb-0">Parties</h1>
-        <Link href="/parties/new" className="btn btn-primary">+ New party</Link>
+    <div className="space-y-5">
+      <PageHeader title="Parties" sub="Customers and suppliers">
+        <Link href="/parties/new" className="btn btn-primary"><Plus aria-hidden />New party</Link>
+      </PageHeader>
+
+      <div className="flex flex-wrap items-center gap-3">
+        <Seg items={[tab('', 'All'), tab('customer', 'Customers'), tab('supplier', 'Suppliers')]} />
+        <SearchBox q={q} placeholder="Search parties" keep={{ kind }} />
       </div>
-      <form className="flex gap-2">
-        <input name="q" defaultValue={q} placeholder="Search parties" className="min-h-11 flex-1 rounded-lg border border-slate-300 px-3" />
-        {kind && <input type="hidden" name="kind" value={kind} />}
-        <button className="btn">Search</button>
-      </form>
-      <div className="flex flex-wrap gap-2">{tab('', 'All')}{tab('customer', 'Customers')}{tab('supplier', 'Suppliers')}</div>
+
+      <div className="grid grid-cols-2 gap-3">
+        <div className="rounded-xl bg-receive-soft px-4 py-3">
+          <div className="text-sm text-receive">To receive</div>
+          <div className="num text-lg font-semibold text-receive">{formatINR(receive)}</div>
+        </div>
+        <div className="rounded-xl bg-pay-soft px-4 py-3">
+          <div className="text-sm text-pay">To pay</div>
+          <div className="num text-lg font-semibold text-pay">{formatINR(pay)}</div>
+        </div>
+      </div>
+
       {parties.length === 0 ? (
-        <p className="card">No parties yet.</p>
+        <Empty action={!q && <Link href="/parties/new" className="btn btn-primary"><Plus aria-hidden />Add a party</Link>}>
+          {q ? `No party matches “${q}”.` : 'No parties yet. Add your customers and suppliers.'}
+        </Empty>
       ) : (
-        <div className="card overflow-x-auto p-0">
-          <table className="table">
-            <thead><tr><th>Party</th><th className="text-right">Balance</th></tr></thead>
-            <tbody>
-              {parties.map((p) => (
-                <tr key={p.id}>
-                  <td>
-                    <Link href={`/parties/${p.id}`} className="font-semibold text-blue-800">{p.name}</Link>
-                    <div className="text-sm text-slate-500">{p.phone ?? ''}{p.gstin ? ` · ${p.gstin}` : ''}</div>
-                  </td>
-                  <td className="text-right whitespace-nowrap"><Balance paise={bal.get(p.id) ?? 0} /></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="rows">
+          {parties.map((p) => (
+            <Link key={p.id} href={`/parties/${p.id}`} className="row">
+              <span className="grid size-10 shrink-0 place-items-center rounded-full bg-board/8 font-semibold text-board" aria-hidden>
+                {p.name.trim().charAt(0).toUpperCase()}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-semibold">{p.name}</span>
+                <Meta>{p.phone && <span>{p.phone}</span>}<span>{p.gstin ?? 'No GSTIN'}</span></Meta>
+              </span>
+              <span className="num text-right whitespace-nowrap"><Balance paise={bal.get(p.id) ?? 0} stacked /></span>
+              <ChevronRight className="size-5 shrink-0 text-muted" aria-hidden />
+            </Link>
+          ))}
         </div>
       )}
     </div>

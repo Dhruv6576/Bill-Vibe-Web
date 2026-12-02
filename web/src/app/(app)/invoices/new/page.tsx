@@ -1,16 +1,22 @@
 import { redirect } from 'next/navigation';
 import { DocumentForm } from '@/components/DocumentForm';
-import { getDocFormData } from '@/lib/queries';
+import { PageHeader } from '@/components/ui';
+import { getDocFormData, getDocument } from '@/lib/queries';
 import { saveInvoice } from '../actions';
 
-export default async function NewInvoicePage({ searchParams }: { searchParams: Promise<{ party?: string }> }) {
-  const { party } = await searchParams;
-  const { business, parties, items } = await getDocFormData('invoice');
+export default async function NewInvoicePage({ searchParams }: { searchParams: Promise<{ party?: string; from?: string }> }) {
+  const { party, from } = await searchParams;
+  const [{ business, parties, items }, copy] = await Promise.all([
+    getDocFormData('invoice'),
+    from ? getDocument('invoice', from) : Promise.resolve(null),
+  ]);
   if (!business) redirect('/settings');
   return (
-    <div className="max-w-4xl">
-      <h1 className="page-title">New invoice</h1>
-      <DocumentForm mode="invoice" parties={parties} items={items} businessState={business.state_code} defaultPartyId={party} save={saveInvoice} />
+    <div className="space-y-5">
+      <PageHeader title="New invoice" back={{ href: '/invoices', label: 'Invoices' }}
+        sub={copy ? `Copied from ${copy.doc_no}. Check quantities and rates, then save.` : undefined} />
+      <DocumentForm mode="invoice" parties={parties} items={items} businessState={business.state_code}
+        defaultPartyId={party} copyFrom={copy ?? undefined} save={saveInvoice} />
     </div>
   );
 }

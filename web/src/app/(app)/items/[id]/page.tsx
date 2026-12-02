@@ -2,24 +2,36 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { DeleteButton } from '@/components/DeleteButton';
 import { StockEntryForm } from '@/components/StockEntryForm';
+import { Empty, PageHeader } from '@/components/ui';
 import { maybe, must } from '@/lib/action';
+import { formatINR } from '@/lib/gst';
+import { formatDate } from '@/lib/month';
 import { withRunningBalance } from '@/lib/register';
 import { createServerSupabase } from '@/lib/supabase/server';
 import type { Item, Movement } from '@/lib/types';
 import { deleteItem } from '../actions';
 import { ItemForm } from '../ItemForm';
 
-const KIND_LABEL: Record<Movement['kind'], string> = {
-  opening: 'Opening', purchase: 'Purchase', sale: 'Sale', made: 'Made', used: 'Used', adjust: 'Adjust',
+const KIND: Record<Movement['kind'], { label: string; cls: string }> = {
+  opening: { label: 'Opening', cls: 'bg-paper text-ink' },
+  purchase: { label: 'Purchase', cls: 'bg-receive-soft text-receive' },
+  sale: { label: 'Sale', cls: 'bg-copper-soft text-copper-2' },
+  made: { label: 'Made', cls: 'bg-receive-soft text-receive' },
+  used: { label: 'Used', cls: 'bg-copper-soft text-copper-2' },
+  adjust: { label: 'Adjust', cls: 'bg-warn-soft text-warn' },
 };
 
 export default async function ItemPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const supabase = await createServerSupabase();
-  const item = maybe(await supabase.from('item').select('*').eq('id', id).maybeSingle()) as Item | null;
+  const [itemRes, movesRes] = await Promise.all([
+    supabase.from('item').select('*').eq('id', id).maybeSingle(),
+    supabase.from('stock_movement').select('*').eq('item_id', id).eq('voided', false),
+  ]);
+  const item = maybe(itemRes) as Item | null;
   if (!item) notFound();
+  const moves = must(movesRes) as Movement[];
 
-  const moves = must(await supabase.from('stock_movement').select('*').eq('item_id', id).eq('voided', false)) as Movement[];
   const invoiceIds = moves.filter((m) => m.source_kind === 'invoice').map((m) => m.source_id!);
   const purchaseIds = moves.filter((m) => m.source_kind === 'purchase').map((m) => m.source_id!);
   const [invoices, purchases] = await Promise.all([
@@ -32,45 +44,62 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
   ]);
   const rows = withRunningBalance(moves.map((m) => ({ ...m, qty: Number(m.qty) })));
   const stock = rows.at(-1)?.balance ?? 0;
+  const low = Number(item.low_stock_qty) > 0 && stock <= Number(item.low_stock_qty);
+  const tone = stock < 0 ? 'text-pay' : low ? 'text-warn' : 'text-ink';
 
   return (
-    <div className="max-w-4xl space-y-6">
-      <div>
-        <Link href="/items" className="text-blue-800">← Items</Link>
-        <h1 className="page-title mt-2">{item.name}</h1>
-        <p className="text-xl">In stock: <strong className={stock < 0 ? 'text-red-700' : ''}>{stock} {item.unit}</strong></p>
-      </div>
+    <div className="space-y-6">
+      <PageHeader title={item.name} back={{ href: '/items', label: 'Items' }}
+        sub={<>{item.kind === 'product' ? 'Finished product' : 'Component'}{item.hsn ? `, HSN ${item.hsn}` : ''}, GST {item.gst_rate}%</>} />
 
-      <StockEntryForm item={item} showOpening={moves.length === 0} />
+      <section className="card grid gap-5 sm:grid-cols-[auto_1fr] sm:items-center">
+        <p className="text-muted">
+          In stock: <strong className={`num block text-[2.4rem] leading-tight font-semibold ${tone}`}>{stock} {item.unit}</strong>
+          {low && <span className="chip bg-warn-soft text-warn">At or below warning level ({Number(item.low_stock_qty)})</span>}
+        </p>
+        <dl className="grid grid-cols-2 gap-3 sm:justify-self-end sm:text-right">
+          <div><dt className="text-sm text-muted">Sale rate</dt><dd className="num font-semibold">{item.sale_rate_paise ? formatINR(Number(item.sale_rate_paise)) : '—'}</dd></div>
+          <div><dt className="text-sm text-muted">Purchase rate</dt><dd className="num font-semibold">{item.purchase_rate_paise ? formatINR(Number(item.purchase_rate_paise)) : '—'}</dd></div>
+        </dl>
+      </section>
 
-      <section className="card overflow-x-auto p-0">
-        <h2 className="p-4 pb-0 text-lg font-bold">Stock register</h2>
+      <section className="space-y-3">
+        <h2 className="section-title">Record stock</h2>
+        <StockEntryForm item={item} showOpening={moves.length === 0} />
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="section-title">Stock register</h2>
         {rows.length === 0 ? (
-          <p className="p-4">No entries yet. Start with Opening stock.</p>
+          <Empty>No entries yet. Start with Opening stock above.</Empty>
         ) : (
-          <table className="table">
-            <thead><tr><th>Date</th><th>Type</th><th>Ref</th><th className="text-right">In</th><th className="text-right">Out</th><th className="text-right">Balance</th></tr></thead>
-            <tbody>
-              {rows.map((m) => {
-                const r = m.source_id ? ref.get(m.source_id) : undefined;
-                return (
-                  <tr key={m.id}>
-                    <td className="whitespace-nowrap">{m.date}</td>
-                    <td>{KIND_LABEL[m.kind]}</td>
-                    <td>{r ? <Link href={r.href} className="text-blue-800">{r.label}</Link> : m.reason ?? ''}</td>
-                    <td className="text-right">{m.qty > 0 ? m.qty : ''}</td>
-                    <td className="text-right">{m.qty < 0 ? -m.qty : ''}</td>
-                    <td className="text-right font-semibold">{m.balance}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+          <div className="overflow-x-auto rounded-xl border border-line bg-white">
+            <table className="table">
+              <thead><tr><th>Date</th><th>Entry</th><th className="text-right">In</th><th className="text-right">Out</th><th className="text-right">Balance</th></tr></thead>
+              <tbody>
+                {[...rows].reverse().map((m) => {
+                  const r = m.source_id ? ref.get(m.source_id) : undefined;
+                  return (
+                    <tr key={m.id}>
+                      <td className="whitespace-nowrap">{formatDate(m.date)}</td>
+                      <td>
+                        <span className={`chip ${KIND[m.kind].cls}`}>{KIND[m.kind].label}</span>
+                        <div className="mt-1 text-sm">{r ? <Link href={r.href} className="font-medium text-board hover:underline">{r.label}</Link> : <span className="text-muted">{m.reason ?? ''}</span>}</div>
+                      </td>
+                      <td className="num text-right text-receive">{m.qty > 0 ? `+${m.qty}` : ''}</td>
+                      <td className="num text-right text-pay">{m.qty < 0 ? `−${-m.qty}` : ''}</td>
+                      <td className="num text-right font-semibold">{m.balance}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         )}
       </section>
 
       <section className="space-y-3">
-        <h2 className="text-lg font-bold">Item details</h2>
+        <h2 className="section-title">Item details</h2>
         <ItemForm item={item} />
         <DeleteButton action={deleteItem} id={item.id} label="Delete item" redirectTo="/items" />
       </section>

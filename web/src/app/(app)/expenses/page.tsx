@@ -1,9 +1,10 @@
 import { ActionButton } from '@/components/ActionButton';
 import { ExpenseForm } from '@/components/MoneyForms';
+import { Empty, Meta, MonthNav, PageHeader } from '@/components/ui';
 import { must } from '@/lib/action';
 import { todayIST } from '@/lib/fy';
 import { formatINR } from '@/lib/gst';
-import { monthRange, safeMonth } from '@/lib/month';
+import { formatDate, monthRange, safeMonth } from '@/lib/month';
 import { createServerSupabase } from '@/lib/supabase/server';
 import { deleteExpense } from '../payments/actions';
 
@@ -21,31 +22,49 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
   ]);
   const categories = [...new Set(all.map((c) => c.category))].sort();
   const total = rows.reduce((s, r) => s + Number(r.amount_paise), 0);
+  const byCategory = [...rows.reduce((m, r) => m.set(r.category, (m.get(r.category) ?? 0) + Number(r.amount_paise)), new Map<string, number>())]
+    .sort((a, b) => b[1] - a[1]);
 
   return (
-    <div className="space-y-4">
-      <h1 className="page-title">Expenses</h1>
-      <ExpenseForm categories={categories} />
-      <form className="flex gap-2">
-        <input type="month" name="month" defaultValue={month} className="min-h-11 rounded-lg border border-slate-300 px-3" />
-        <button className="btn">Show</button>
-      </form>
-      <p className="text-lg">Month total: <strong>{formatINR(total)}</strong></p>
-      {rows.length === 0 ? <p className="card">No expenses in this month.</p> : (
-        <div className="card overflow-x-auto p-0">
-          <table className="table">
-            <thead><tr><th>Date</th><th>Category</th><th className="text-right">Amount</th><th></th></tr></thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.id}>
-                  <td className="whitespace-nowrap">{r.date}</td>
-                  <td>{r.category}{r.note ? <div className="text-sm text-slate-500">{r.note}</div> : null}</td>
-                  <td className="text-right whitespace-nowrap">{formatINR(Number(r.amount_paise))}</td>
-                  <td><ActionButton action={deleteExpense} id={r.id} label="Delete" danger confirm="Delete this expense?" /></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+    <div className="space-y-5">
+      <PageHeader title="Expenses" sub="Rent, electricity, wages and other running costs" />
+
+      <section className="space-y-3">
+        <h2 className="section-title">Add an expense</h2>
+        <ExpenseForm categories={categories} />
+      </section>
+
+      <MonthNav month={month} path="/expenses" />
+
+      <div className="card space-y-3">
+        <div className="flex items-baseline justify-between">
+          <span className="text-muted">Month total</span>
+          <strong className="num text-xl">{formatINR(total)}</strong>
+        </div>
+        {byCategory.length > 1 && (
+          <ul className="space-y-2">
+            {byCategory.map(([c, v]) => (
+              <li key={c}>
+                <div className="flex justify-between text-sm"><span>{c}</span><span className="num">{formatINR(v)}</span></div>
+                <div className="mt-1 h-1.5 rounded-full bg-paper"><div className="h-full rounded-full bg-board/70" style={{ width: `${Math.max(2, (v / total) * 100)}%` }} /></div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      {rows.length === 0 ? <Empty>No expenses in this month.</Empty> : (
+        <div className="rows">
+          {rows.map((r) => (
+            <div key={r.id} className="row flex-wrap">
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-semibold">{r.category}</span>
+                <Meta><span>{formatDate(r.date)}</span>{r.note && <span>{r.note}</span>}</Meta>
+              </span>
+              <span className="num font-semibold whitespace-nowrap">{formatINR(Number(r.amount_paise))}</span>
+              <ActionButton action={deleteExpense} id={r.id} label="Delete" danger confirm="Delete this expense?" quiet />
+            </div>
+          ))}
         </div>
       )}
     </div>

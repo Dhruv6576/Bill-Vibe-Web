@@ -1,8 +1,10 @@
+import { ChevronRight, Plus } from 'lucide-react';
 import Link from 'next/link';
+import { Empty, Meta, MonthNav, PageHeader, SearchBox } from '@/components/ui';
 import { must } from '@/lib/action';
 import { todayIST } from '@/lib/fy';
 import { formatINR } from '@/lib/gst';
-import { monthRange, safeMonth } from '@/lib/month';
+import { formatDate, monthRange, safeMonth } from '@/lib/month';
 import { createServerSupabase } from '@/lib/supabase/server';
 
 type Search = Promise<{ month?: string; q?: string }>;
@@ -17,35 +19,46 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Sea
   const query = supabase.from('invoice').select('id, doc_no, date, total_paise, status, party:party_id!inner(name)')
     .gte('date', from).lt('date', to).order('date', { ascending: false }).order('seq', { ascending: false });
   const rows = must(await query) as unknown as Row[];
-  const filtered = q ? rows.filter((r) => r.doc_no.toLowerCase().includes(q.toLowerCase()) || r.party.name.toLowerCase().includes(q.toLowerCase())) : rows;
-  const total = filtered.filter((r) => r.status === 'active').reduce((s, r) => s + Number(r.total_paise), 0);
+  const needle = q.toLowerCase();
+  const filtered = q ? rows.filter((r) => r.doc_no.toLowerCase().includes(needle) || r.party.name.toLowerCase().includes(needle)) : rows;
+  const active = filtered.filter((r) => r.status === 'active');
+  const total = active.reduce((s, r) => s + Number(r.total_paise), 0);
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="page-title mb-0">Invoices</h1>
-        <Link href="/invoices/new" className="btn btn-primary">+ New invoice</Link>
+    <div className="space-y-5">
+      <PageHeader title="Invoices">
+        <Link href="/invoices/new" className="btn btn-copper"><Plus aria-hidden />New invoice</Link>
+      </PageHeader>
+
+      <div className="flex flex-wrap items-center gap-3">
+        <MonthNav month={month} path="/invoices" keep={{ q }} />
+        <SearchBox q={q} placeholder="Search number or party" keep={{ month }} />
       </div>
-      <form className="flex flex-wrap gap-2">
-        <input type="month" name="month" defaultValue={month} className="min-h-11 rounded-lg border border-slate-300 px-3" />
-        <input name="q" defaultValue={q} placeholder="Number or party" className="min-h-11 flex-1 rounded-lg border border-slate-300 px-3" />
-        <button className="btn">Show</button>
-      </form>
-      <p className="text-lg">Month total: <strong>{formatINR(total)}</strong></p>
-      {filtered.length === 0 ? <p className="card">No invoices in this month.</p> : (
-        <div className="card overflow-x-auto p-0">
-          <table className="table">
-            <thead><tr><th>Invoice</th><th>Party</th><th className="text-right">Total</th></tr></thead>
-            <tbody>
-              {filtered.map((r) => (
-                <tr key={r.id} className={r.status === 'cancelled' ? 'text-slate-400 line-through' : ''}>
-                  <td><Link href={`/invoices/${r.id}`} className="font-semibold text-blue-800">{r.doc_no}</Link><div className="text-sm">{r.date}</div></td>
-                  <td>{r.party.name}</td>
-                  <td className="text-right whitespace-nowrap">{formatINR(Number(r.total_paise))}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+
+      <div className="flex items-baseline justify-between rounded-xl bg-board/5 px-4 py-3">
+        <span className="text-muted">{active.length} {active.length === 1 ? 'invoice' : 'invoices'}</span>
+        <span><span className="text-muted">Total </span><strong className="num text-lg">{formatINR(total)}</strong></span>
+      </div>
+
+      {filtered.length === 0 ? (
+        <Empty action={!q && <Link href="/invoices/new" className="btn btn-copper"><Plus aria-hidden />New invoice</Link>}>
+          {q ? `No invoice matches “${q}” in this month.` : 'No invoices in this month.'}
+        </Empty>
+      ) : (
+        <div className="rows">
+          {filtered.map((r) => {
+            const cancelled = r.status === 'cancelled';
+            return (
+              <Link key={r.id} href={`/invoices/${r.id}`} className="row">
+                <span className="min-w-0 flex-1">
+                  <span className={`block truncate font-semibold ${cancelled ? 'text-muted line-through' : ''}`}>{r.party.name}</span>
+                  <Meta><span>{r.doc_no}</span><span>{formatDate(r.date)}</span>{cancelled && <span className="font-semibold text-pay">Cancelled</span>}</Meta>
+                </span>
+                <span className={`num font-semibold whitespace-nowrap ${cancelled ? 'text-muted line-through' : ''}`}>{formatINR(Number(r.total_paise))}</span>
+                <ChevronRight className="size-5 shrink-0 text-muted" aria-hidden />
+              </Link>
+            );
+          })}
         </div>
       )}
     </div>

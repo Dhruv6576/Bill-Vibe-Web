@@ -44,9 +44,10 @@ test('bill, stock and money flow end to end', async ({ page, request }) => {
 
   // Invoice for 5 pcs: 5 x 250 = 1250 + 18% = 1475
   await page.goto(`/invoices/new?party=${partyUrl.split('/').pop()}`);
-  await page.getByLabel('Add item').selectOption({ label: `SMPS 12V 2A ${tag} (20 pcs in stock)` });
+  await page.getByLabel('Add item', { exact: true }).fill(`SMPS 12V 2A ${tag}`);
+  await page.getByRole('option', { name: new RegExp(`SMPS 12V 2A ${tag}.*20 pcs in stock`) }).click();
   await page.getByLabel(/^Qty/).fill('5');
-  await expect(page.getByText('₹1,475.00')).toBeVisible();
+  await expect(page.getByText('₹1,475.00').first()).toBeVisible();
   await page.getByRole('button', { name: 'Save invoice' }).click();
   await page.waitForURL(/\/invoices\/[0-9a-f-]{36}$/);
   await expect(page.getByRole('heading', { name: /Invoice INV\/\d{4}-\d{2}\/\d{4}/ })).toBeVisible();

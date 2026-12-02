@@ -1,6 +1,8 @@
+import { Download, FileSpreadsheet } from 'lucide-react';
+import { MonthNav, PageHeader, Stat } from '@/components/ui';
 import { todayIST } from '@/lib/fy';
 import { formatINR } from '@/lib/gst';
-import { safeMonth } from '@/lib/month';
+import { monthLabel, safeMonth } from '@/lib/month';
 import { loadReportData } from '@/reports/data';
 import { gstr3b } from '@/reports/gstr';
 
@@ -24,30 +26,42 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const tax = (t: typeof g.net) => t.cgst + t.sgst + t.igst;
 
   return (
-    <div className="max-w-3xl space-y-4">
-      <h1 className="page-title">Reports</h1>
-      <form className="flex gap-2">
-        <input type="month" name="month" defaultValue={month} className="min-h-11 rounded-lg border border-slate-300 px-3" />
-        <button className="btn">Show</button>
-      </form>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        <Tile label="Sales (incl. GST)" v={sales} />
-        <Tile label="Purchases (incl. GST)" v={purchases} />
-        <Tile label="Expenses" v={expenses} />
-        <Tile label="GST on sales" v={tax(g.outward)} />
-        <Tile label="GST credit (ITC)" v={tax(g.itc)} />
-        <Tile label={tax(g.net) >= 0 ? 'GST to pay' : 'GST credit left'} v={Math.abs(tax(g.net))} />
-      </div>
-      <section className="card space-y-2">
-        <h2 className="text-lg font-bold">Download Excel for CA</h2>
-        {DOWNLOADS.map(([key, label]) => (
-          <a key={key} href={`/api/export/${key}?month=${month}`} className={`btn w-full justify-start ${key === 'all' ? 'btn-primary' : ''}`}>{label}</a>
-        ))}
+    <div className="space-y-6">
+      <PageHeader title="Reports" sub="Monthly summary and Excel files for your CA" />
+      <MonthNav month={month} path="/reports" />
+
+      <section className="grid gap-3 sm:grid-cols-3">
+        <Stat label="Sales (with GST)">{formatINR(sales)}</Stat>
+        <Stat label="Purchases (with GST)">{formatINR(purchases)}</Stat>
+        <Stat label="Expenses">{formatINR(expenses)}</Stat>
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="section-title">GST for {monthLabel(month)}</h2>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Stat label="GST on sales">{formatINR(tax(g.outward))}</Stat>
+          <Stat label="GST credit (ITC)">{formatINR(tax(g.itc))}</Stat>
+          <Stat label={tax(g.net) >= 0 ? 'GST to pay' : 'GST credit left'} tone={tax(g.net) >= 0 ? 'text-pay' : 'text-receive'}>{formatINR(Math.abs(tax(g.net)))}</Stat>
+        </div>
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="section-title">Download Excel for CA</h2>
+        <a href={`/api/export/all?month=${month}`} className="flex items-center gap-4 rounded-xl bg-board p-4 text-white hover:bg-board-2">
+          <FileSpreadsheet className="size-8 shrink-0" aria-hidden />
+          <span className="flex-1"><span className="block text-lg font-semibold">CA pack</span><span className="text-board-ink">Everything for {monthLabel(month)} in one file</span></span>
+          <Download className="size-6" aria-hidden />
+        </a>
+        <div className="rows">
+          {DOWNLOADS.filter(([k]) => k !== 'all').map(([key, label]) => (
+            <a key={key} href={`/api/export/${key}?month=${month}`} className="row">
+              <FileSpreadsheet className="size-5 shrink-0 text-board" aria-hidden />
+              <span className="flex-1 font-medium">{label}</span>
+              <Download className="size-5 text-muted" aria-hidden />
+            </a>
+          ))}
+        </div>
       </section>
     </div>
   );
-}
-
-function Tile({ label, v }: { label: string; v: number }) {
-  return <div className="card"><div className="text-sm text-slate-600">{label}</div><div className="text-lg font-bold">{formatINR(v)}</div></div>;
 }
