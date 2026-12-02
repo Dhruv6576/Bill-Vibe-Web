@@ -35,7 +35,7 @@ export function Picker({ label, placeholder, options, onPick, autoFocus, empty }
       </label>
       {open && (
         <ul id={listId} role="listbox" aria-label={`${label}: matches`}
-          className="absolute inset-x-0 top-full z-30 mt-1 max-h-80 overflow-auto rounded-xl border border-border bg-white p-1 shadow-lg shadow-primary/10">
+          className="absolute inset-x-0 top-full z-30 mt-1 max-h-80 overflow-auto rounded-xl border bg-popover p-1 shadow-lg shadow-black/20">
           {matches.length === 0 ? (
             <li className="px-3 py-3 text-muted-foreground">{empty ?? 'Nothing found.'}</li>
           ) : matches.map((o) => (

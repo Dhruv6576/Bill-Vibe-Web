@@ -43,7 +43,7 @@ export function PaymentForm({ parties, defaults }: {
         <div className="grid grid-cols-2 gap-2">
           {([['in', 'Money received', 'from party', 'has-checked:border-receive has-checked:bg-receive-soft has-checked:text-receive'],
             ['out', 'Money paid', 'to party', 'has-checked:border-pay has-checked:bg-pay-soft has-checked:text-pay']] as const).map(([v, label, hint, on]) => (
-            <label key={v} className={`flex min-h-14 cursor-pointer items-center gap-3 rounded-lg border border-border bg-white px-3 ${on}`}>
+            <label key={v} className={`flex min-h-14 cursor-pointer items-center gap-3 rounded-lg border border-border bg-card px-3 ${on}`}>
               <input type="radio" name="direction" value={v} defaultChecked={(defaults.direction === 'out' ? 'out' : 'in') === v} className="size-5 accent-primary" />
               <span><span className="block font-semibold">{label}</span><span className="text-sm opacity-80">{hint}</span></span>
             </label>

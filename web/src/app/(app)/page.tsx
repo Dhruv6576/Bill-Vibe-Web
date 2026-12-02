@@ -1,14 +1,12 @@
-import { ArrowDownLeft, ArrowUpRight, PackagePlus, Plus, TriangleAlert } from 'lucide-react';
+import { ArrowDownLeft, CircleCheck, PackagePlus, Plus, TriangleAlert } from 'lucide-react';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { PageHeader } from '@/components/kit';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import { CHART_COLORS, ColumnChart, Donut, KpiStrip, Legend, Panel, RankBars } from '@/components/charts';
 import { must } from '@/lib/action';
+import { lastMonths, shortINR, sumByMonth, topWithOthers } from '@/lib/dashboard';
 import { todayIST } from '@/lib/fy';
 import { formatINR } from '@/lib/gst';
-import { formatDate } from '@/lib/month';
+import { formatDate, monthRange } from '@/lib/month';
 import { getBusiness } from '@/lib/queries';
 import { createServerSupabase } from '@/lib/supabase/server';
 
@@ -16,118 +14,184 @@ type Summary = {
   today_sales_paise: number; month_sales_paise: number; to_receive_paise: number; to_pay_paise: number;
   low_stock: { item_id: string; name: string; qty: number; unit: string }[];
 };
-type Recent = { id: string; doc_no: string; date: string; total_paise: number; status: string; party: { name: string } };
+type Inv = { id: string; doc_no: string; date: string; total_paise: number; status: string; party: { name: string } };
+
+function greeting(): string {
+  const h = Number(new Date().toLocaleString('en-IN', { hour: 'numeric', hour12: false, timeZone: 'Asia/Kolkata' }));
+  return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+}
 
 export default async function HomePage() {
   const supabase = await createServerSupabase();
-  const [business, summary, recent] = await Promise.all([
+  const today = todayIST();
+  const months = lastMonths(today, 6);
+  const since = `${months[0]}-01`;
+  const { from: monthFrom, to: monthTo } = monthRange(today.slice(0, 7));
+  const q = <T,>(p: PromiseLike<{ data: unknown; error: { message: string } | null }>) => Promise.resolve(p).then((r) => must(r as never) as T);
+
+  const [business, summary, invoices, purchases, lines, received, stock, items, balances, parties] = await Promise.all([
     getBusiness(),
-    supabase.rpc('dashboard_summary', { p_today: todayIST() }).then((r) => must(r) as Summary),
-    supabase.from('invoice').select('id, doc_no, date, total_paise, status, party:party_id(name)')
-      .order('created_at', { ascending: false }).limit(6).then((r) => must(r) as unknown as Recent[]),
+    q<Summary>(supabase.rpc('dashboard_summary', { p_today: today })),
+    q<Inv[]>(supabase.from('invoice').select('id, doc_no, date, total_paise, status, party:party_id(name)').gte('date', since).order('date', { ascending: false }).order('seq', { ascending: false })),
+    q<{ date: string; total_paise: number }[]>(supabase.from('purchase').select('date, total_paise').is('deleted_at', null).gte('date', since)),
+    q<{ item_id: string; description: string; taxable_paise: number }[]>(supabase.from('invoice_line')
+      .select('item_id, description, taxable_paise, invoice:invoice_id!inner(date, status)')
+      .gte('invoice.date', monthFrom).lt('invoice.date', monthTo).eq('invoice.status', 'active')),
+    q<{ amount_paise: number }[]>(supabase.from('payment').select('amount_paise').eq('direction', 'in').is('deleted_at', null).gte('date', monthFrom).lt('date', monthTo)),
+    q<{ item_id: string; qty: number }[]>(supabase.from('item_stock').select('item_id, qty')),
+    q<{ id: string; low_stock_qty: number }[]>(supabase.from('item').select('id, low_stock_qty').is('deleted_at', null)),
+    q<{ party_id: string; balance_paise: number }[]>(supabase.from('party_balance').select('party_id, balance_paise').gt('balance_paise', 0).order('balance_paise', { ascending: false }).limit(5)),
+    q<{ id: string; name: string; phone: string | null }[]>(supabase.from('party').select('id, name, phone').is('deleted_at', null)),
   ]);
   if (!business) redirect('/settings');
-  const today = new Date(`${todayIST()}T00:00:00Z`).toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 
-  const stats = [
-    { label: 'To receive', value: summary.to_receive_paise, note: 'Customers owe you', href: '/parties?kind=customer', tone: 'text-receive' },
-    { label: 'To pay', value: summary.to_pay_paise, note: 'You owe suppliers', href: '/parties?kind=supplier', tone: 'text-pay' },
-    { label: 'Sales today', value: summary.today_sales_paise, note: 'Invoices dated today', href: '/invoices', tone: '' },
-    { label: 'Sales this month', value: summary.month_sales_paise, note: 'Including GST', href: '/invoices', tone: '' },
-  ];
+  // Sales vs purchases, last 6 months
+  const active = invoices.filter((i) => i.status === 'active');
+  const sales = sumByMonth(active.map((i) => ({ date: i.date, amount: Number(i.total_paise) })), months);
+  const bought = sumByMonth(purchases.map((p) => ({ date: p.date, amount: Number(p.total_paise) })), months);
+  const monthNames = months.map((m) => new Date(`${m}-01T00:00:00Z`).toLocaleDateString('en-IN', { month: 'short', timeZone: 'UTC' }));
+  const sixMonthSales = sales.reduce((s, v) => s + v, 0);
+
+  // What sold this month (before GST)
+  const byItem = new Map<string, number>();
+  for (const l of lines) byItem.set(l.description, (byItem.get(l.description) ?? 0) + Number(l.taxable_paise));
+  const sold = topWithOthers([...byItem].map(([label, value]) => ({ label, value })), 5)
+    .map((s, i) => ({ ...s, color: CHART_COLORS[i % CHART_COLORS.length] }));
+  const soldTotal = sold.reduce((s, v) => s + v.value, 0);
+
+  // Stock health
+  const qty = new Map(stock.map((s) => [s.item_id, Number(s.qty)]));
+  let out = 0, low = 0, ok = 0;
+  for (const it of items) {
+    const n = qty.get(it.id) ?? 0;
+    if (n <= 0) out++; else if (Number(it.low_stock_qty) > 0 && n <= Number(it.low_stock_qty)) low++; else ok++;
+  }
+
+  // Who owes most
+  const partyById = new Map(parties.map((p) => [p.id, p]));
+  const owes = balances.map((b) => ({ label: partyById.get(b.party_id)?.name ?? 'Party', value: Number(b.balance_paise), href: `/parties/${b.party_id}`, sub: partyById.get(b.party_id)?.phone ?? undefined }));
+
+  const receivedMonth = received.reduce((s, p) => s + Number(p.amount_paise), 0);
+  const firstName = (business.contact_person ?? '').trim().split(/\s+/)[0] || business.name;
+  const needs = summary.low_stock.length;
 
   return (
-    <div className="space-y-6">
-      <PageHeader title="Dashboard" sub={today}>
-        <Button asChild size="lg"><Link href="/invoices/new"><Plus />New invoice</Link></Button>
-      </PageHeader>
+    <div className="space-y-8">
+      {/* 1. Greeting band */}
+      <section className="anim-rise relative isolate overflow-hidden rounded-[20px] border bg-gradient-to-br from-white via-[#FBF8F3] to-[#F4F1EA] px-6 py-5 sm:px-7 dark:from-[#1B1B19] dark:via-[#141413] dark:to-[#131311]">
+        <div aria-hidden className="pointer-events-none absolute inset-x-6 top-0 h-px bg-gradient-to-r from-transparent via-white/25 to-transparent" />
+        <div aria-hidden className="pointer-events-none absolute -top-24 right-[18%] -z-10 size-72 rounded-full bg-gold-2/10 blur-3xl" />
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
+          <div>
+            <h1 className="text-[clamp(1.6rem,2.4vw,2.1rem)] leading-tight font-semibold tracking-[-0.034em]">
+              {greeting()}, <span className="font-script text-[1.18em] font-normal tracking-normal text-gold">{firstName}</span>
+            </h1>
+            <p className="mt-2 flex items-center gap-2 text-sm text-muted-foreground">
+              {needs > 0 ? (
+                <><span className="grid size-5 place-items-center rounded-full bg-warn-soft text-warn"><TriangleAlert className="size-3" /></span>
+                  <span><b className="text-foreground">{needs} {needs === 1 ? 'item is' : 'items are'}</b> running low.</span></>
+              ) : (
+                <><span className="grid size-5 place-items-center rounded-full bg-receive-soft text-receive"><CircleCheck className="size-3" /></span>
+                  <span>Stock is fine. {formatDate(today)}</span></>
+              )}
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Link href="/invoices/new" className="btn btn-gold h-10 rounded-full px-5 font-semibold"><Plus className="size-4" />New invoice</Link>
+            <Link href="/purchases/new" className="btn h-10"><PackagePlus className="size-4" />Stock arrived</Link>
+            <Link href="/payments?new=1&direction=in" className="btn h-10"><ArrowDownLeft className="size-4" />Money received</Link>
+          </div>
+        </div>
+      </section>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {stats.map((s) => (
-          <Link key={s.label} href={s.href} className="rounded-xl transition-shadow hover:shadow-md">
-            <Card className="h-full bg-gradient-to-t from-primary/5 to-card shadow-xs">
-              <CardHeader>
-                <CardDescription>{s.label}</CardDescription>
-                <CardTitle className={`num text-2xl font-semibold tabular-nums lg:text-[1.7rem] ${s.tone}`}>{formatINR(Number(s.value))}</CardTitle>
-              </CardHeader>
-              <CardFooter className="text-sm text-muted-foreground">{s.note}</CardFooter>
-            </Card>
-          </Link>
-        ))}
+      {/* 2. Money */}
+      <section className="space-y-3">
+        <SectionTitle title="Your money" sub="This month, and what is still open" />
+        <KpiStrip items={[
+          { label: 'Sales this month', value: formatINR(Number(summary.month_sales_paise)), help: `Today ${formatINR(Number(summary.today_sales_paise))}`, tone: 'gold', href: '/invoices' },
+          { label: 'Received this month', value: formatINR(receivedMonth), help: 'Money that came in', tone: 'gain', href: '/payments' },
+          { label: 'To receive', value: formatINR(Number(summary.to_receive_paise)), help: 'Customers owe you', href: '/parties?kind=customer' },
+          { label: 'To pay', value: formatINR(Number(summary.to_pay_paise)), help: 'You owe suppliers', tone: 'loss', href: '/parties?kind=supplier' },
+        ]} />
+        <div className="grid gap-4 xl:grid-cols-12">
+          <Panel className="xl:col-span-7" title="Sales and purchases" sub={<>Last 6 months, with GST. Sales total <b className="text-foreground">{shortINR(sixMonthSales)}</b></>}
+            action={<Legend items={[{ label: 'Sales', color: CHART_COLORS[0] }, { label: 'Purchases', color: CHART_COLORS[2] }]} />}>
+            <ColumnChart labels={monthNames} series={[
+              { name: 'Sales', color: CHART_COLORS[0], values: sales },
+              { name: 'Purchases', color: CHART_COLORS[2], values: bought },
+            ]} />
+          </Panel>
+          <Panel className="xl:col-span-5" title="What sold this month" sub="By item, before GST">
+            <Donut items={sold.map((s) => ({ ...s, href: s.label === 'Others' ? '/invoices' : undefined }))} centerLabel="Sold" centerValue={shortINR(soldTotal)} format={shortINR} />
+          </Panel>
+        </div>
+      </section>
+
+      {/* 3. Parties and stock */}
+      <section className="grid gap-4 lg:grid-cols-2">
+        <div className="flex flex-col gap-3">
+          <SectionTitle title="Who owes you most" sub="Open balances, largest first" />
+          <Panel className="flex-1" title="Top balances" sub={<>Total to receive <b className="text-foreground">{formatINR(Number(summary.to_receive_paise))}</b></>}
+            action={<Link href="/parties?kind=customer" className="text-xs font-semibold text-gold hover:underline">All parties</Link>}>
+            <RankBars items={owes} empty="Nobody owes you money right now." />
+          </Panel>
+        </div>
+        <div className="flex flex-col gap-3">
+          <SectionTitle title="Stock health" sub={`${items.length} items`} />
+          <Panel className="flex-1" title="Items by stock level" sub="Tap a row to see the list"
+            action={<Link href="/items" className="text-xs font-semibold text-gold hover:underline">All items</Link>}>
+            <Donut centerLabel="Items" centerValue={String(items.length)} format={(v) => String(v)} items={[
+              { label: 'Out of stock', value: out, color: '#EE6B63', href: '/items' },
+              { label: 'Running low', value: low, color: '#E0BD7E', href: '/items' },
+              { label: 'Healthy', value: ok, color: '#7BC596', href: '/items' },
+            ]} />
+          </Panel>
+        </div>
+      </section>
+
+      {/* 4. Recent invoices */}
+      <section className="space-y-3">
+        <SectionTitle title="Recent invoices" sub="The latest bills you made" action={<Link href="/invoices" className="text-xs font-semibold text-gold hover:underline">View all</Link>} />
+        <div className="overflow-hidden rounded-[20px] border bg-card">
+          {invoices.length === 0 ? (
+            <div className="flex flex-col items-center gap-3 px-6 py-12 text-center">
+              <p className="text-muted-foreground">No invoices yet.</p>
+              <Link href="/invoices/new" className="btn btn-gold rounded-full px-5 font-semibold"><Plus className="size-4" />Make the first invoice</Link>
+            </div>
+          ) : (
+            <table className="table">
+              <thead><tr><th>Party</th><th className="hidden sm:table-cell">Invoice</th><th className="hidden sm:table-cell">Date</th><th className="text-right">Amount</th></tr></thead>
+              <tbody>
+                {invoices.slice(0, 6).map((r) => (
+                  <tr key={r.id} className="relative">
+                    <td className="font-semibold">
+                      <Link href={`/invoices/${r.id}`} className="after:absolute after:inset-0">{r.party.name}</Link>
+                      <div className="text-xs font-normal text-muted-foreground sm:hidden">{r.doc_no}</div>
+                    </td>
+                    <td className="hidden text-muted-foreground sm:table-cell">{r.doc_no}</td>
+                    <td className="hidden text-muted-foreground sm:table-cell">{formatDate(r.date)}</td>
+                    <td className="num text-right font-semibold">
+                      {r.status === 'cancelled' ? <span className="chip bg-pay-soft text-pay">Cancelled</span> : formatINR(Number(r.total_paise))}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function SectionTitle({ title, sub, action }: { title: string; sub?: string; action?: React.ReactNode }) {
+  return (
+    <div className="flex items-end justify-between gap-3 px-1">
+      <div>
+        <h2 className="text-lg font-semibold tracking-tight">{title}</h2>
+        {sub && <p className="text-sm text-muted-foreground">{sub}</p>}
       </div>
-
-      <div className="flex flex-wrap gap-2">
-        <Button asChild variant="outline"><Link href="/purchases/new"><PackagePlus />Stock arrived</Link></Button>
-        <Button asChild variant="outline"><Link href="/payments?new=1&direction=in"><ArrowDownLeft className="text-receive" />Money received</Link></Button>
-        <Button asChild variant="outline"><Link href="/payments?new=1&direction=out"><ArrowUpRight className="text-pay" />Money paid</Link></Button>
-      </div>
-
-      <div className="grid gap-4 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
-          <CardHeader>
-            <CardTitle>Recent invoices</CardTitle>
-            <CardDescription>The last {recent.length || ''} invoices you made</CardDescription>
-            <CardAction><Button asChild variant="ghost" size="sm"><Link href="/invoices">View all</Link></Button></CardAction>
-          </CardHeader>
-          <CardContent className="px-0">
-            {recent.length === 0 ? (
-              <div className="flex flex-col items-center gap-3 px-6 py-10 text-center text-muted-foreground">
-                <p>No invoices yet.</p>
-                <Button asChild><Link href="/invoices/new"><Plus />Make the first invoice</Link></Button>
-              </div>
-            ) : (
-              <table className="table">
-                <thead><tr><th className="pl-6">Party</th><th className="hidden sm:table-cell">Invoice</th><th className="hidden sm:table-cell">Date</th><th className="pr-6 text-right">Amount</th></tr></thead>
-                <tbody>
-                  {recent.map((r) => {
-                    const cancelled = r.status === 'cancelled';
-                    return (
-                      <tr key={r.id} className="relative">
-                        <td className="pl-6 font-medium">
-                          <Link href={`/invoices/${r.id}`} className="after:absolute after:inset-0">{r.party.name}</Link>
-                          <div className="text-xs text-muted-foreground sm:hidden">{r.doc_no}</div>
-                        </td>
-                        <td className="hidden text-muted-foreground sm:table-cell">{r.doc_no}</td>
-                        <td className="hidden text-muted-foreground sm:table-cell">{formatDate(r.date)}</td>
-                        <td className="num pr-6 text-right font-medium">
-                          {cancelled ? <Badge variant="outline" className="text-pay">Cancelled</Badge> : formatINR(Number(r.total_paise))}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Low stock</CardTitle>
-            <CardDescription>Items at or below their warning level</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {summary.low_stock.length === 0 ? (
-              <p className="text-sm text-muted-foreground">All items are above their warning level.</p>
-            ) : (
-              <ul className="space-y-1">
-                {summary.low_stock.map((i) => {
-                  const neg = Number(i.qty) < 0;
-                  return (
-                    <li key={i.item_id}>
-                      <Link href={`/items/${i.item_id}`} className="-mx-2 flex items-center gap-2 rounded-md px-2 py-2 text-sm hover:bg-muted">
-                        <TriangleAlert className={`size-4 shrink-0 ${neg ? 'text-pay' : 'text-warn'}`} aria-hidden />
-                        <span className="min-w-0 flex-1 truncate">{i.name}</span>
-                        <span className={`num font-medium ${neg ? 'text-pay' : 'text-warn'}`}>{Number(i.qty)} {i.unit}</span>
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </CardContent>
-        </Card>
-      </div>
+      {action}
     </div>
   );
 }

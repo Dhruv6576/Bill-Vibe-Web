@@ -46,7 +46,7 @@ export default async function PartyPage({ params }: { params: Promise<{ id: stri
           {party.phone && <a href={`tel:${party.phone}`} className="inline-flex items-center gap-1 font-medium text-primary hover:underline"><Phone className="size-4" aria-hidden />{party.phone}</a>}
         </span>} />
 
-      <section className={`rounded-2xl p-5 ${balance > 0 ? 'bg-receive-soft' : balance < 0 ? 'bg-pay-soft' : 'bg-white border border-border'}`}>
+      <section className={`rounded-2xl p-5 ${balance > 0 ? 'bg-receive-soft' : balance < 0 ? 'bg-pay-soft' : 'bg-card border border-border'}`}>
         <div className="text-muted-foreground">Balance</div>
         <p className="num mt-1 text-[1.9rem] leading-tight"><Balance paise={balance} /></p>
       </section>
@@ -59,7 +59,7 @@ export default async function PartyPage({ params }: { params: Promise<{ id: stri
 
       <section className="space-y-3">
         <h2 className="section-title">Ledger</h2>
-        <div className="overflow-x-auto rounded-xl border border-border bg-white">
+        <div className="overflow-x-auto rounded-[20px] border bg-card">
           <table className="table">
             <thead><tr><th>Date</th><th>Particulars</th><th className="text-right">Debit</th><th className="text-right">Credit</th><th className="text-right">Balance</th></tr></thead>
             <tbody>

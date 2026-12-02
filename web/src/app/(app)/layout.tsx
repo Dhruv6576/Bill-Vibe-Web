@@ -1,6 +1,7 @@
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { AppSidebar, MobileTabs } from '@/components/Nav';
+import { ThemeToggle } from '@/components/ThemeToggle';
 import { Separator } from '@/components/ui/separator';
 import { SidebarInset, SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar';
 import { createServerSupabase } from '@/lib/supabase/server';
@@ -30,12 +31,13 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <SidebarProvider defaultOpen={cookieStore.get('sidebar_state')?.value !== 'false'}>
       <AppSidebar businessName={name} />
       <SidebarInset>
-        <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-2 border-b bg-background/95 px-4 backdrop-blur md:rounded-t-xl">
-          <SidebarTrigger className="-ml-1" />
+        <header className="sticky top-0 z-10 flex h-16 shrink-0 items-center gap-2 border-b bg-background/80 px-4 backdrop-blur-xl sm:px-6">
+          <SidebarTrigger className="-ml-1 rounded-full" />
           <Separator orientation="vertical" className="mr-1 data-[orientation=vertical]:h-4" />
-          <span className="truncate text-sm font-medium">{name}</span>
+          <span className="min-w-0 flex-1 truncate text-sm font-semibold">{name}</span>
+          <ThemeToggle />
         </header>
-        <main className="mx-auto w-full max-w-6xl min-w-0 px-4 pt-6 pb-28 sm:px-6 md:pb-10 lg:px-8">{children}</main>
+        <main className="mx-auto w-full max-w-[1240px] min-w-0 px-4 pt-6 pb-28 sm:px-6 md:pb-10 lg:px-8">{children}</main>
       </SidebarInset>
       <MobileTabs />
     </SidebarProvider>

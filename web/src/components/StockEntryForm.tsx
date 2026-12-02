@@ -38,7 +38,7 @@ export function StockEntryForm({ item, showOpening }: { item: Item; showOpening:
           const on = kind === k;
           return (
             <button key={k} type="button" aria-pressed={on} onClick={() => setKind(k)}
-              className={`flex min-h-16 items-center gap-3 rounded-xl border p-3 text-left transition-colors ${on ? 'border-primary bg-primary text-white' : 'border-border bg-white hover:border-primary/40'}`}>
+              className={`flex min-h-16 items-center gap-3 rounded-xl border p-3 text-left transition-colors ${on ? 'border-primary bg-primary text-white' : 'border-border bg-card hover:border-primary/40'}`}>
               <Icon className={`size-6 shrink-0 ${on ? '' : 'text-primary'}`} aria-hidden />
               <span><span className="block font-semibold">{label}</span><span className={`text-sm ${on ? 'text-white/80' : 'text-muted-foreground'}`}>{hint}</span></span>
             </button>

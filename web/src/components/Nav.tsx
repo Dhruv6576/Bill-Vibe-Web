@@ -20,8 +20,8 @@ const GROUPS = [
 /** Square brand mark with the business initial. */
 export function BrandMark({ name, className = 'size-8' }: { name: string; className?: string }) {
   return (
-    <span className={`grid shrink-0 place-items-center rounded-lg bg-primary text-primary-foreground ${className}`} aria-hidden>
-      {name.trim() ? <span className="text-sm font-semibold">{name.trim().charAt(0).toUpperCase()}</span> : <Zap className="size-4" />}
+    <span className={`grid shrink-0 place-items-center rounded-lg bg-gradient-to-b from-gold-1 to-gold-3 text-[#141311] shadow-[0_2px_8px_rgba(0,0,0,.35)] ${className}`} aria-hidden>
+      {name.trim() ? <span className="text-sm font-bold">{name.trim().charAt(0).toUpperCase()}</span> : <Zap className="size-4" />}
     </span>
   );
 }
@@ -33,7 +33,7 @@ export function AppSidebar({ businessName }: { businessName: string }) {
   const newInvoice = path.startsWith('/invoices/new');
 
   return (
-    <Sidebar collapsible="icon" variant="inset">
+    <Sidebar collapsible="icon" className="border-r-0">
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
@@ -41,15 +41,15 @@ export function AppSidebar({ businessName }: { businessName: string }) {
               <Link href="/" onClick={close}>
                 <BrandMark name={businessName} />
                 <span className="grid flex-1 text-left leading-tight">
-                  <span className="truncate font-semibold">{businessName}</span>
-                  <span className="truncate text-xs text-muted-foreground">Billing and stock</span>
+                  <span className="truncate text-[0.95rem] font-bold tracking-tight text-white">{businessName}</span>
+                  <span className="truncate text-xs text-white/45">Billing and stock</span>
                 </span>
               </Link>
             </SidebarMenuButton>
           </SidebarMenuItem>
           <SidebarMenuItem className="mt-2">
             <SidebarMenuButton asChild tooltip="New invoice"
-              className="bg-primary text-primary-foreground shadow-xs hover:bg-primary/90 hover:text-primary-foreground active:bg-primary/90 active:text-primary-foreground">
+              className="gold-cta btn-gold h-10 justify-center rounded-full font-semibold hover:bg-transparent active:bg-transparent group-data-[collapsible=icon]:justify-start">
               <Link href="/invoices/new" onClick={close}><Plus />New invoice</Link>
             </SidebarMenuButton>
           </SidebarMenuItem>
@@ -59,7 +59,7 @@ export function AppSidebar({ businessName }: { businessName: string }) {
       <SidebarContent>
         {GROUPS.map((g) => (
           <SidebarGroup key={g.label}>
-            <SidebarGroupLabel>{g.label}</SidebarGroupLabel>
+            <SidebarGroupLabel className="text-[0.68rem] font-semibold tracking-[0.12em] text-white/35 uppercase">{g.label}</SidebarGroupLabel>
             <SidebarGroupContent>
               <SidebarMenu>
                 {ALL.filter((l) => g.hrefs.includes(l.href)).map(({ href, label, icon: Icon }) => (
@@ -76,7 +76,7 @@ export function AppSidebar({ businessName }: { businessName: string }) {
       </SidebarContent>
 
       <SidebarFooter>
-        <SidebarSeparator className="mx-0" />
+        <SidebarSeparator className="mx-0 bg-white/10" />
         <SidebarMenu>
           {ALL.filter((l) => l.href === '/settings').map(({ href, label, icon: Icon }) => (
             <SidebarMenuItem key={href}>
@@ -105,7 +105,7 @@ export function MobileTabs() {
     <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
       {MOBILE_LEFT.map((l) => <Tab key={l.href} {...l} active={isActive(path, l.href) && !newInvoice} />)}
       <Link href="/invoices/new" className="flex flex-col items-center justify-center gap-1 text-xs font-medium text-primary">
-        <span className="grid size-11 place-items-center rounded-full bg-primary text-primary-foreground shadow-md shadow-primary/30">
+        <span className="btn-gold grid size-12 place-items-center rounded-full">
           <Plus className="size-6" aria-hidden />
         </span>
         <span className="sr-only">New invoice</span>
@@ -118,7 +118,7 @@ export function MobileTabs() {
 function Tab({ href, label, icon: Icon, active }: { href: string; label: string; icon: (typeof ALL)[number]['icon']; active: boolean }) {
   return (
     <Link href={href} aria-current={active ? 'page' : undefined}
-      className={`flex min-h-16 flex-col items-center justify-center gap-1 text-xs ${active ? 'font-semibold text-primary' : 'text-muted-foreground'}`}>
+      className={`flex min-h-16 flex-col items-center justify-center gap-1 text-xs ${active ? 'font-semibold text-gold' : 'text-muted-foreground'}`}>
       <Icon className="size-5" aria-hidden strokeWidth={active ? 2.25 : 1.75} />
       {label}
     </Link>

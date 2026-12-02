@@ -7,7 +7,7 @@ import { stateName } from '@/lib/states';
 export function DocumentView({ doc }: { doc: DocRow }) {
   const money = (p: number) => formatINR(Number(p));
   return (
-    <article className="overflow-hidden rounded-xl border border-border bg-white">
+    <article className="overflow-hidden rounded-[20px] border bg-card">
       <div className="grid gap-4 border-b border-border p-4 sm:grid-cols-2 sm:p-5">
         <div>
           <div className="text-sm text-muted-foreground">{doc.doc_no ? 'Billed to' : 'Supplier'}</div>

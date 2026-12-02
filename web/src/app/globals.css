@@ -4,51 +4,96 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
-  shadcn/ui "neutral" theme with a blue primary.
-  Extra money colours: receive (green), pay (red), warn (amber).
+  "Luxe" look, matching the POS-IMS app:
+  black lacquer sidebar, champagne gold accents, charcoal (dark) or ivory (light) pages.
+  Dark is the default; the toggle in the top bar switches to light.
 */
 :root {
-  --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.546 0.245 262.881);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.52 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.623 0.214 259.815);
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.546 0.245 262.881);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.955 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.623 0.214 259.815);
+  --radius: 0.875rem;
+  --gold-1: #EAD3A2;
+  --gold-2: #C9A465;
+  --gold-3: #A8834B;
 
-  --receive: oklch(0.527 0.154 150.069);
-  --receive-soft: oklch(0.962 0.044 156.743);
-  --pay: oklch(0.577 0.245 27.325);
-  --pay-soft: oklch(0.971 0.013 17.38);
-  --warn: oklch(0.555 0.163 48.998);
-  --warn-soft: oklch(0.987 0.022 95.277);
+  /* light: ivory paper, black lacquer */
+  --background: #F4F1EB;
+  --foreground: #151412;
+  --card: #FFFFFF;
+  --card-foreground: #151412;
+  --popover: #FFFFFF;
+  --popover-foreground: #151412;
+  --primary: #1C1B18;
+  --primary-foreground: #F3EFE8;
+  --secondary: #F8F6F1;
+  --secondary-foreground: #3B372F;
+  --muted: #F8F6F1;
+  --muted-foreground: #6F685D;
+  --accent: rgba(20, 18, 14, .045);
+  --accent-foreground: #151412;
+  --destructive: #C24A4A;
+  --border: rgba(20, 18, 14, .09);
+  --input: rgba(20, 18, 14, .16);
+  --ring: #C9A465;
+  --gold: #8E6B34;
+  --gold-soft: rgba(168, 131, 75, .12);
+  --hover: rgba(20, 18, 14, .035);
+  --hover-2: rgba(20, 18, 14, .06);
+
+  --receive: #2A7F54;
+  --receive-soft: rgba(42, 127, 84, .10);
+  --pay: #C24A4A;
+  --pay-soft: rgba(194, 74, 74, .09);
+  --warn: #9B7437;
+  --warn-soft: rgba(201, 164, 101, .16);
+
+  /* the sidebar is black lacquer in both themes */
+  --sidebar: #0B0B0A;
+  --sidebar-foreground: rgba(243, 239, 232, .72);
+  --sidebar-primary: #C9A465;
+  --sidebar-primary-foreground: #141311;
+  --sidebar-accent: rgba(220, 175, 53, .12);
+  --sidebar-accent-foreground: #FFFFFF;
+  --sidebar-border: rgba(255, 255, 255, .08);
+  --sidebar-ring: #C9A465;
+}
+
+.dark {
+  /* dark: charcoal black, pearl */
+  --background: #0E0E0E;
+  --foreground: #F3EFE8;
+  --card: #151514;
+  --card-foreground: #F3EFE8;
+  --popover: #1C1C1A;
+  --popover-foreground: #F3EFE8;
+  --primary: #EDE7DC;
+  --primary-foreground: #141311;
+  --secondary: #1C1C1A;
+  --secondary-foreground: #CFC8BC;
+  --muted: #1A1A18;
+  --muted-foreground: #9C958A;
+  --accent: rgba(255, 255, 255, .055);
+  --accent-foreground: #F3EFE8;
+  --destructive: #EE6B63;
+  --border: rgba(255, 255, 255, .08);
+  --input: rgba(255, 255, 255, .13);
+  --gold: #D9BC85;
+  --gold-soft: rgba(201, 164, 101, .13);
+  --hover: rgba(255, 255, 255, .03);
+  --hover-2: rgba(255, 255, 255, .055);
+
+  --receive: #7BC596;
+  --receive-soft: rgba(123, 197, 150, .12);
+  --pay: #EE6B63;
+  --pay-soft: rgba(238, 107, 99, .12);
+  --warn: #E0BD7E;
+  --warn-soft: rgba(201, 164, 101, .14);
 }
 
 @theme inline {
-  --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
+  --font-sans: var(--font-inter), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-script: var(--font-script), "Snell Roundhand", cursive;
+  --radius-sm: calc(var(--radius) - 6px);
+  --radius-md: calc(var(--radius) - 4px);
+  --radius-lg: calc(var(--radius) - 2px);
   --radius-xl: calc(var(--radius) + 4px);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -76,6 +121,13 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
+  --color-gold: var(--gold);
+  --color-gold-soft: var(--gold-soft);
+  --color-gold-1: var(--gold-1);
+  --color-gold-2: var(--gold-2);
+  --color-gold-3: var(--gold-3);
+  --color-hover: var(--hover);
+  --color-hover-2: var(--hover-2);
   --color-receive: var(--receive);
   --color-receive-soft: var(--receive-soft);
   --color-pay: var(--pay);
@@ -86,56 +138,95 @@
 
 @layer base {
   * { @apply border-border outline-ring/50; }
-  html { font-size: 16.5px; -webkit-text-size-adjust: 100%; }
-  body { @apply bg-background text-foreground antialiased; }
+  html { font-size: 16px; -webkit-text-size-adjust: 100%; color-scheme: light; }
+  html.dark { color-scheme: dark; }
+  body { @apply bg-background text-foreground antialiased; font-feature-settings: "cv11", "ss01"; }
+  h1, h2, h3 { letter-spacing: -0.02em; }
 }
 
 .num { font-variant-numeric: tabular-nums; }
 
-/* App building blocks, styled to match shadcn/ui. */
-@layer components {
-  .page-title { @apply text-2xl font-semibold tracking-tight; }
-  .section-title { @apply text-base font-semibold; }
+/* Sidebar: gold bar and gold icon on the active item, soft gold wash on hover. */
+[data-sidebar="menu-button"] { position: relative; }
+[data-sidebar="menu-button"]::before {
+  content: ""; position: absolute; left: 0; top: 18%; bottom: 18%; width: 3px; border-radius: 3px;
+  background: var(--gold-2); transform: scaleY(0); transition: transform 320ms cubic-bezier(.22, 1, .36, 1);
+}
+[data-sidebar="menu-button"]:hover::before, [data-sidebar="menu-button"][data-active="true"]::before { transform: scaleY(1); }
+[data-sidebar="menu-button"][data-active="true"] { background: rgba(220, 175, 53, .15) !important; color: #fff !important; font-weight: 600; }
+[data-sidebar="menu-button"][data-active="true"] > svg { color: var(--gold-2); }
+[data-sidebar="menu-button"].gold-cta::before { display: none; }
 
-  .card { @apply rounded-xl border bg-card p-4 text-card-foreground shadow-xs sm:p-5; }
+/* Big numbers with the engraved gradient from the reference dashboard. */
+.kpi-num { background-clip: text; -webkit-background-clip: text; color: transparent; font-variant-numeric: tabular-nums; letter-spacing: -0.04em; font-weight: 700; line-height: 1;
+  background-image: linear-gradient(180deg, #2A2825 0%, #4A463F 100%); }
+.dark .kpi-num { background-image: linear-gradient(180deg, #FFFFFF 0%, #E9E4DA 55%, #A9A298 100%); }
+.kpi-num.is-gold { background-image: linear-gradient(180deg, #C9A465 0%, #9B7437 60%, #7A5A28 100%); }
+.dark .kpi-num.is-gold { background-image: linear-gradient(180deg, #F6E7C4 0%, #E2C58C 45%, #B8904F 100%); }
+.kpi-num.is-gain { background-image: linear-gradient(180deg, #4FBF87 0%, #2A7F54 100%); }
+.dark .kpi-num.is-gain { background-image: linear-gradient(180deg, #C8F5DD 0%, #7ED3A4 45%, #3FA878 100%); }
+.kpi-num.is-loss { background-image: linear-gradient(180deg, #E07A72 0%, #B23E3A 100%); }
+.dark .kpi-num.is-loss { background-image: linear-gradient(180deg, #FFD0CB 0%, #EE8A82 45%, #C9504C 100%); }
+
+/* Gold "type 1" button (main action), pearl face in dark mode like the reference. */
+.btn-gold { background: linear-gradient(180deg, #EAD3A2 0%, #C9A465 100%); color: #141311 !important; border: 0;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .35) inset, 0 10px 22px -14px rgba(0, 0, 0, .8); }
+.btn-gold:hover { filter: brightness(1.06); }
+
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes grow-x { from { transform: scaleX(0); } }
+@keyframes grow-y { from { transform: scaleY(0); } }
+@keyframes draw { from { stroke-dasharray: 0 100; } }
+@media (prefers-reduced-motion: no-preference) {
+  .anim-rise { animation: rise 600ms cubic-bezier(.32, .72, 0, 1) both; }
+  .anim-grow-x { animation: grow-x 900ms cubic-bezier(.32, .72, 0, 1) both; transform-origin: left center; }
+  .anim-grow-y { animation: grow-y 900ms cubic-bezier(.32, .72, 0, 1) 200ms both; transform-box: fill-box; transform-origin: bottom; }
+  .anim-draw { animation: draw 1100ms cubic-bezier(.32, .72, 0, 1) 250ms both; }
+}
+
+/* App building blocks, in the same look. */
+@layer components {
+  .page-title { @apply text-[1.75rem] leading-tight font-semibold tracking-tight; }
+  .section-title { @apply text-[0.95rem] font-semibold; }
+
+  .card { @apply rounded-[20px] border bg-card p-4 text-card-foreground sm:p-5; }
 
   .btn {
-    @apply inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-md border bg-background px-4 text-sm font-medium
-      whitespace-nowrap shadow-xs transition-all outline-none hover:bg-accent hover:text-accent-foreground
-      focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50;
+    @apply inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-full border border-input bg-transparent px-4 text-sm font-medium
+      whitespace-nowrap transition-all outline-none hover:bg-hover-2
+      focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50;
   }
   .btn svg { @apply size-4 shrink-0; }
-  .btn-primary { @apply border-transparent bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground; }
-  .btn-danger { @apply border-transparent bg-destructive text-white hover:bg-destructive/90 hover:text-white; }
-  .btn-quiet { @apply border-transparent bg-transparent shadow-none hover:bg-accent; }
+  .btn-primary { @apply border-transparent bg-primary text-primary-foreground hover:bg-primary/90; }
+  .btn-danger { @apply border-transparent bg-destructive text-white hover:bg-destructive/90; }
+  .btn-quiet { @apply border-transparent bg-transparent hover:bg-hover-2; }
 
   .field { @apply flex flex-col gap-2; }
-  .field > span { @apply text-sm leading-none font-medium; }
+  .field > span { @apply text-[0.82rem] leading-none font-semibold text-muted-foreground; }
   .field input:not([type=checkbox], [type=radio]), .field select, .field textarea, .input {
-    @apply h-10 w-full min-w-0 rounded-md border border-input bg-transparent px-3 py-1 text-base shadow-xs transition-[color,box-shadow]
-      outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50
+    @apply h-11 w-full min-w-0 rounded-xl border border-input bg-card px-3.5 py-1 text-base transition-[color,box-shadow,border-color]
+      outline-none placeholder:text-muted-foreground/70 focus-visible:border-gold-2 focus-visible:ring-[3px] focus-visible:ring-gold-2/25
       disabled:cursor-not-allowed disabled:opacity-50;
   }
-  .field textarea { @apply h-auto min-h-20 py-2; }
+  .dark .field input:not([type=checkbox], [type=radio]), .dark .field select, .dark .field textarea, .dark .input { background: #0B0B0B; }
+  .field textarea { @apply h-auto min-h-20 py-2.5; }
   .field input[type=file] { @apply h-auto py-2; }
 
-  /* Tap-friendly list: whole row is the link. */
-  .rows { @apply divide-y overflow-hidden rounded-xl border bg-card shadow-xs; }
-  .row { @apply flex min-h-15 items-center gap-3 px-4 py-3 transition-colors; }
-  a.row:hover { @apply bg-muted/60; }
+  .rows { @apply divide-y overflow-hidden rounded-[20px] border bg-card; }
+  .row { @apply flex min-h-15 items-center gap-3 px-5 py-3 transition-colors; }
+  a.row:hover { @apply bg-hover; }
 
-  .table { @apply w-full caption-bottom border-collapse text-left text-sm; }
-  .table th { @apply h-10 border-b px-3 text-left align-middle font-medium whitespace-nowrap text-muted-foreground; }
-  .table td { @apply border-b px-3 py-2.5 align-top; }
+  .table { @apply w-full border-collapse text-left text-sm; }
+  .table th { @apply h-11 border-b px-4 text-left align-middle text-xs font-semibold tracking-wide whitespace-nowrap text-muted-foreground uppercase; }
+  .table td { @apply border-b px-4 py-3 align-top; }
   .table tbody tr:last-child td { @apply border-b-0; }
-  .table tbody tr:hover { @apply bg-muted/40; }
+  .table tbody tr:hover { @apply bg-hover; }
 
-  .chip { @apply inline-flex items-center rounded-md border border-transparent px-2 py-0.5 text-xs font-medium; }
+  .chip { @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold; }
 
-  /* Segmented filter, like shadcn Tabs. */
-  .seg { @apply inline-flex h-10 items-center rounded-lg bg-muted p-1 text-muted-foreground; }
-  .seg a { @apply inline-flex h-full items-center rounded-md px-3 text-sm font-medium transition-colors hover:text-foreground; }
-  .seg a[aria-current="true"] { @apply bg-background text-foreground shadow-sm; }
+  .seg { @apply inline-flex h-10 items-center rounded-full border bg-card p-1 text-muted-foreground; }
+  .seg a { @apply inline-flex h-full items-center rounded-full px-3.5 text-sm font-medium transition-colors hover:text-foreground; }
+  .seg a[aria-current="true"] { @apply bg-primary text-primary-foreground; }
 
-  .skeleton { @apply rounded-md bg-accent motion-safe:animate-pulse; }
+  .skeleton { @apply rounded-xl bg-hover-2 motion-safe:animate-pulse; }
 }

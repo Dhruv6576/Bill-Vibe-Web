@@ -73,7 +73,7 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
         {rows.length === 0 ? (
           <Empty>No entries yet. Start with Opening stock above.</Empty>
         ) : (
-          <div className="overflow-x-auto rounded-xl border border-border bg-white">
+          <div className="overflow-x-auto rounded-[20px] border bg-card">
             <table className="table">
               <thead><tr><th>Date</th><th>Entry</th><th className="text-right">In</th><th className="text-right">Out</th><th className="text-right">Balance</th></tr></thead>
               <tbody>

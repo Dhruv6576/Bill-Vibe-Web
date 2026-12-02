@@ -29,12 +29,12 @@ export function MonthNav({ month, path, keep = {} }: { month: string; path: stri
     return `${path}?${p}`;
   };
   return (
-    <nav aria-label="Month" className="inline-flex items-center rounded-lg border border-border bg-white">
-      <Link href={href(shiftMonth(month, -1))} aria-label="Previous month" className="grid size-12 place-items-center rounded-l-lg hover:bg-accent">
+    <nav aria-label="Month" className="inline-flex items-center rounded-full border bg-card">
+      <Link href={href(shiftMonth(month, -1))} aria-label="Previous month" className="grid size-10 place-items-center rounded-l-full hover:bg-hover-2">
         <ChevronLeft className="size-5" aria-hidden />
       </Link>
       <span className="min-w-36 px-2 text-center font-semibold">{monthLabel(month)}</span>
-      <Link href={href(shiftMonth(month, 1))} aria-label="Next month" className="grid size-12 place-items-center rounded-r-lg hover:bg-accent">
+      <Link href={href(shiftMonth(month, 1))} aria-label="Next month" className="grid size-10 place-items-center rounded-r-full hover:bg-hover-2">
         <ChevronRight className="size-5" aria-hidden />
       </Link>
     </nav>
@@ -64,7 +64,7 @@ export function Seg({ items }: { items: { href: string; label: string; active: b
 /** Empty list: say what to do next. */
 export function Empty({ children, action }: { children: React.ReactNode; action?: React.ReactNode }) {
   return (
-    <div className="flex flex-col items-start gap-3 rounded-xl border border-dashed border-border bg-white/60 p-6 text-muted-foreground">
+    <div className="flex flex-col items-start gap-3 rounded-xl border border-dashed border-border bg-card/60 p-6 text-muted-foreground">
       <p>{children}</p>
       {action}
     </div>

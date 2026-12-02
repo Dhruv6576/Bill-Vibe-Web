@@ -226,7 +226,7 @@ export function DocumentForm({ mode, parties, items, businessState, doc, copyFro
             </div>
           );
         })}
-        <div className="rounded-xl border-2 border-dashed border-primary/25 bg-white p-4">
+        <div className="rounded-xl border-2 border-dashed border-primary/25 bg-card p-4">
           <Picker label="Add item" placeholder="Search item name" autoFocus={!!party && f.lines.length === 0 && !doc}
             options={items.map((i) => ({ id: i.id, label: i.name, sub: `${i.stock} ${i.unit} in stock` }))}
             onPick={addItem}
@@ -262,12 +262,12 @@ export function DocumentForm({ mode, parties, items, businessState, doc, copyFro
       </section>
 
       {/* Sticky save bar */}
-      <div className="sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-10 -mx-1 flex flex-wrap items-center gap-3 rounded-xl border border-border bg-white/95 p-3 shadow-lg shadow-primary/10 backdrop-blur md:bottom-4">
+      <div className="sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-10 -mx-1 flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card/90 p-3 shadow-lg shadow-black/20 backdrop-blur md:bottom-4">
         <div className="min-w-0 flex-1">
           <div className="text-sm text-muted-foreground">{missing || 'Total'}</div>
           <div className="num text-xl font-semibold" aria-hidden>{totals ? formatINR(totals.totalPaise) : '—'}</div>
         </div>
-        <button className={`btn ${mode === 'invoice' ? 'btn-primary' : 'btn-primary'} text-lg`} disabled={save.state === 'saving' || !!missing}>
+        <button className={`btn ${mode === 'invoice' ? 'btn-gold rounded-full px-6' : 'btn-primary'} text-lg`} disabled={save.state === 'saving' || !!missing}>
           {save.state === 'saving' ? 'Saving…' : doc ? 'Save changes' : `Save ${mode}`}
         </button>
         {save.state !== 'idle' && save.state !== 'saving' && <div className="w-full"><SaveStatus state={save.state} error={save.error} onRetry={save.retry} /></div>}
