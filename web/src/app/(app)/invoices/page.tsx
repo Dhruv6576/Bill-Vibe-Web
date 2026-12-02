@@ -1,6 +1,6 @@
 import { ChevronRight, Plus } from 'lucide-react';
 import Link from 'next/link';
-import { Empty, Meta, MonthNav, PageHeader, SearchBox } from '@/components/ui';
+import { Empty, Meta, MonthNav, PageHeader, SearchBox } from '@/components/kit';
 import { must } from '@/lib/action';
 import { todayIST } from '@/lib/fy';
 import { formatINR } from '@/lib/gst';
@@ -27,7 +27,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Sea
   return (
     <div className="space-y-5">
       <PageHeader title="Invoices">
-        <Link href="/invoices/new" className="btn btn-copper"><Plus aria-hidden />New invoice</Link>
+        <Link href="/invoices/new" className="btn btn-primary"><Plus aria-hidden />New invoice</Link>
       </PageHeader>
 
       <div className="flex flex-wrap items-center gap-3">
@@ -35,13 +35,13 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Sea
         <SearchBox q={q} placeholder="Search number or party" keep={{ month }} />
       </div>
 
-      <div className="flex items-baseline justify-between rounded-xl bg-board/5 px-4 py-3">
-        <span className="text-muted">{active.length} {active.length === 1 ? 'invoice' : 'invoices'}</span>
-        <span><span className="text-muted">Total </span><strong className="num text-lg">{formatINR(total)}</strong></span>
+      <div className="card flex items-baseline justify-between py-3 sm:py-4">
+        <span className="text-muted-foreground">{active.length} {active.length === 1 ? 'invoice' : 'invoices'}</span>
+        <span><span className="text-muted-foreground">Total </span><strong className="num text-lg">{formatINR(total)}</strong></span>
       </div>
 
       {filtered.length === 0 ? (
-        <Empty action={!q && <Link href="/invoices/new" className="btn btn-copper"><Plus aria-hidden />New invoice</Link>}>
+        <Empty action={!q && <Link href="/invoices/new" className="btn btn-primary"><Plus aria-hidden />New invoice</Link>}>
           {q ? `No invoice matches “${q}” in this month.` : 'No invoices in this month.'}
         </Empty>
       ) : (
@@ -51,11 +51,11 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Sea
             return (
               <Link key={r.id} href={`/invoices/${r.id}`} className="row">
                 <span className="min-w-0 flex-1">
-                  <span className={`block truncate font-semibold ${cancelled ? 'text-muted line-through' : ''}`}>{r.party.name}</span>
+                  <span className={`block truncate font-semibold ${cancelled ? 'text-muted-foreground line-through' : ''}`}>{r.party.name}</span>
                   <Meta><span>{r.doc_no}</span><span>{formatDate(r.date)}</span>{cancelled && <span className="font-semibold text-pay">Cancelled</span>}</Meta>
                 </span>
-                <span className={`num font-semibold whitespace-nowrap ${cancelled ? 'text-muted line-through' : ''}`}>{formatINR(Number(r.total_paise))}</span>
-                <ChevronRight className="size-5 shrink-0 text-muted" aria-hidden />
+                <span className={`num font-semibold whitespace-nowrap ${cancelled ? 'text-muted-foreground line-through' : ''}`}>{formatINR(Number(r.total_paise))}</span>
+                <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden />
               </Link>
             );
           })}

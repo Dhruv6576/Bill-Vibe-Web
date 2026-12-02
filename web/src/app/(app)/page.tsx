@@ -1,7 +1,10 @@
-import { ArrowDownLeft, ArrowUpRight, ChevronRight, PackagePlus, ReceiptText, TriangleAlert } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, PackagePlus, Plus, TriangleAlert } from 'lucide-react';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { Empty, Meta, PageHeader } from '@/components/ui';
+import { PageHeader } from '@/components/kit';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { must } from '@/lib/action';
 import { todayIST } from '@/lib/fy';
 import { formatINR } from '@/lib/gst';
@@ -15,13 +18,6 @@ type Summary = {
 };
 type Recent = { id: string; doc_no: string; date: string; total_paise: number; status: string; party: { name: string } };
 
-const ACTIONS = [
-  { href: '/invoices/new', label: 'New invoice', hint: 'Bill a customer', icon: ReceiptText, main: true },
-  { href: '/purchases/new', label: 'Stock arrived', hint: 'Enter a purchase bill', icon: PackagePlus },
-  { href: '/payments?new=1&direction=in', label: 'Money received', hint: 'From a customer', icon: ArrowDownLeft },
-  { href: '/payments?new=1&direction=out', label: 'Money paid', hint: 'To a supplier', icon: ArrowUpRight },
-];
-
 export default async function HomePage() {
   const supabase = await createServerSupabase();
   const [business, summary, recent] = await Promise.all([
@@ -31,104 +27,107 @@ export default async function HomePage() {
       .order('created_at', { ascending: false }).limit(6).then((r) => must(r) as unknown as Recent[]),
   ]);
   if (!business) redirect('/settings');
+  const today = new Date(`${todayIST()}T00:00:00Z`).toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+
+  const stats = [
+    { label: 'To receive', value: summary.to_receive_paise, note: 'Customers owe you', href: '/parties?kind=customer', tone: 'text-receive' },
+    { label: 'To pay', value: summary.to_pay_paise, note: 'You owe suppliers', href: '/parties?kind=supplier', tone: 'text-pay' },
+    { label: 'Sales today', value: summary.today_sales_paise, note: 'Invoices dated today', href: '/invoices', tone: '' },
+    { label: 'Sales this month', value: summary.month_sales_paise, note: 'Including GST', href: '/invoices', tone: '' },
+  ];
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Today" sub={new Date(`${todayIST()}T00:00:00Z`).toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })} />
+      <PageHeader title="Dashboard" sub={today}>
+        <Button asChild size="lg"><Link href="/invoices/new"><Plus />New invoice</Link></Button>
+      </PageHeader>
 
-      <section aria-label="Money position" className="relative overflow-hidden rounded-2xl bg-board p-5 text-white sm:p-7">
-        <Traces />
-        <div className="relative grid gap-5 sm:grid-cols-2">
-          <Link href="/parties?kind=customer" className="group block">
-            <div className="text-board-ink">To receive from customers</div>
-            <div className="num mt-1 text-[2.1rem] leading-none font-semibold sm:text-[2.6rem]">{formatINR(Number(summary.to_receive_paise))}</div>
-          </Link>
-          <Link href="/parties?kind=supplier" className="group block">
-            <div className="text-board-ink">To pay suppliers</div>
-            <div className="num mt-1 text-[2.1rem] leading-none font-semibold text-[#f3c6a1] sm:text-[2.6rem]">{formatINR(Number(summary.to_pay_paise))}</div>
-          </Link>
-        </div>
-        <div className="relative mt-6 flex flex-wrap gap-x-8 gap-y-2 border-t border-white/15 pt-4">
-          <div><span className="text-board-ink">Sales today </span><span className="num font-semibold">{formatINR(Number(summary.today_sales_paise))}</span></div>
-          <div><span className="text-board-ink">This month </span><span className="num font-semibold">{formatINR(Number(summary.month_sales_paise))}</span></div>
-        </div>
-      </section>
-
-      <section aria-label="Quick actions" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {ACTIONS.map(({ href, label, hint, icon: Icon, main }) => (
-          <Link key={href} href={href}
-            className={`flex min-h-28 flex-col justify-between gap-3 rounded-xl border p-4 transition-colors ${main ? 'border-copper bg-copper text-white hover:bg-copper-2' : 'border-line bg-white hover:border-board/40'}`}>
-            <Icon className={`size-7 ${main ? '' : 'text-board'}`} aria-hidden />
-            <span>
-              <span className="block text-lg leading-tight font-semibold">{label}</span>
-              <span className={`text-sm ${main ? 'text-white/85' : 'text-muted'}`}>{hint}</span>
-            </span>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {stats.map((s) => (
+          <Link key={s.label} href={s.href} className="rounded-xl transition-shadow hover:shadow-md">
+            <Card className="h-full bg-gradient-to-t from-primary/5 to-card shadow-xs">
+              <CardHeader>
+                <CardDescription>{s.label}</CardDescription>
+                <CardTitle className={`num text-2xl font-semibold tabular-nums lg:text-[1.7rem] ${s.tone}`}>{formatINR(Number(s.value))}</CardTitle>
+              </CardHeader>
+              <CardFooter className="text-sm text-muted-foreground">{s.note}</CardFooter>
+            </Card>
           </Link>
         ))}
-      </section>
+      </div>
 
-      <div className="grid gap-6 lg:grid-cols-5">
-        <section className="space-y-3 lg:col-span-3">
-          <div className="flex items-center justify-between">
-            <h2 className="section-title">Latest invoices</h2>
-            <Link href="/invoices" className="font-medium text-board hover:underline">All invoices</Link>
-          </div>
-          {recent.length === 0 ? (
-            <Empty action={<Link href="/invoices/new" className="btn btn-copper">Make the first invoice</Link>}>No invoices yet.</Empty>
-          ) : (
-            <div className="rows">
-              {recent.map((r) => {
-                const cancelled = r.status === 'cancelled';
-                return (
-                  <Link key={r.id} href={`/invoices/${r.id}`} className="row">
-                    <span className="min-w-0 flex-1">
-                      <span className={`block truncate font-semibold ${cancelled ? 'text-muted line-through' : ''}`}>{r.party.name}</span>
-                      <Meta><span>{r.doc_no}</span><span>{formatDate(r.date)}</span>{cancelled && <span className="font-semibold text-pay">Cancelled</span>}</Meta>
-                    </span>
-                    <span className={`num font-semibold ${cancelled ? 'text-muted line-through' : ''}`}>{formatINR(Number(r.total_paise))}</span>
-                    <ChevronRight className="size-5 shrink-0 text-muted" aria-hidden />
-                  </Link>
-                );
-              })}
-            </div>
-          )}
-        </section>
+      <div className="flex flex-wrap gap-2">
+        <Button asChild variant="outline"><Link href="/purchases/new"><PackagePlus />Stock arrived</Link></Button>
+        <Button asChild variant="outline"><Link href="/payments?new=1&direction=in"><ArrowDownLeft className="text-receive" />Money received</Link></Button>
+        <Button asChild variant="outline"><Link href="/payments?new=1&direction=out"><ArrowUpRight className="text-pay" />Money paid</Link></Button>
+      </div>
 
-        <section className="space-y-3 lg:col-span-2">
-          <h2 className="section-title">Running low</h2>
-          {summary.low_stock.length === 0 ? (
-            <Empty>Stock is fine. Items show here when they reach their warning level.</Empty>
-          ) : (
-            <div className="rows">
-              {summary.low_stock.map((i) => {
-                const neg = Number(i.qty) < 0;
-                return (
-                  <Link key={i.item_id} href={`/items/${i.item_id}`} className="row">
-                    <TriangleAlert className={`size-5 shrink-0 ${neg ? 'text-pay' : 'text-warn'}`} aria-hidden />
-                    <span className="min-w-0 flex-1 truncate font-medium">{i.name}</span>
-                    <span className={`num font-semibold ${neg ? 'text-pay' : 'text-warn'}`}>{Number(i.qty)} {i.unit}</span>
-                  </Link>
-                );
-              })}
-            </div>
-          )}
-        </section>
+      <div className="grid gap-4 lg:grid-cols-3">
+        <Card className="lg:col-span-2">
+          <CardHeader>
+            <CardTitle>Recent invoices</CardTitle>
+            <CardDescription>The last {recent.length || ''} invoices you made</CardDescription>
+            <CardAction><Button asChild variant="ghost" size="sm"><Link href="/invoices">View all</Link></Button></CardAction>
+          </CardHeader>
+          <CardContent className="px-0">
+            {recent.length === 0 ? (
+              <div className="flex flex-col items-center gap-3 px-6 py-10 text-center text-muted-foreground">
+                <p>No invoices yet.</p>
+                <Button asChild><Link href="/invoices/new"><Plus />Make the first invoice</Link></Button>
+              </div>
+            ) : (
+              <table className="table">
+                <thead><tr><th className="pl-6">Party</th><th className="hidden sm:table-cell">Invoice</th><th className="hidden sm:table-cell">Date</th><th className="pr-6 text-right">Amount</th></tr></thead>
+                <tbody>
+                  {recent.map((r) => {
+                    const cancelled = r.status === 'cancelled';
+                    return (
+                      <tr key={r.id} className="relative">
+                        <td className="pl-6 font-medium">
+                          <Link href={`/invoices/${r.id}`} className="after:absolute after:inset-0">{r.party.name}</Link>
+                          <div className="text-xs text-muted-foreground sm:hidden">{r.doc_no}</div>
+                        </td>
+                        <td className="hidden text-muted-foreground sm:table-cell">{r.doc_no}</td>
+                        <td className="hidden text-muted-foreground sm:table-cell">{formatDate(r.date)}</td>
+                        <td className="num pr-6 text-right font-medium">
+                          {cancelled ? <Badge variant="outline" className="text-pay">Cancelled</Badge> : formatINR(Number(r.total_paise))}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Low stock</CardTitle>
+            <CardDescription>Items at or below their warning level</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {summary.low_stock.length === 0 ? (
+              <p className="text-sm text-muted-foreground">All items are above their warning level.</p>
+            ) : (
+              <ul className="space-y-1">
+                {summary.low_stock.map((i) => {
+                  const neg = Number(i.qty) < 0;
+                  return (
+                    <li key={i.item_id}>
+                      <Link href={`/items/${i.item_id}`} className="-mx-2 flex items-center gap-2 rounded-md px-2 py-2 text-sm hover:bg-muted">
+                        <TriangleAlert className={`size-4 shrink-0 ${neg ? 'text-pay' : 'text-warn'}`} aria-hidden />
+                        <span className="min-w-0 flex-1 truncate">{i.name}</span>
+                        <span className={`num font-medium ${neg ? 'text-pay' : 'text-warn'}`}>{Number(i.qty)} {i.unit}</span>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
       </div>
     </div>
-  );
-}
-
-/** Copper traces and vias in the corner of the board panel. Decorative. */
-function Traces() {
-  return (
-    <svg aria-hidden className="pointer-events-none absolute -top-2 right-0 h-full w-[min(55%,420px)] opacity-35" viewBox="0 0 400 220" fill="none" preserveAspectRatio="xMaxYMin meet">
-      <g stroke="#c9844d" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M400 30H300l-30 30H180" /><path d="M400 70H320l-20 20v60l-25 25H210" />
-        <path d="M400 115h-50l-15 15v90" /><path d="M260 0v20l20 20h120" /><path d="M400 175h-30l-20 20v25" />
-      </g>
-      <g fill="#0f3b2c" stroke="#c9844d" strokeWidth="2.5">
-        <circle cx="180" cy="60" r="6" /><circle cx="210" cy="175" r="6" /><circle cx="335" cy="220" r="6" /><circle cx="260" cy="0" r="6" />
-      </g>
-    </svg>
   );
 }

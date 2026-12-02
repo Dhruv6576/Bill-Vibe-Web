@@ -1,6 +1,6 @@
 import { ActionButton } from '@/components/ActionButton';
 import { ExpenseForm } from '@/components/MoneyForms';
-import { Empty, Meta, MonthNav, PageHeader } from '@/components/ui';
+import { Empty, Meta, MonthNav, PageHeader } from '@/components/kit';
 import { must } from '@/lib/action';
 import { todayIST } from '@/lib/fy';
 import { formatINR } from '@/lib/gst';
@@ -38,7 +38,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
 
       <div className="card space-y-3">
         <div className="flex items-baseline justify-between">
-          <span className="text-muted">Month total</span>
+          <span className="text-muted-foreground">Month total</span>
           <strong className="num text-xl">{formatINR(total)}</strong>
         </div>
         {byCategory.length > 1 && (
@@ -46,7 +46,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
             {byCategory.map(([c, v]) => (
               <li key={c}>
                 <div className="flex justify-between text-sm"><span>{c}</span><span className="num">{formatINR(v)}</span></div>
-                <div className="mt-1 h-1.5 rounded-full bg-paper"><div className="h-full rounded-full bg-board/70" style={{ width: `${Math.max(2, (v / total) * 100)}%` }} /></div>
+                <div className="mt-1 h-1.5 rounded-full bg-muted"><div className="h-full rounded-full bg-primary/70" style={{ width: `${Math.max(2, (v / total) * 100)}%` }} /></div>
               </li>
             ))}
           </ul>

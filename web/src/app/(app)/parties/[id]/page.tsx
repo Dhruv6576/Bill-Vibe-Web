@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation';
 import { Balance } from '@/components/Balance';
 import { DeleteButton } from '@/components/DeleteButton';
 import { SharePdfButton } from '@/components/SharePdfButton';
-import { PageHeader } from '@/components/ui';
+import { PageHeader } from '@/components/kit';
 import { maybe } from '@/lib/action';
 import { formatINR } from '@/lib/gst';
 import { formatDate } from '@/lib/month';
@@ -43,11 +43,11 @@ export default async function PartyPage({ params }: { params: Promise<{ id: stri
         sub={<span className="flex flex-wrap gap-x-4">
           <span>{party.gstin ? `GSTIN ${party.gstin}` : 'No GSTIN'}</span>
           {party.state_code && <span>{stateName(party.state_code)}</span>}
-          {party.phone && <a href={`tel:${party.phone}`} className="inline-flex items-center gap-1 font-medium text-board hover:underline"><Phone className="size-4" aria-hidden />{party.phone}</a>}
+          {party.phone && <a href={`tel:${party.phone}`} className="inline-flex items-center gap-1 font-medium text-primary hover:underline"><Phone className="size-4" aria-hidden />{party.phone}</a>}
         </span>} />
 
-      <section className={`rounded-2xl p-5 ${balance > 0 ? 'bg-receive-soft' : balance < 0 ? 'bg-pay-soft' : 'bg-white border border-line'}`}>
-        <div className="text-muted">Balance</div>
+      <section className={`rounded-2xl p-5 ${balance > 0 ? 'bg-receive-soft' : balance < 0 ? 'bg-pay-soft' : 'bg-white border border-border'}`}>
+        <div className="text-muted-foreground">Balance</div>
         <p className="num mt-1 text-[1.9rem] leading-tight"><Balance paise={balance} /></p>
       </section>
 
@@ -59,15 +59,15 @@ export default async function PartyPage({ params }: { params: Promise<{ id: stri
 
       <section className="space-y-3">
         <h2 className="section-title">Ledger</h2>
-        <div className="overflow-x-auto rounded-xl border border-line bg-white">
+        <div className="overflow-x-auto rounded-xl border border-border bg-white">
           <table className="table">
             <thead><tr><th>Date</th><th>Particulars</th><th className="text-right">Debit</th><th className="text-right">Credit</th><th className="text-right">Balance</th></tr></thead>
             <tbody>
-              <tr className="bg-paper/40"><td></td><td className="font-medium">Opening balance</td><td></td><td></td><td className="num text-right font-semibold whitespace-nowrap">{drcr(opening)}</td></tr>
+              <tr className="bg-muted/40"><td></td><td className="font-medium">Opening balance</td><td></td><td></td><td className="num text-right font-semibold whitespace-nowrap">{drcr(opening)}</td></tr>
               {rows.map((r) => (
                 <tr key={`${r.kind}-${r.source_id}`}>
                   <td className="whitespace-nowrap">{formatDate(r.date)}</td>
-                  <td><Link href={KIND[r.kind].href(r.source_id)} className="font-medium text-board hover:underline">{KIND[r.kind].label}</Link> <span className="text-muted">{r.ref}</span></td>
+                  <td><Link href={KIND[r.kind].href(r.source_id)} className="font-medium text-primary hover:underline">{KIND[r.kind].label}</Link> <span className="text-muted-foreground">{r.ref}</span></td>
                   <td className="num text-right">{Number(r.debit_paise) ? formatINR(Number(r.debit_paise)) : ''}</td>
                   <td className="num text-right">{Number(r.credit_paise) ? formatINR(Number(r.credit_paise)) : ''}</td>
                   <td className={`num text-right font-semibold whitespace-nowrap ${r.balance < 0 ? 'text-pay' : ''}`}>{drcr(r.balance)}</td>
@@ -76,7 +76,7 @@ export default async function PartyPage({ params }: { params: Promise<{ id: stri
             </tbody>
           </table>
         </div>
-        <p className="text-sm text-muted">Debit: they owe more (invoice, money paid to them). Credit: they owe less (purchase, money received).</p>
+        <p className="text-sm text-muted-foreground">Debit: they owe more (invoice, money paid to them). Credit: they owe less (purchase, money received).</p>
       </section>
 
       <section className="space-y-3">

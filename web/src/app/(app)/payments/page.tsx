@@ -2,7 +2,7 @@ import { ArrowDownLeft, ArrowUpRight, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { ActionButton } from '@/components/ActionButton';
 import { PaymentForm } from '@/components/MoneyForms';
-import { Empty, Meta, MonthNav, PageHeader } from '@/components/ui';
+import { Empty, Meta, MonthNav, PageHeader } from '@/components/kit';
 import { must } from '@/lib/action';
 import { todayIST } from '@/lib/fy';
 import { formatINR } from '@/lib/gst';
@@ -45,12 +45,12 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
       <MonthNav month={month} path="/payments" />
 
       <div className="grid grid-cols-2 gap-3">
-        <div className="rounded-xl bg-receive-soft px-4 py-3">
-          <div className="text-sm text-receive">Received</div>
+        <div className="card py-3 sm:py-4">
+          <div className="text-sm text-muted-foreground">Received</div>
           <div className="num text-lg font-semibold text-receive">{formatINR(sum('in'))}</div>
         </div>
-        <div className="rounded-xl bg-pay-soft px-4 py-3">
-          <div className="text-sm text-pay">Paid</div>
+        <div className="card py-3 sm:py-4">
+          <div className="text-sm text-muted-foreground">Paid</div>
           <div className="num text-lg font-semibold text-pay">{formatINR(sum('out'))}</div>
         </div>
       </div>

@@ -21,7 +21,7 @@ export function Picker({ label, placeholder, options, onPick, autoFocus, empty }
       <label className="field">
         <span>{label}</span>
         <span className="relative block">
-          <Search className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-muted" aria-hidden />
+          <Search className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-muted-foreground" aria-hidden />
           <input type="search" value={q} placeholder={placeholder} autoFocus={autoFocus} autoComplete="off"
             role="combobox" aria-expanded={open} aria-controls={listId} className="pl-10"
             onChange={(e) => { setQ(e.target.value); setOpen(true); }}
@@ -35,15 +35,15 @@ export function Picker({ label, placeholder, options, onPick, autoFocus, empty }
       </label>
       {open && (
         <ul id={listId} role="listbox" aria-label={`${label}: matches`}
-          className="absolute inset-x-0 top-full z-30 mt-1 max-h-80 overflow-auto rounded-xl border border-line bg-white p-1 shadow-lg shadow-board/10">
+          className="absolute inset-x-0 top-full z-30 mt-1 max-h-80 overflow-auto rounded-xl border border-border bg-white p-1 shadow-lg shadow-primary/10">
           {matches.length === 0 ? (
-            <li className="px-3 py-3 text-muted">{empty ?? 'Nothing found.'}</li>
+            <li className="px-3 py-3 text-muted-foreground">{empty ?? 'Nothing found.'}</li>
           ) : matches.map((o) => (
             <li key={o.id}>
               <button type="button" role="option" aria-selected={false} onMouseDown={(e) => e.preventDefault()} onClick={() => pick(o.id)}
-                className="flex w-full flex-col items-start rounded-lg px-3 py-2.5 text-left hover:bg-paper focus:bg-paper">
+                className="flex w-full flex-col items-start rounded-lg px-3 py-2.5 text-left hover:bg-accent focus:bg-accent">
                 <span className="font-medium">{o.label}</span>
-                {o.sub && <span className="text-sm text-muted">{o.sub}</span>}
+                {o.sub && <span className="text-sm text-muted-foreground">{o.sub}</span>}
               </button>
             </li>
           ))}

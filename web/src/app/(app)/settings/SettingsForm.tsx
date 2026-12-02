@@ -15,7 +15,7 @@ export function SettingsForm({ initial, logoUrl, signatureUrl }: { initial: Busi
 
   return (
     <div className="space-y-6">
-      {!b && <p className="rounded-xl border border-board/30 bg-board/5 p-4 font-medium text-board">Fill in your business details to start billing.</p>}
+      {!b && <p className="rounded-xl border border-primary/30 bg-primary/5 p-4 font-medium text-primary">Fill in your business details to start billing.</p>}
       <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); save.run(formObject(e.currentTarget)); }}>
         <Group title="Business" hint="Printed at the top of every invoice.">
           <TextField label="Business name" name="name" defaultValue={b?.name} required />
@@ -45,14 +45,14 @@ export function SettingsForm({ initial, logoUrl, signatureUrl }: { initial: Busi
 
         <Group title="Invoice">
           <TextField label="Invoice number prefix" name="invoice_prefix" defaultValue={b?.invoice_prefix ?? 'INV'} required />
-          <p className="self-end pb-3 text-sm text-muted">Numbers look like {b?.invoice_prefix ?? 'INV'}/2026-27/0001 and restart every April.</p>
+          <p className="self-end pb-3 text-sm text-muted-foreground">Numbers look like {b?.invoice_prefix ?? 'INV'}/2026-27/0001 and restart every April.</p>
           <label className="field sm:col-span-2">
             <span>Terms and conditions</span>
             <textarea name="terms" rows={4} defaultValue={b?.terms ?? ''} />
           </label>
         </Group>
 
-        <div className="sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-10 flex flex-wrap items-center gap-3 rounded-xl border border-line bg-white/95 p-3 shadow-lg shadow-board/10 backdrop-blur lg:bottom-4">
+        <div className="sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-10 flex flex-wrap items-center gap-3 rounded-xl border border-border bg-white/95 p-3 shadow-lg shadow-primary/10 backdrop-blur md:bottom-4">
           <button className="btn btn-primary" disabled={save.state === 'saving'}>Save details</button>
           <SaveStatus state={save.state} error={save.error} onRetry={save.retry} />
         </div>
@@ -74,7 +74,7 @@ function Group({ title, hint, children }: { title: string; hint?: string; childr
       <legend className="sr-only">{title}</legend>
       <div className="sm:col-span-2">
         <h2 className="section-title">{title}</h2>
-        {hint && <p className="text-sm text-muted">{hint}</p>}
+        {hint && <p className="text-sm text-muted-foreground">{hint}</p>}
       </div>
       {children}
     </fieldset>
@@ -86,13 +86,13 @@ function ImageUpload({ kind, label, url }: { kind: 'logo' | 'signature'; label: 
   return (
     <form className="card space-y-3" onSubmit={(e) => { e.preventDefault(); upload.run(new FormData(e.currentTarget)); }}>
       <h2 className="section-title">{label}</h2>
-      <div className="grid h-28 place-items-center rounded-lg border border-dashed border-line bg-paper/50 p-2">
+      <div className="grid h-28 place-items-center rounded-lg border border-dashed border-border bg-muted/50 p-2">
         {/* eslint-disable-next-line @next/next/no-img-element -- signed URL, not optimisable */}
-        {url ? <img src={url} alt={label} className="max-h-24 object-contain" /> : <span className="text-sm text-muted">No {label.toLowerCase()} yet</span>}
+        {url ? <img src={url} alt={label} className="max-h-24 object-contain" /> : <span className="text-sm text-muted-foreground">No {label.toLowerCase()} yet</span>}
       </div>
       <input type="hidden" name="kind" value={kind} />
-      <input type="file" name="file" accept="image/png,image/jpeg" required className="block w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-board/10 file:px-3 file:py-2 file:font-semibold file:text-board" />
-      <p className="text-sm text-muted">PNG or JPG, under 1 MB.{kind === 'signature' ? ' Sign on white paper and take a clear photo.' : ''}</p>
+      <input type="file" name="file" accept="image/png,image/jpeg" required className="block w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-primary/10 file:px-3 file:py-2 file:font-semibold file:text-primary" />
+      <p className="text-sm text-muted-foreground">PNG or JPG, under 1 MB.{kind === 'signature' ? ' Sign on white paper and take a clear photo.' : ''}</p>
       <div className="flex flex-wrap items-center gap-3">
         <button className="btn" disabled={upload.state === 'saving'}>Upload</button>
         <SaveStatus state={upload.state} error={upload.error} onRetry={upload.retry} />

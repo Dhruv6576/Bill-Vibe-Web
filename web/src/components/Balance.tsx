@@ -2,7 +2,7 @@ import { formatINR } from '@/lib/gst';
 
 /** Positive = they owe us (to receive, green). Negative = we owe them (to pay, red). */
 export function Balance({ paise, stacked }: { paise: number; stacked?: boolean }) {
-  if (paise === 0) return <span className="text-muted">Settled</span>;
+  if (paise === 0) return <span className="text-muted-foreground">Settled</span>;
   const receive = paise > 0;
   const label = receive ? 'To receive' : 'To pay';
   const amount = formatINR(Math.abs(paise));

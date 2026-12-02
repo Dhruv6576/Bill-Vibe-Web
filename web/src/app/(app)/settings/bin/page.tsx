@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { ActionButton } from '@/components/ActionButton';
-import { PageHeader } from '@/components/ui';
+import { PageHeader } from '@/components/kit';
 import { must } from '@/lib/action';
 import { formatINR } from '@/lib/gst';
 import type { SaveResult } from '@/lib/save';
@@ -37,10 +37,10 @@ export default async function BinPage() {
       <PageHeader title="Recycle bin" back={{ href: '/settings', label: 'Settings' }} sub="Nothing is ever erased. Restore anything here." />
       {groups.map((g) => (
         <section key={g.title} className="card space-y-2">
-          <h2 className="section-title">{g.title} <span className="font-normal text-muted">({g.rows.length})</span></h2>
-          {g.rows.length === 0 ? <p className="text-muted">Empty</p> : g.rows.map((r) => (
-            <div key={r.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-line py-2 last:border-0">
-              {r.href ? <Link href={r.href} className="font-medium text-board hover:underline">{r.label}</Link> : <span>{r.label}</span>}
+          <h2 className="section-title">{g.title} <span className="font-normal text-muted-foreground">({g.rows.length})</span></h2>
+          {g.rows.length === 0 ? <p className="text-muted-foreground">Empty</p> : g.rows.map((r) => (
+            <div key={r.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-border py-2 last:border-0">
+              {r.href ? <Link href={r.href} className="font-medium text-primary hover:underline">{r.label}</Link> : <span>{r.label}</span>}
               <ActionButton action={g.action} id={r.id} label="Restore" />
             </div>
           ))}

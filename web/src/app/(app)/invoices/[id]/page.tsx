@@ -5,7 +5,7 @@ import { ActionButton } from '@/components/ActionButton';
 import { Balance } from '@/components/Balance';
 import { DocumentView } from '@/components/DocumentView';
 import { SharePdfButton } from '@/components/SharePdfButton';
-import { PageHeader } from '@/components/ui';
+import { PageHeader } from '@/components/kit';
 import { must } from '@/lib/action';
 import { formatINR } from '@/lib/gst';
 import { formatDate } from '@/lib/month';
@@ -42,11 +42,11 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
       {!cancelled && (
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="card py-3">
-            <div className="text-sm text-muted">Received against this invoice</div>
+            <div className="text-sm text-muted-foreground">Received against this invoice</div>
             <div className="num font-semibold">{formatINR(received)}{received >= Number(doc.total_paise) && received > 0 ? ' (fully paid)' : ''}</div>
           </div>
-          <Link href={`/parties/${doc.party_id}`} className="card block py-3 hover:border-board/40">
-            <div className="text-sm text-muted">{doc.party.name}: overall balance</div>
+          <Link href={`/parties/${doc.party_id}`} className="card block py-3 hover:border-primary/40">
+            <div className="text-sm text-muted-foreground">{doc.party.name}: overall balance</div>
             <div className="num"><Balance paise={Number(balance?.balance_paise ?? 0)} /></div>
           </Link>
         </div>
@@ -54,7 +54,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
 
       <DocumentView doc={doc} />
 
-      <div className="border-t border-line pt-4">
+      <div className="border-t border-border pt-4">
         {cancelled
           ? <ActionButton action={restoreInvoice} id={id} label="Restore invoice" icon={<RotateCcw aria-hidden />} />
           : <ActionButton action={cancelInvoice} id={id} label="Cancel invoice" danger quiet icon={<Ban aria-hidden />}

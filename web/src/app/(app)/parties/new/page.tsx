@@ -1,4 +1,4 @@
-import { PageHeader } from '@/components/ui';
+import { PageHeader } from '@/components/kit';
 import { PartyForm } from '../PartyForm';
 
 export default function NewPartyPage() {

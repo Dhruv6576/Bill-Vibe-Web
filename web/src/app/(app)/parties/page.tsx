@@ -1,7 +1,7 @@
 import { ChevronRight, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { Balance } from '@/components/Balance';
-import { Empty, Meta, PageHeader, SearchBox, Seg } from '@/components/ui';
+import { Empty, Meta, PageHeader, SearchBox, Seg } from '@/components/kit';
 import { must } from '@/lib/action';
 import { formatINR } from '@/lib/gst';
 import { createServerSupabase } from '@/lib/supabase/server';
@@ -37,12 +37,12 @@ export default async function PartiesPage({ searchParams }: { searchParams: Sear
       </div>
 
       <div className="grid grid-cols-2 gap-3">
-        <div className="rounded-xl bg-receive-soft px-4 py-3">
-          <div className="text-sm text-receive">To receive</div>
+        <div className="card py-3 sm:py-4">
+          <div className="text-sm text-muted-foreground">To receive</div>
           <div className="num text-lg font-semibold text-receive">{formatINR(receive)}</div>
         </div>
-        <div className="rounded-xl bg-pay-soft px-4 py-3">
-          <div className="text-sm text-pay">To pay</div>
+        <div className="card py-3 sm:py-4">
+          <div className="text-sm text-muted-foreground">To pay</div>
           <div className="num text-lg font-semibold text-pay">{formatINR(pay)}</div>
         </div>
       </div>
@@ -55,7 +55,7 @@ export default async function PartiesPage({ searchParams }: { searchParams: Sear
         <div className="rows">
           {parties.map((p) => (
             <Link key={p.id} href={`/parties/${p.id}`} className="row">
-              <span className="grid size-10 shrink-0 place-items-center rounded-full bg-board/8 font-semibold text-board" aria-hidden>
+              <span className="grid size-10 shrink-0 place-items-center rounded-full bg-primary/8 font-semibold text-primary" aria-hidden>
                 {p.name.trim().charAt(0).toUpperCase()}
               </span>
               <span className="min-w-0 flex-1">
@@ -63,7 +63,7 @@ export default async function PartiesPage({ searchParams }: { searchParams: Sear
                 <Meta>{p.phone && <span>{p.phone}</span>}<span>{p.gstin ?? 'No GSTIN'}</span></Meta>
               </span>
               <span className="num text-right whitespace-nowrap"><Balance paise={bal.get(p.id) ?? 0} stacked /></span>
-              <ChevronRight className="size-5 shrink-0 text-muted" aria-hidden />
+              <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden />
             </Link>
           ))}
         </div>

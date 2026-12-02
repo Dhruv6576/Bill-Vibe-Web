@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { DeleteButton } from '@/components/DeleteButton';
 import { StockEntryForm } from '@/components/StockEntryForm';
-import { Empty, PageHeader } from '@/components/ui';
+import { Empty, PageHeader } from '@/components/kit';
 import { maybe, must } from '@/lib/action';
 import { formatINR } from '@/lib/gst';
 import { formatDate } from '@/lib/month';
@@ -13,11 +13,11 @@ import { deleteItem } from '../actions';
 import { ItemForm } from '../ItemForm';
 
 const KIND: Record<Movement['kind'], { label: string; cls: string }> = {
-  opening: { label: 'Opening', cls: 'bg-paper text-ink' },
+  opening: { label: 'Opening', cls: 'bg-muted text-foreground' },
   purchase: { label: 'Purchase', cls: 'bg-receive-soft text-receive' },
-  sale: { label: 'Sale', cls: 'bg-copper-soft text-copper-2' },
+  sale: { label: 'Sale', cls: 'bg-primary/10 text-primary' },
   made: { label: 'Made', cls: 'bg-receive-soft text-receive' },
-  used: { label: 'Used', cls: 'bg-copper-soft text-copper-2' },
+  used: { label: 'Used', cls: 'bg-primary/10 text-primary' },
   adjust: { label: 'Adjust', cls: 'bg-warn-soft text-warn' },
 };
 
@@ -45,7 +45,7 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
   const rows = withRunningBalance(moves.map((m) => ({ ...m, qty: Number(m.qty) })));
   const stock = rows.at(-1)?.balance ?? 0;
   const low = Number(item.low_stock_qty) > 0 && stock <= Number(item.low_stock_qty);
-  const tone = stock < 0 ? 'text-pay' : low ? 'text-warn' : 'text-ink';
+  const tone = stock < 0 ? 'text-pay' : low ? 'text-warn' : 'text-foreground';
 
   return (
     <div className="space-y-6">
@@ -53,13 +53,13 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
         sub={<>{item.kind === 'product' ? 'Finished product' : 'Component'}{item.hsn ? `, HSN ${item.hsn}` : ''}, GST {item.gst_rate}%</>} />
 
       <section className="card grid gap-5 sm:grid-cols-[auto_1fr] sm:items-center">
-        <p className="text-muted">
+        <p className="text-muted-foreground">
           In stock: <strong className={`num block text-[2.4rem] leading-tight font-semibold ${tone}`}>{stock} {item.unit}</strong>
           {low && <span className="chip bg-warn-soft text-warn">At or below warning level ({Number(item.low_stock_qty)})</span>}
         </p>
         <dl className="grid grid-cols-2 gap-3 sm:justify-self-end sm:text-right">
-          <div><dt className="text-sm text-muted">Sale rate</dt><dd className="num font-semibold">{item.sale_rate_paise ? formatINR(Number(item.sale_rate_paise)) : '—'}</dd></div>
-          <div><dt className="text-sm text-muted">Purchase rate</dt><dd className="num font-semibold">{item.purchase_rate_paise ? formatINR(Number(item.purchase_rate_paise)) : '—'}</dd></div>
+          <div><dt className="text-sm text-muted-foreground">Sale rate</dt><dd className="num font-semibold">{item.sale_rate_paise ? formatINR(Number(item.sale_rate_paise)) : '—'}</dd></div>
+          <div><dt className="text-sm text-muted-foreground">Purchase rate</dt><dd className="num font-semibold">{item.purchase_rate_paise ? formatINR(Number(item.purchase_rate_paise)) : '—'}</dd></div>
         </dl>
       </section>
 
@@ -73,7 +73,7 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
         {rows.length === 0 ? (
           <Empty>No entries yet. Start with Opening stock above.</Empty>
         ) : (
-          <div className="overflow-x-auto rounded-xl border border-line bg-white">
+          <div className="overflow-x-auto rounded-xl border border-border bg-white">
             <table className="table">
               <thead><tr><th>Date</th><th>Entry</th><th className="text-right">In</th><th className="text-right">Out</th><th className="text-right">Balance</th></tr></thead>
               <tbody>
@@ -84,7 +84,7 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
                       <td className="whitespace-nowrap">{formatDate(m.date)}</td>
                       <td>
                         <span className={`chip ${KIND[m.kind].cls}`}>{KIND[m.kind].label}</span>
-                        <div className="mt-1 text-sm">{r ? <Link href={r.href} className="font-medium text-board hover:underline">{r.label}</Link> : <span className="text-muted">{m.reason ?? ''}</span>}</div>
+                        <div className="mt-1 text-sm">{r ? <Link href={r.href} className="font-medium text-primary hover:underline">{r.label}</Link> : <span className="text-muted-foreground">{m.reason ?? ''}</span>}</div>
                       </td>
                       <td className="num text-right text-receive">{m.qty > 0 ? `+${m.qty}` : ''}</td>
                       <td className="num text-right text-pay">{m.qty < 0 ? `−${-m.qty}` : ''}</td>

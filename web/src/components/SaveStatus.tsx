@@ -5,7 +5,7 @@ import type { SaveState } from '@/lib/save';
 export function SaveStatus({ state, error, onRetry }: { state: SaveState; error?: string; onRetry?: () => void }) {
   if (state === 'idle') return null;
   if (state === 'saving') {
-    return <p role="status" className="inline-flex items-center gap-2 text-muted"><LoaderCircle className="size-5 motion-safe:animate-spin" aria-hidden />Saving…</p>;
+    return <p role="status" className="inline-flex items-center gap-2 text-muted-foreground"><LoaderCircle className="size-5 motion-safe:animate-spin" aria-hidden />Saving…</p>;
   }
   if (state === 'saved') {
     return <p role="status" className="inline-flex items-center gap-2 font-semibold text-receive"><CircleCheck className="size-5" aria-hidden />Saved ✓</p>;

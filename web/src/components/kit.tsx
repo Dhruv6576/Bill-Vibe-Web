@@ -9,7 +9,7 @@ export function PageHeader({ title, back, children, sub }: {
   return (
     <header className="space-y-1">
       {back && (
-        <Link href={back.href} className="-ml-1 inline-flex items-center gap-1 py-1 font-medium text-board hover:underline">
+        <Link href={back.href} className="-ml-1 inline-flex items-center gap-1 py-1 font-medium text-primary hover:underline">
           <ChevronLeft className="size-5" aria-hidden />{back.label}
         </Link>
       )}
@@ -17,7 +17,7 @@ export function PageHeader({ title, back, children, sub }: {
         <h1 className="page-title">{title}</h1>
         {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
       </div>
-      {sub && <div className="text-muted">{sub}</div>}
+      {sub && <div className="text-muted-foreground">{sub}</div>}
     </header>
   );
 }
@@ -29,12 +29,12 @@ export function MonthNav({ month, path, keep = {} }: { month: string; path: stri
     return `${path}?${p}`;
   };
   return (
-    <nav aria-label="Month" className="inline-flex items-center rounded-lg border border-line bg-white">
-      <Link href={href(shiftMonth(month, -1))} aria-label="Previous month" className="grid size-12 place-items-center rounded-l-lg hover:bg-paper">
+    <nav aria-label="Month" className="inline-flex items-center rounded-lg border border-border bg-white">
+      <Link href={href(shiftMonth(month, -1))} aria-label="Previous month" className="grid size-12 place-items-center rounded-l-lg hover:bg-accent">
         <ChevronLeft className="size-5" aria-hidden />
       </Link>
       <span className="min-w-36 px-2 text-center font-semibold">{monthLabel(month)}</span>
-      <Link href={href(shiftMonth(month, 1))} aria-label="Next month" className="grid size-12 place-items-center rounded-r-lg hover:bg-paper">
+      <Link href={href(shiftMonth(month, 1))} aria-label="Next month" className="grid size-12 place-items-center rounded-r-lg hover:bg-accent">
         <ChevronRight className="size-5" aria-hidden />
       </Link>
     </nav>
@@ -45,7 +45,7 @@ export function MonthNav({ month, path, keep = {} }: { month: string; path: stri
 export function SearchBox({ q, placeholder, keep = {} }: { q: string; placeholder: string; keep?: Record<string, string | undefined> }) {
   return (
     <form className="relative min-w-0 flex-1" role="search">
-      <Search className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-muted" aria-hidden />
+      <Search className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-muted-foreground" aria-hidden />
       <input name="q" defaultValue={q} placeholder={placeholder} aria-label={placeholder} className="input pl-10" type="search" />
       {Object.entries(keep).map(([k, v]) => v ? <input key={k} type="hidden" name={k} value={v} /> : null)}
     </form>
@@ -64,7 +64,7 @@ export function Seg({ items }: { items: { href: string; label: string; active: b
 /** Empty list: say what to do next. */
 export function Empty({ children, action }: { children: React.ReactNode; action?: React.ReactNode }) {
   return (
-    <div className="flex flex-col items-start gap-3 rounded-xl border border-dashed border-line bg-white/60 p-6 text-muted">
+    <div className="flex flex-col items-start gap-3 rounded-xl border border-dashed border-border bg-white/60 p-6 text-muted-foreground">
       <p>{children}</p>
       {action}
     </div>
@@ -75,7 +75,7 @@ export function Empty({ children, action }: { children: React.ReactNode; action?
 export function Stat({ label, children, tone = '' }: { label: string; children: React.ReactNode; tone?: string }) {
   return (
     <div className="card">
-      <div className="text-sm text-muted">{label}</div>
+      <div className="text-sm text-muted-foreground">{label}</div>
       <div className={`num mt-1 text-xl font-semibold ${tone}`}>{children}</div>
     </div>
   );
@@ -83,5 +83,5 @@ export function Stat({ label, children, tone = '' }: { label: string; children: 
 
 /** Small secondary facts under a row title, spaced apart. */
 export function Meta({ children }: { children: React.ReactNode }) {
-  return <span className="flex flex-wrap gap-x-3 text-sm text-muted">{children}</span>;
+  return <span className="flex flex-wrap gap-x-3 text-sm text-muted-foreground">{children}</span>;
 }

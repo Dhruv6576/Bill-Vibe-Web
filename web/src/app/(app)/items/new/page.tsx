@@ -1,4 +1,4 @@
-import { PageHeader } from '@/components/ui';
+import { PageHeader } from '@/components/kit';
 import { ItemForm } from '../ItemForm';
 
 export default function NewItemPage() {

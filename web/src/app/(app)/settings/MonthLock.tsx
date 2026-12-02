@@ -17,7 +17,7 @@ export function MonthLock({ lockedUntil }: { lockedUntil: string | null }) {
   return (
     <section className="card space-y-3">
       <h2 className="section-title">GST filed up to</h2>
-      <p className="text-muted">
+      <p className="text-muted-foreground">
         {lockedUntil ? <>Locked up to <strong>{lockedUntil}</strong>. Bills on or before this date cannot be changed.</> : 'Nothing locked.'}
       </p>
       <div className="flex flex-wrap items-center gap-2">

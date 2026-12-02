@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation';
 import { DocumentForm } from '@/components/DocumentForm';
-import { PageHeader } from '@/components/ui';
+import { PageHeader } from '@/components/kit';
 import { getDocFormData } from '@/lib/queries';
 import { savePurchase } from '../actions';
 

@@ -39,12 +39,12 @@ export function PaymentForm({ parties, defaults }: {
       }}
     >
       <fieldset className="sm:col-span-3">
-        <legend className="mb-1.5 text-[0.85rem] font-medium text-muted">Type</legend>
+        <legend className="mb-1.5 text-[0.85rem] font-medium text-muted-foreground">Type</legend>
         <div className="grid grid-cols-2 gap-2">
           {([['in', 'Money received', 'from party', 'has-checked:border-receive has-checked:bg-receive-soft has-checked:text-receive'],
             ['out', 'Money paid', 'to party', 'has-checked:border-pay has-checked:bg-pay-soft has-checked:text-pay']] as const).map(([v, label, hint, on]) => (
-            <label key={v} className={`flex min-h-14 cursor-pointer items-center gap-3 rounded-lg border border-line bg-white px-3 ${on}`}>
-              <input type="radio" name="direction" value={v} defaultChecked={(defaults.direction === 'out' ? 'out' : 'in') === v} className="size-5 accent-board" />
+            <label key={v} className={`flex min-h-14 cursor-pointer items-center gap-3 rounded-lg border border-border bg-white px-3 ${on}`}>
+              <input type="radio" name="direction" value={v} defaultChecked={(defaults.direction === 'out' ? 'out' : 'in') === v} className="size-5 accent-primary" />
               <span><span className="block font-semibold">{label}</span><span className="text-sm opacity-80">{hint}</span></span>
             </label>
           ))}
@@ -53,8 +53,8 @@ export function PaymentForm({ parties, defaults }: {
       <div className="sm:col-span-3">
         <input type="hidden" name="party_id" value={partyId} />
         {party ? (
-          <div className="flex items-center gap-3 rounded-lg bg-paper p-3">
-            <div className="min-w-0 flex-1"><div className="text-sm text-muted">Party</div><div className="font-semibold">{party.name}</div></div>
+          <div className="flex items-center gap-3 rounded-lg bg-muted p-3">
+            <div className="min-w-0 flex-1"><div className="text-sm text-muted-foreground">Party</div><div className="font-semibold">{party.name}</div></div>
             <button type="button" className="btn" onClick={() => setPartyId('')}>Change</button>
           </div>
         ) : (

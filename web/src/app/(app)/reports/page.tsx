@@ -1,5 +1,5 @@
 import { Download, FileSpreadsheet } from 'lucide-react';
-import { MonthNav, PageHeader, Stat } from '@/components/ui';
+import { MonthNav, PageHeader, Stat } from '@/components/kit';
 import { todayIST } from '@/lib/fy';
 import { formatINR } from '@/lib/gst';
 import { monthLabel, safeMonth } from '@/lib/month';
@@ -47,17 +47,17 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
 
       <section className="space-y-3">
         <h2 className="section-title">Download Excel for CA</h2>
-        <a href={`/api/export/all?month=${month}`} className="flex items-center gap-4 rounded-xl bg-board p-4 text-white hover:bg-board-2">
+        <a href={`/api/export/all?month=${month}`} className="flex items-center gap-4 rounded-xl bg-primary p-4 text-white hover:bg-primary/90">
           <FileSpreadsheet className="size-8 shrink-0" aria-hidden />
-          <span className="flex-1"><span className="block text-lg font-semibold">CA pack</span><span className="text-board-ink">Everything for {monthLabel(month)} in one file</span></span>
+          <span className="flex-1"><span className="block text-lg font-semibold">CA pack</span><span className="text-primary-foreground/80">Everything for {monthLabel(month)} in one file</span></span>
           <Download className="size-6" aria-hidden />
         </a>
         <div className="rows">
           {DOWNLOADS.filter(([k]) => k !== 'all').map(([key, label]) => (
             <a key={key} href={`/api/export/${key}?month=${month}`} className="row">
-              <FileSpreadsheet className="size-5 shrink-0 text-board" aria-hidden />
+              <FileSpreadsheet className="size-5 shrink-0 text-primary" aria-hidden />
               <span className="flex-1 font-medium">{label}</span>
-              <Download className="size-5 text-muted" aria-hidden />
+              <Download className="size-5 text-muted-foreground" aria-hidden />
             </a>
           ))}
         </div>

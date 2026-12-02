@@ -1,6 +1,6 @@
 import { ChevronRight, Plus } from 'lucide-react';
 import Link from 'next/link';
-import { Empty, Meta, PageHeader, SearchBox, Seg } from '@/components/ui';
+import { Empty, Meta, PageHeader, SearchBox, Seg } from '@/components/kit';
 import { must } from '@/lib/action';
 import { createServerSupabase } from '@/lib/supabase/server';
 import type { Item } from '@/lib/types';
@@ -51,7 +51,7 @@ export default async function ItemsPage({ searchParams }: { searchParams: Search
                   <span className={`num block font-semibold whitespace-nowrap ${tone}`}>{n} {i.unit}</span>
                   {(low || n < 0) && <span className={`chip ${n < 0 ? 'bg-pay-soft text-pay' : 'bg-warn-soft text-warn'}`}>{n < 0 ? 'Below zero' : 'Low'}</span>}
                 </span>
-                <ChevronRight className="size-5 shrink-0 text-muted" aria-hidden />
+                <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden />
               </Link>
             );
           })}

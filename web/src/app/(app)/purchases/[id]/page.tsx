@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ActionButton } from '@/components/ActionButton';
 import { DocumentView } from '@/components/DocumentView';
-import { PageHeader } from '@/components/ui';
+import { PageHeader } from '@/components/kit';
 import { formatDate } from '@/lib/month';
 import { getDocument } from '@/lib/queries';
 import { deletePurchase, restorePurchase } from '../actions';
@@ -25,7 +25,7 @@ export default async function PurchasePage({ params }: { params: Promise<{ id: s
         </div>
       )}
       <DocumentView doc={doc} />
-      <div className="border-t border-line pt-4">
+      <div className="border-t border-border pt-4">
         {deleted
           ? <ActionButton action={restorePurchase} id={id} label="Restore purchase" icon={<RotateCcw aria-hidden />} />
           : <ActionButton action={deletePurchase} id={id} label="Delete purchase" danger quiet icon={<Trash2 aria-hidden />}

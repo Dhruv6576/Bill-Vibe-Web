@@ -1,7 +1,7 @@
 import { ChevronRight, LogOut } from 'lucide-react';
 import Link from 'next/link';
 import { MORE_LINKS } from '@/components/navLinks';
-import { PageHeader } from '@/components/ui';
+import { PageHeader } from '@/components/kit';
 import { signOut } from '../../login/actions';
 
 export default function MorePage() {
@@ -11,9 +11,9 @@ export default function MorePage() {
       <nav className="rows">
         {MORE_LINKS.map(({ href, label, icon: Icon }) => (
           <Link key={href} href={href} className="row text-lg font-medium">
-            <span className="grid size-10 place-items-center rounded-lg bg-board/8 text-board"><Icon className="size-5" aria-hidden /></span>
+            <span className="grid size-10 place-items-center rounded-lg bg-primary/8 text-primary"><Icon className="size-5" aria-hidden /></span>
             <span className="flex-1">{label}</span>
-            <ChevronRight className="size-5 text-muted" aria-hidden />
+            <ChevronRight className="size-5 text-muted-foreground" aria-hidden />
           </Link>
         ))}
       </nav>

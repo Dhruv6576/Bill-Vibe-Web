@@ -1,6 +1,6 @@
 import { ChevronRight, Plus } from 'lucide-react';
 import Link from 'next/link';
-import { Empty, Meta, MonthNav, PageHeader, SearchBox } from '@/components/ui';
+import { Empty, Meta, MonthNav, PageHeader, SearchBox } from '@/components/kit';
 import { must } from '@/lib/action';
 import { todayIST } from '@/lib/fy';
 import { formatINR } from '@/lib/gst';
@@ -32,9 +32,9 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
         <SearchBox q={q} placeholder="Search supplier or bill no." keep={{ month }} />
       </div>
 
-      <div className="flex items-baseline justify-between rounded-xl bg-board/5 px-4 py-3">
-        <span className="text-muted">{filtered.length} {filtered.length === 1 ? 'purchase' : 'purchases'}</span>
-        <span><span className="text-muted">Total </span><strong className="num text-lg">{formatINR(total)}</strong></span>
+      <div className="card flex items-baseline justify-between py-3 sm:py-4">
+        <span className="text-muted-foreground">{filtered.length} {filtered.length === 1 ? 'purchase' : 'purchases'}</span>
+        <span><span className="text-muted-foreground">Total </span><strong className="num text-lg">{formatINR(total)}</strong></span>
       </div>
 
       {filtered.length === 0 ? (
@@ -50,7 +50,7 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
                 <Meta><span>{formatDate(r.date)}</span>{r.supplier_bill_no && <span>Bill {r.supplier_bill_no}</span>}</Meta>
               </span>
               <span className="num font-semibold whitespace-nowrap">{formatINR(Number(r.total_paise))}</span>
-              <ChevronRight className="size-5 shrink-0 text-muted" aria-hidden />
+              <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden />
             </Link>
           ))}
         </div>
