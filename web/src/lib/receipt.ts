@@ -1,0 +1,35 @@
+// Payment message for WhatsApp. The owner taps Send in their own WhatsApp (wa.me link); nothing is sent automatically.
+import { formatINR } from './gst';
+import { formatDate } from './month';
+
+const MODE: Record<string, string> = { cash: 'cash', upi: 'UPI', bank: 'bank transfer', cheque: 'cheque' };
+
+export type ReceiptInput = {
+  party: string; direction: 'in' | 'out'; amountPaise: number; date: string; mode: string; reference: string | null;
+  balancePaise: number; business: { name: string; phone: string | null };
+};
+
+/** Plain English message. Balance is the party's balance now (positive = they owe us). */
+export function paymentMessage(p: ReceiptInput): string {
+  const how = `by ${MODE[p.mode] ?? p.mode}${p.reference ? ` (Ref ${p.reference})` : ''}`;
+  const what = p.direction === 'in'
+    ? `We have received ${formatINR(p.amountPaise)} from you on ${formatDate(p.date)} ${how}.`
+    : `We have paid you ${formatINR(p.amountPaise)} on ${formatDate(p.date)} ${how}.`;
+  const bal = p.balancePaise > 0 ? `Balance due from you: ${formatINR(p.balancePaise)}.`
+    : p.balancePaise < 0 ? (p.direction === 'in' ? `Advance with us: ${formatINR(-p.balancePaise)}.` : `Balance we owe you: ${formatINR(-p.balancePaise)}.`)
+      : 'Your account is fully settled.';
+  return [`Dear ${p.party},`, what, bal, 'Thank you.', [p.business.name, p.business.phone].filter(Boolean).join('\n')].join('\n\n');
+}
+
+/** Indian number to wa.me form (91XXXXXXXXXX). Null when it is not a usable mobile number. */
+export function waNumber(phone: string | null | undefined): string | null {
+  let d = (phone ?? '').replace(/\D/g, '');
+  if (d.length === 11 && d.startsWith('0')) d = d.slice(1);
+  if (d.length === 10) d = `91${d}`;
+  return /^91[6-9]\d{9}$/.test(d) ? d : null;
+}
+
+export function waLink(phone: string | null | undefined, text: string): string | null {
+  const n = waNumber(phone);
+  return n ? `https://wa.me/${n}?text=${encodeURIComponent(text)}` : null;
+}

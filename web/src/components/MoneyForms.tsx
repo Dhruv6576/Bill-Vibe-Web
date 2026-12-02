@@ -36,7 +36,7 @@ export function PaymentForm({ parties, defaults }: {
       onSubmit={async (e) => {
         e.preventDefault();
         const r = await save.run({ ...formObject(e.currentTarget), id });
-        if (r.ok) router.replace('/payments');
+        if (r.ok) router.replace(`/payments?receipt=${id}`);
       }}
     >
       <fieldset className="sm:col-span-3">

@@ -1,4 +1,4 @@
-import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Plus } from 'lucide-react';
+import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, CircleCheck, MessageCircle, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { ActionButton } from '@/components/ActionButton';
 import { PaymentForm, TransferForm } from '@/components/MoneyForms';
@@ -7,12 +7,15 @@ import { must } from '@/lib/action';
 import { todayIST } from '@/lib/fy';
 import { formatINR } from '@/lib/gst';
 import { formatDate, monthRange, safeMonth } from '@/lib/month';
+import { getBusiness } from '@/lib/queries';
+import { paymentMessage, waLink } from '@/lib/receipt';
 import { createServerSupabase } from '@/lib/supabase/server';
 import type { Party } from '@/lib/types';
 import { deletePayment } from './actions';
 
-type Search = Promise<{ month?: string; new?: string; transfer?: string; from?: string; party?: string; direction?: string; invoice?: string; purchase?: string }>;
-type Row = { id: string; date: string; direction: 'in' | 'out'; mode: string; amount_paise: number; reference: string | null; transfer_id: string | null; party: { id: string; name: string } };
+type Search = Promise<{ receipt?: string; month?: string; new?: string; transfer?: string; from?: string; party?: string; direction?: string; invoice?: string; purchase?: string }>;
+type Row = { id: string; date: string; direction: 'in' | 'out'; mode: string; amount_paise: number; reference: string | null; transfer_id: string | null; party: { id: string; name: string; phone: string | null } };
+const COLS = 'id, date, direction, mode, amount_paise, reference, transfer_id, party:party_id!inner(id, name, phone)';
 
 const MODE: Record<string, string> = { cash: 'Cash', upi: 'UPI', bank: 'Bank', cheque: 'Cheque', transfer: 'Party transfer' };
 
@@ -22,7 +25,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
   const { from, to } = monthRange(month);
   const supabase = await createServerSupabase();
   const [rows, parties] = await Promise.all([
-    supabase.from('payment').select('id, date, direction, mode, amount_paise, reference, transfer_id, party:party_id!inner(id, name)')
+    supabase.from('payment').select(COLS)
       .is('deleted_at', null).gte('date', from).lt('date', to).order('date', { ascending: false }).order('created_at', { ascending: false })
       .then((r) => must(r) as unknown as Row[]),
     params.new || params.transfer ? supabase.from('party').select('*').is('deleted_at', null).order('name').then((r) => must(r) as Party[]) : Promise.resolve([] as Party[]),
@@ -35,12 +38,46 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
   const list = rows.filter((r) => !(r.transfer_id && r.direction === 'in'));
   const adding = params.new || params.transfer;
 
+  // WhatsApp message per payment: opens the owner's WhatsApp with the text ready; they tap Send.
+  const saved = params.receipt
+    ? (await supabase.from('payment').select(COLS).eq('id', params.receipt).is('deleted_at', null).maybeSingle()).data as unknown as Row | null
+    : null;
+  const partyIds = [...new Set([...list, ...(saved ? [saved] : [])].filter((r) => !r.transfer_id).map((r) => r.party.id))];
+  const [business, balances] = await Promise.all([
+    getBusiness(),
+    partyIds.length ? supabase.from('party_balance').select('party_id, balance_paise').in('party_id', partyIds).then((r) => must(r)) : Promise.resolve([]),
+  ]);
+  const balanceOf = new Map(balances.map((b) => [b.party_id as string, Number(b.balance_paise)]));
+  const waFor = (r: Row) => waLink(r.party.phone, paymentMessage({
+    party: r.party.name, direction: r.direction, amountPaise: Number(r.amount_paise), date: r.date, mode: r.mode, reference: r.reference,
+    balancePaise: balanceOf.get(r.party.id) ?? 0, business: { name: business?.name ?? '', phone: business?.phone ?? null },
+  }));
+  const savedWa = saved && !saved.transfer_id ? waFor(saved) : null;
+
   return (
     <div className="space-y-4">
       <PageHeader title="Payments" sub="Money received and paid">
         {!adding && <Link href="/payments?transfer=1" className="btn"><ArrowLeftRight aria-hidden />Party to party</Link>}
         {!adding && <Link href="/payments?new=1" className="btn btn-primary"><Plus aria-hidden />New payment</Link>}
       </PageHeader>
+
+      {saved && !saved.transfer_id && (
+        <section className="card flex flex-wrap items-center gap-3 border-receive/40 bg-receive-soft">
+          <CircleCheck className="size-6 shrink-0 text-receive" aria-hidden />
+          <div className="min-w-0 flex-1">
+            <div className="font-semibold">{saved.direction === 'in' ? 'Payment received' : 'Payment made'}: {formatINR(Number(saved.amount_paise))} {saved.direction === 'in' ? 'from' : 'to'} {saved.party.name}</div>
+            <div className="text-sm text-muted-foreground">
+              {savedWa ? 'Send them a WhatsApp message about it.' : <>No mobile number for this party. <Link href={`/parties/${saved.party.id}`} className="font-medium text-foreground underline">Add one</Link> to send WhatsApp messages.</>}
+            </div>
+          </div>
+          {savedWa && (
+            <a href={savedWa} target="_blank" rel="noopener" className="btn border-0 bg-[#25D366] font-semibold text-white hover:bg-[#1ebe5b]">
+              <MessageCircle aria-hidden />Send on WhatsApp
+            </a>
+          )}
+          <Link href="/payments" className="btn">Done</Link>
+        </section>
+      )}
 
       {params.new && (
         <section className="space-y-3">
@@ -111,6 +148,13 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
                 <span className={`num font-semibold whitespace-nowrap ${inward ? 'text-receive' : 'text-pay'}`}>
                   {inward ? '+' : '−'}{formatINR(Number(r.amount_paise))}
                 </span>
+                {(() => {
+                  const wa = waFor(r);
+                  return wa ? (
+                    <a href={wa} target="_blank" rel="noopener" title="Send on WhatsApp" aria-label={`Send WhatsApp message to ${r.party.name}`}
+                      className="grid size-9 place-items-center rounded-full text-[#25D366] hover:bg-[#25D366]/15"><MessageCircle className="size-5" /></a>
+                  ) : null;
+                })()}
                 <ActionButton action={deletePayment} id={r.id} label="Delete" danger confirm="Delete this payment?" quiet />
               </div>
             );
