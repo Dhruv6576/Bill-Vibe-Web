@@ -1,6 +1,7 @@
 'use client';
 
 import { LoaderCircle } from 'lucide-react';
+import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useActionState } from 'react';
 import { AppLogo } from '@/components/Brand';
@@ -17,7 +18,8 @@ export default function LoginPage() {
 function Login() {
   const [error, action, pending] = useActionState(signIn, null);
   const reason = useSearchParams().get('reason');
-  const notice = reason === 'pin' ? 'Too many wrong PINs. Log in with your password.' : null;
+  const notice = reason === 'pin' ? 'Too many wrong PINs. Log in with your password.'
+    : reason === 'link' ? 'That reset link has expired or was already used. Ask for a new one.' : null;
   return (
     <main className="flex min-h-svh flex-col items-center justify-center gap-6 bg-muted p-6 md:p-10">
       <div className="flex w-full max-w-sm flex-col gap-6">
@@ -34,7 +36,10 @@ function Login() {
                 <Input id="email" name="email" type="email" autoComplete="email" required className="h-10" />
               </div>
               <div className="grid gap-2">
-                <Label htmlFor="password">Password</Label>
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="password">Password</Label>
+                  <Link href="/login/forgot" className="text-sm text-muted-foreground underline-offset-4 hover:underline">Forgot password?</Link>
+                </div>
                 <Input id="password" name="password" type="password" autoComplete="current-password" required className="h-10" />
               </div>
               {notice && !error && <p role="status" className="rounded-md bg-warn-soft px-3 py-2 text-sm text-warn">{notice}</p>}

@@ -1,10 +1,13 @@
 'use server';
 
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { LOCK_COOKIE, lockCookieOptions, makeLockToken } from '@/lib/lock';
+import { LOCK_COOKIE, lockCookieOptions, lockTokenFresh, makeLockToken } from '@/lib/lock';
 import { createServerSupabase } from '@/lib/supabase/server';
 import { toSaveError } from '@/lib/save';
+
+/** Set by /login/reset/callback: proves this session came from a password-reset email in the last 15 minutes. */
+const RESET_COOKIE = 'munim_reset';
 
 export async function signIn(_prev: string | null, form: FormData): Promise<string | null> {
   const supabase = await createServerSupabase();
@@ -26,4 +29,32 @@ export async function signOut() {
   await supabase.auth.signOut();
   (await cookies()).delete(LOCK_COOKIE);
   redirect('/login');
+}
+
+/** Emails a reset link. Same answer whether or not the email has an account, so nobody can probe for owners. */
+export async function sendReset(_prev: string | null, form: FormData): Promise<string | null> {
+  const email = String(form.get('email') ?? '').trim();
+  if (!email) return 'Enter your email.';
+  const origin = (await headers()).get('origin') ?? '';
+  const supabase = await createServerSupabase();
+  const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${origin}/login/reset/callback` });
+  if (error?.status === 429) return 'Too many emails sent. Wait an hour and try again.';
+  return 'sent';
+}
+
+/** Sets the new password, only for a session that came from the reset email (not a locked or stolen session). */
+export async function setNewPassword(_prev: string | null, form: FormData): Promise<string | null> {
+  const password = String(form.get('password') ?? '');
+  if (password.length < 8) return 'Use at least 8 characters.';
+  if (password !== String(form.get('confirm') ?? '')) return 'The two passwords do not match.';
+  const supabase = await createServerSupabase();
+  const jar = await cookies();
+  const { data } = await supabase.auth.getUser();
+  if (!data.user || !(await lockTokenFresh(jar.get(RESET_COOKIE)?.value, data.user.id))) return 'The reset link has expired. Ask for a new one.';
+  const { error } = await supabase.auth.updateUser({ password });
+  if (error) return error.message;
+  await supabase.rpc('reset_pin_failures');
+  jar.delete(RESET_COOKIE);
+  jar.set(LOCK_COOKIE, await makeLockToken(data.user.id), lockCookieOptions);
+  redirect('/');
 }
