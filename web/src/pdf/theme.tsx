@@ -46,16 +46,17 @@ export function Letterhead({ b, logo, title, note }: { b: Business; logo?: strin
         <View style={{ flex: 1 }}>
           <Text style={{ fontSize: 19, fontWeight: 700, lineHeight: 1.1 }}>{b.name}</Text>
           {b.tagline && <Text style={{ fontSize: 9.5, fontStyle: 'italic', color: C.gold, marginTop: 2 }}>{b.tagline}</Text>}
-          <Text style={[base.muted, { marginTop: 4 }]}>{[b.address, place, `${stateName(b.state_code)} (${b.state_code})`].filter(Boolean).join(', ')}</Text>
-          <Text style={base.muted}>
-            {[b.contact_person, b.phone && `Phone ${b.phone}`, b.email].filter(Boolean).join('    ')}
-          </Text>
+          <Text style={[base.muted, { marginTop: 4 }]}>{b.address}</Text>
+          <Text style={base.muted}>{[place, `${stateName(b.state_code)} (${b.state_code})`].filter(Boolean).join(', ')}</Text>
         </View>
-        <View style={{ alignItems: 'flex-end', maxWidth: 190 }}>
+        <View style={{ width: 205, alignItems: 'flex-end' }}>
           <Text style={{ fontSize: 15, fontWeight: 700, letterSpacing: 1.2, lineHeight: 1.2 }}>{title}</Text>
-          {note && <Text style={[base.label, { marginTop: 3 }]}>{note}</Text>}
-          {b.gstin && <Text style={[base.semi, { marginTop: 5 }]}>GSTIN {b.gstin}</Text>}
-          {b.pan && <Text style={base.muted}>PAN {b.pan}</Text>}
+          {note && <Text style={[base.label, { marginTop: 2 }]}>{note}</Text>}
+          <View style={{ alignSelf: 'stretch', marginTop: 5, borderLeftWidth: 2.2, borderColor: C.gold, paddingLeft: 8, gap: 1.5 }}>
+            {[['GSTIN', b.gstin], ['PAN', b.pan], ['Contact', b.contact_person], ['Phone', b.phone], ['Email', b.email]]
+              .filter(([, v]) => v)
+              .map(([k, v]) => <Field key={k} label={k!} value={v!} strong={k === 'GSTIN'} />)}
+          </View>
         </View>
       </View>
       <View style={{ marginTop: 9, height: 2.6, backgroundColor: C.gold }} />

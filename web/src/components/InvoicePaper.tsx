@@ -15,7 +15,7 @@ const COLS = [
   { label: 'Qty', w: '9%', r: true }, { label: 'Rate', w: '10%', r: true }, { label: 'Disc%', w: '6%', r: true },
   { label: 'Taxable value', w: '12%', r: true }, { label: 'GST', w: '6%', r: true }, { label: 'Amount', w: '13%', r: true },
 ];
-const MIN_ROWS = 14;
+const MIN_ROWS = 11;
 
 /**
  * The invoice as it prints: an A4 sheet, always white, boxed like a standard Indian GST invoice.
@@ -47,44 +47,43 @@ export function InvoicePaper({ doc, business: b, logoUrl, signatureUrl, upiQr, d
         </div>
 
         {/* Seller */}
-        <div className="flex items-start gap-4 px-3 py-3">
-          {logoUrl && <img src={logoUrl} alt="" className="size-[70px] object-contain" />}
+        <div className="flex items-start gap-5 px-4 py-4">
+          {logoUrl && <img src={logoUrl} alt="" className="size-[72px] object-contain" />}
           <div className="min-w-0 flex-1">
-            <div className="text-[23px] leading-tight font-bold tracking-tight">{b.name}</div>
-            {b.tagline && <div className="text-[12px] font-medium text-[#b8862b] italic">{b.tagline}</div>}
-            <div className="mt-1 text-[#4a443c]">{[b.address, place].filter(Boolean).join(', ')}</div>
-            <div className="text-[#4a443c]">{[b.phone && `Phone ${b.phone}`, b.email].filter(Boolean).join('   |   ')}</div>
+            <div className="text-[24px] leading-tight font-bold tracking-tight">{b.name}</div>
+            {b.tagline && <div className="mt-0.5 text-[12.5px] font-medium text-[#b8862b] italic">{b.tagline}</div>}
+            <div className="mt-2 text-[11.5px] text-[#4a443c]">{b.address}</div>
+            <div className="text-[11.5px] text-[#4a443c]">{[place, `${stateName(b.state_code)} (${b.state_code})`].filter(Boolean).join(', ')}</div>
           </div>
-          <div className="w-[230px] space-y-0.5 border-l border-[#d9d2c5] pl-3">
+          <Side>
             {b.gstin && <KV k="GSTIN" v={b.gstin} bold />}
             {b.pan && <KV k="PAN" v={b.pan} />}
-            <KV k="State" v={`${stateName(b.state_code)} (${b.state_code})`} />
             {b.contact_person && <KV k="Contact" v={b.contact_person} />}
-          </div>
+            {b.phone && <KV k="Phone" v={b.phone} />}
+            {b.email && <KV k="Email" v={b.email} />}
+          </Side>
         </div>
 
         {/* Buyer | invoice details */}
-        <div className="flex border-t border-[#1f1b16]">
-          <div className="min-w-0 flex-1 px-3 py-2">
-            <Label>Bill to</Label>
+        <div className="flex items-start gap-5 border-t border-[#1f1b16] px-4 py-4">
+          <div className="min-w-0 flex-1 text-[11.5px]">
+            <div className="text-[10px] tracking-[0.06em] text-[#6b645a]">BILL TO</div>
             {doc.party ? (
               <>
-                <div className="text-[14px] font-bold">{doc.party.name}</div>
+                <div className="mt-0.5 text-[16px] leading-snug font-bold">{doc.party.name}</div>
                 {doc.party.address && <div className="text-[#4a443c]">{doc.party.address}</div>}
-                <div className="mt-1 flex flex-wrap gap-x-5">
-                  <span><span className="text-[#6b645a]">GSTIN </span><b>{doc.party.gstin ?? 'Unregistered'}</b></span>
-                  <span><span className="text-[#6b645a]">State </span>{stateName(doc.party.state_code)} ({doc.party.state_code})</span>
-                  {doc.party.phone && <span><span className="text-[#6b645a]">Phone </span>{doc.party.phone}</span>}
-                </div>
+                <div className="text-[#4a443c]">{stateName(doc.party.state_code)} ({doc.party.state_code})</div>
+                <div className="font-bold">{doc.party.gstin ? `GSTIN ${doc.party.gstin}` : 'Unregistered (no GSTIN)'}</div>
+                {doc.party.phone && <div className="text-[#6b645a]">Phone {doc.party.phone}</div>}
               </>
             ) : <div className="py-2 text-[#9a9387] italic">Choose a customer</div>}
           </div>
-          <div className="grid w-[300px] shrink-0 grid-cols-2 border-l border-[#1f1b16]">
-            <Cell k="Invoice no." v={doc.doc_no || (draft ? 'Given on save' : '')} strong />
-            <Cell k="Invoice date" v={pdfDate(doc.date)} strong left />
-            <Cell k="Place of supply" v={doc.place_of_supply ? `${stateName(doc.place_of_supply)} (${doc.place_of_supply})` : '—'} top />
-            <Cell k="Tax type" v={doc.inter_state ? 'IGST (inter-state)' : 'CGST + SGST'} top left />
-          </div>
+          <Side>
+            <KV k="Invoice no." v={doc.doc_no || (draft ? 'Given on save' : '')} bold />
+            <KV k="Date" v={pdfDate(doc.date)} bold />
+            <KV k="Place of supply" v={doc.place_of_supply ? `${stateName(doc.place_of_supply)} (${doc.place_of_supply})` : '—'} />
+            <KV k="Tax" v={doc.inter_state ? 'IGST' : 'CGST + SGST'} />
+          </Side>
         </div>
 
         {/* Lines */}
@@ -252,13 +251,9 @@ function KV({ k, v, bold }: { k: string; v: string; bold?: boolean }) {
   );
 }
 
-function Cell({ k, v, strong, left, top }: { k: string; v: string; strong?: boolean; left?: boolean; top?: boolean }) {
-  return (
-    <div className={`px-2.5 py-1.5 ${left ? 'border-l border-[#c9bfae]' : ''} ${top ? 'border-t border-[#c9bfae]' : ''}`}>
-      <div className="text-[9.5px] text-[#6b645a]">{k}</div>
-      <div className={strong ? 'text-[12px] font-bold' : 'font-semibold'}>{v}</div>
-    </div>
-  );
+/** Right-hand label/value block with the gold bar. */
+function Side({ children }: { children: React.ReactNode }) {
+  return <div className="w-[290px] shrink-0 space-y-[3px] self-stretch border-l-[3px] border-[#b8862b] pl-4 text-[12px]">{children}</div>;
 }
 
 /** Shows the 794px-wide sheet at a zoom factor (CSS zoom keeps layout height right for long invoices). */

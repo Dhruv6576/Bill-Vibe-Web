@@ -15,7 +15,7 @@ const COLS = [
   { label: 'Qty', w: '9%', r: true }, { label: 'Rate', w: '10%', r: true }, { label: 'Disc%', w: '6%', r: true },
   { label: 'Taxable value', w: '12%', r: true }, { label: 'GST', w: '6%', r: true }, { label: 'Amount', w: '13%', r: true },
 ] as const;
-const MIN_ROWS = 17;
+const MIN_ROWS = 10;
 const RULE = '#c9bfae';
 const SIDE = 225; // right column width, pt
 const B = 0.8; // outer border width
@@ -50,44 +50,39 @@ export function InvoicePdf({ doc, business: b, logo, signature, upiQr }: Invoice
           </View>
 
           {/* Seller */}
-          <View style={[s.row, { padding: 8, gap: 10, alignItems: 'flex-start' }]}>
-            {logo && <Image src={logo} style={{ width: 52, height: 52, objectFit: 'contain' }} />}
+          <View style={[s.row, { paddingHorizontal: 11, paddingVertical: 10, gap: 14, alignItems: 'flex-start' }]}>
+            {logo && <Image src={logo} style={{ width: 54, height: 54, objectFit: 'contain' }} />}
             <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: 17, fontWeight: 700 }}>{b.name}</Text>
-              {b.tagline && <Text style={{ fontSize: 9, fontStyle: 'italic', color: C.gold }}>{b.tagline}</Text>}
-              <Text style={{ color: '#4a443c', marginTop: 3 }}>{[b.address, place].filter(Boolean).join(', ')}</Text>
-              <Text style={{ color: '#4a443c' }}>{[b.phone && `Phone ${b.phone}`, b.email].filter(Boolean).join('   |   ')}</Text>
+              <Text style={{ fontSize: 18, fontWeight: 700 }}>{b.name}</Text>
+              {b.tagline && <Text style={{ fontSize: 9.4, fontStyle: 'italic', color: C.gold, marginTop: 1 }}>{b.tagline}</Text>}
+              <Text style={{ color: '#4a443c', marginTop: 5, fontSize: 8.6 }}>{b.address}</Text>
+              <Text style={{ color: '#4a443c', fontSize: 8.6 }}>{[place, `${stateName(b.state_code)} (${b.state_code})`].filter(Boolean).join(', ')}</Text>
             </View>
-            <View style={{ width: 172, borderLeftWidth: 0.5, borderColor: C.line, paddingLeft: 8, gap: 1 }}>
+            <Side>
               {b.gstin && <KV k="GSTIN" v={b.gstin} bold />}
               {b.pan && <KV k="PAN" v={b.pan} />}
-              <KV k="State" v={`${stateName(b.state_code)} (${b.state_code})`} />
               {b.contact_person && <KV k="Contact" v={b.contact_person} />}
-            </View>
+              {b.phone && <KV k="Phone" v={b.phone} />}
+              {b.email && <KV k="Email" v={b.email} />}
+            </Side>
           </View>
 
           {/* Buyer | invoice details */}
-          <View style={[s.row, top]}>
-            <View style={{ flex: 1, paddingHorizontal: 8, paddingVertical: 6 }}>
-              <Label>BILL TO</Label>
-              <Text style={{ fontSize: 10.5, fontWeight: 700 }}>{doc.party.name}</Text>
+          <View style={[s.row, top, { paddingHorizontal: 11, paddingVertical: 10, gap: 14, alignItems: 'flex-start' }]}>
+            <View style={{ flex: 1, fontSize: 8.6 }}>
+              <Text style={{ fontSize: 7.4, color: C.muted, letterSpacing: 0.4 }}>BILL TO</Text>
+              <Text style={{ fontSize: 12, fontWeight: 700, marginTop: 1 }}>{doc.party.name}</Text>
               {doc.party.address && <Text style={{ color: '#4a443c' }}>{doc.party.address}</Text>}
-              <View style={[s.row, { columnGap: 12, marginTop: 3, flexWrap: 'wrap' }]}>
-                <Text><Text style={s.muted}>GSTIN </Text><Text style={s.bold}>{doc.party.gstin ?? 'Unregistered'}</Text></Text>
-                <Text><Text style={s.muted}>State </Text>{stateName(doc.party.state_code)} ({doc.party.state_code})</Text>
-                {doc.party.phone && <Text><Text style={s.muted}>Phone </Text>{doc.party.phone}</Text>}
-              </View>
+              <Text style={{ color: '#4a443c' }}>{stateName(doc.party.state_code)} ({doc.party.state_code})</Text>
+              <Text style={s.bold}>{doc.party.gstin ? `GSTIN ${doc.party.gstin}` : 'Unregistered (no GSTIN)'}</Text>
+              {doc.party.phone && <Text style={s.muted}>Phone {doc.party.phone}</Text>}
             </View>
-            <View style={{ width: SIDE, borderLeftWidth: B, borderColor: C.ink }}>
-              <View style={s.row}>
-                <Box k="Invoice no." v={doc.doc_no ?? ''} strong />
-                <Box k="Invoice date" v={pdfDate(doc.date)} strong left />
-              </View>
-              <View style={[s.row, { borderTopWidth: 0.5, borderColor: RULE }]}>
-                <Box k="Place of supply" v={`${stateName(doc.place_of_supply ?? '')} (${doc.place_of_supply})`} />
-                <Box k="Tax type" v={doc.inter_state ? 'IGST (inter-state)' : 'CGST + SGST'} left />
-              </View>
-            </View>
+            <Side>
+              <KV k="Invoice no." v={doc.doc_no ?? ''} bold />
+              <KV k="Date" v={pdfDate(doc.date)} bold />
+              <KV k="Place of supply" v={`${stateName(doc.place_of_supply ?? '')} (${doc.place_of_supply})`} />
+              <KV k="Tax" v={doc.inter_state ? 'IGST' : 'CGST + SGST'} />
+            </Side>
           </View>
 
           {/* Lines */}
@@ -240,11 +235,7 @@ function Pair({ k, v, bold }: { k: string; v: string; bold?: boolean }) {
   );
 }
 
-function Box({ k, v, strong, left }: { k: string; v: string; strong?: boolean; left?: boolean }) {
-  return (
-    <View style={[{ flex: 1, paddingHorizontal: 7, paddingVertical: 4 }, left ? { borderLeftWidth: 0.5, borderColor: RULE } : {}]}>
-      <Text style={[s.muted, { fontSize: 7 }]}>{k}</Text>
-      <Text style={strong ? { fontWeight: 700, fontSize: 9 } : s.semi}>{v}</Text>
-    </View>
-  );
+/** Right-hand label/value block with the gold bar. */
+function Side({ children }: { children: React.ReactNode }) {
+  return <View style={{ width: 215, alignSelf: 'stretch', borderLeftWidth: 2.2, borderColor: C.gold, paddingLeft: 10, gap: 2, fontSize: 8.8 }}>{children}</View>;
 }
