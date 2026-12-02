@@ -6,7 +6,7 @@ import { getBusiness } from '@/lib/queries';
 import { statementFor } from '@/lib/statement';
 import { createServerSupabase } from '@/lib/supabase/server';
 import type { Party } from '@/lib/types';
-import { pdfResponse } from '@/pdf/assets';
+import { assetDataUri, pdfResponse } from '@/pdf/assets';
 import { StatementPdf } from '@/pdf/StatementPdf';
 
 const LABEL: Record<string, string> = { invoice: 'Invoice', purchase: 'Purchase', payment_in: 'Payment received', payment_out: 'Payment made' };
@@ -14,8 +14,8 @@ const isDate = (s: string | null) => !!s && /^\d{4}-\d{2}-\d{2}$/.test(s);
 
 export async function GET(req: Request, { params }: { params: Promise<{ partyId: string }> }) {
   const supabase = await createServerSupabase();
-  const { data } = await supabase.auth.getUser();
-  if (!data.user) return new Response('Please log in', { status: 401 });
+  const { data } = await supabase.auth.getClaims();
+  if (!data?.claims) return new Response('Please log in', { status: 401 });
 
   const { partyId } = await params;
   const url = new URL(req.url);
@@ -35,6 +35,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ partyId:
   const rows = st.rows.map((r) => ({
     date: r.date, particulars: `${LABEL[r.kind] ?? r.kind} ${r.ref}`, debit: Number(r.debit_paise), credit: Number(r.credit_paise), balance: r.balance,
   }));
-  const buf = await renderToBuffer(createElement(StatementPdf, { business, party, from, to, opening: st.opening, rows, closing: st.closing }) as Parameters<typeof renderToBuffer>[0]);
+  const logo = await assetDataUri(business.logo_path);
+  const buf = await renderToBuffer(createElement(StatementPdf, { business, party, from, to, opening: st.opening, rows, closing: st.closing, logo }) as Parameters<typeof renderToBuffer>[0]);
   return pdfResponse(buf, `Statement-${party.name.replace(/[^\w-]+/g, '_')}-${to}.pdf`);
 }

@@ -9,8 +9,8 @@ import { InvoicePdf } from '@/pdf/InvoicePdf';
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const supabase = await createServerSupabase();
-  const { data } = await supabase.auth.getUser();
-  if (!data.user) return new Response('Please log in', { status: 401 });
+  const { data } = await supabase.auth.getClaims();
+  if (!data?.claims) return new Response('Please log in', { status: 401 });
 
   const { id } = await params;
   const [doc, business] = await Promise.all([getDocument('invoice', id), getBusiness()]);

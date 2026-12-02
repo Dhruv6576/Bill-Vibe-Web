@@ -1,40 +1,64 @@
-import { Document, Page, StyleSheet, Text, View } from '@react-pdf/renderer';
-import { formatAmount as amt } from '@/lib/gst';
+import { Document, Page, Text, View } from '@react-pdf/renderer';
+import { formatAmount as amt, formatINR } from '@/lib/gst';
+import { stateName } from '@/lib/states';
 import type { Business, Party } from '@/lib/types';
+import { base as s, C, Field, Footer, Letterhead, pdfDate } from './theme';
 
-const s = StyleSheet.create({
-  page: { padding: 28, fontSize: 9, fontFamily: 'Helvetica' },
-  bold: { fontFamily: 'Helvetica-Bold' },
-  row: { flexDirection: 'row', borderBottomWidth: 0.5, borderColor: '#999', paddingVertical: 3 },
-  th: { flexDirection: 'row', backgroundColor: '#eee', borderBottomWidth: 1, paddingVertical: 3, fontFamily: 'Helvetica-Bold' },
-});
 const W = ['14%', '38%', '16%', '16%', '16%'];
-const fmtDate = (d: string) => d.split('-').reverse().join('-');
-const side = (p: number) => (p > 0 ? 'to receive' : p < 0 ? 'to pay' : 'settled');
+/** Accounting style: Dr = they owe us, Cr = we owe them. */
+const drcr = (p: number) => (p === 0 ? amt(0) : `${amt(Math.abs(p))} ${p > 0 ? 'Dr' : 'Cr'}`);
 
 export type StatementRow = { date: string; particulars: string; debit: number; credit: number; balance: number };
 
-export function StatementPdf({ business, party, from, to, opening, rows, closing }: {
-  business: Business; party: Party; from: string; to: string; opening: number; rows: StatementRow[]; closing: number;
+export function StatementPdf({ business, party, from, to, opening, rows, closing, logo }: {
+  business: Business; party: Party; from: string; to: string; opening: number; rows: StatementRow[]; closing: number; logo?: string;
 }) {
   const cells = (v: string[], bold = false) => v.map((x, i) => (
-    <Text key={i} style={[{ width: W[i], textAlign: i >= 2 ? 'right' : 'left', paddingHorizontal: 2 }, bold ? s.bold : {}]}>{x}</Text>
+    <Text key={i} style={[{ width: W[i], textAlign: i >= 2 ? 'right' : 'left', paddingHorizontal: 3 }, bold ? s.semi : {}]}>{x}</Text>
   ));
+  const debit = rows.reduce((t, r) => t + r.debit, 0);
+  const credit = rows.reduce((t, r) => t + r.credit, 0);
   return (
     <Document title={`Statement ${party.name}`} author={business.name}>
       <Page size="A4" style={s.page}>
-        <Text style={[s.bold, { fontSize: 14 }]}>{business.name}</Text>
-        {business.gstin && <Text>GSTIN: {business.gstin}</Text>}
-        <Text style={[s.bold, { fontSize: 12, marginTop: 10 }]}>Account statement: {party.name}</Text>
-        <Text style={{ marginBottom: 8 }}>From {fmtDate(from)} to {fmtDate(to)} · Amounts in Rs.</Text>
-        <View style={s.th}>{cells(['Date', 'Particulars', 'Debit', 'Credit', 'Balance'])}</View>
-        <View style={s.row}>{cells(['', 'Opening balance', '', '', amt(opening)], true)}</View>
+        <View style={s.body}>
+        <Letterhead b={business} logo={logo} title="ACCOUNT STATEMENT" note={`${pdfDate(from)} to ${pdfDate(to)}`} />
+
+        <View style={[s.row, { gap: 14, marginTop: 12, marginBottom: 12 }]}>
+          <View style={{ flex: 1 }}>
+            <Text style={s.label}>PARTY</Text>
+            <Text style={{ fontSize: 11.5, fontWeight: 700 }}>{party.name}</Text>
+            {party.address && <Text>{party.address}</Text>}
+            <Text>{stateName(party.state_code)} ({party.state_code})</Text>
+            {party.gstin && <Text style={s.semi}>GSTIN {party.gstin}</Text>}
+          </View>
+          <View style={{ width: 205, borderLeftWidth: 2.5, borderColor: C.gold, paddingLeft: 10 }}>
+            <Field label="Opening balance" value={drcr(opening)} />
+            <Field label="Total debit" value={amt(debit)} />
+            <Field label="Total credit" value={amt(credit)} />
+            <Field label="Closing balance" value={drcr(closing)} strong />
+          </View>
+        </View>
+
+        <View style={s.th} fixed>{cells(['Date', 'Particulars', 'Debit', 'Credit', 'Balance'])}</View>
+        <View style={s.td}>{cells(['', 'Opening balance', '', '', drcr(opening)], true)}</View>
         {rows.map((r, i) => (
-          <View key={i} style={s.row} wrap={false}>
-            {cells([fmtDate(r.date), r.particulars, r.debit ? amt(r.debit) : '', r.credit ? amt(r.credit) : '', amt(r.balance)])}
+          <View key={i} style={s.td} wrap={false}>
+            {cells([pdfDate(r.date), r.particulars, r.debit ? amt(r.debit) : '', r.credit ? amt(r.credit) : '', drcr(r.balance)])}
           </View>
         ))}
-        <Text style={[s.bold, { fontSize: 11, marginTop: 10 }]}>Closing balance: Rs. {amt(Math.abs(closing))} ({side(closing)})</Text>
+        <View style={[s.row, { borderBottomWidth: 0.9, borderColor: C.ink, paddingVertical: 4 }]} wrap={false}>
+          {cells(['', 'Total', amt(debit), amt(credit), ''], true)}
+        </View>
+
+        <View style={[s.between, { marginTop: 12, backgroundColor: C.ink, color: '#fff', paddingVertical: 7, paddingHorizontal: 10 }]} wrap={false}>
+          <Text style={[s.bold, { fontSize: 11 }]}>{closing > 0 ? 'Balance to receive' : closing < 0 ? 'Balance payable' : 'Account settled'}</Text>
+          <Text style={[s.bold, { fontSize: 13 }]}>{formatINR(Math.abs(closing))}</Text>
+        </View>
+        <Text style={[s.muted, { marginTop: 6, fontSize: 7.6 }]}>Dr: amount due from the party. Cr: amount due to the party. Please report any difference within 7 days.</Text>
+
+        </View>
+        <Footer left={`Statement for ${party.name}    This is a computer-generated statement.`} />
       </Page>
     </Document>
   );

@@ -6,7 +6,8 @@ import { InvoicePdf } from './InvoicePdf';
 
 test('renders a PDF (15 lines, with UPI QR, and cancelled variant)', async () => {
   const upiQr = await QRCode.toDataURL('upi://pay?pa=test@sbi&pn=Test&am=3068.00&cu=INR');
-  for (const d of [doc, { ...doc, status: 'cancelled' as const }]) {
+  const long = { ...doc, status: 'long' as unknown as 'active', lines: Array.from({ length: 40 }, () => doc.lines[0]) };
+  for (const d of [doc, { ...doc, status: 'cancelled' as const }, long]) {
     const buf = await renderToBuffer(<InvoicePdf doc={d} business={business} upiQr={upiQr} />);
     expect(buf.subarray(0, 4).toString()).toBe('%PDF');
     expect(buf.length).toBeGreaterThan(1000);
