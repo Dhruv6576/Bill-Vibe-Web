@@ -24,6 +24,8 @@ export function parse<S extends z.ZodType>(schema: S, input: unknown): z.output<
 
 export const businessSchema = z.object({
   name: z.string().trim().min(1, 'Business name is required'),
+  tagline: optText,
+  contact_person: optText,
   address: optText,
   city: optText,
   state_code: stateCode,

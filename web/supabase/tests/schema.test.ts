@@ -148,3 +148,11 @@ describe('hardening', () => {
   });
 });
 
+
+describe('business branding', () => {
+  test('owner saves tagline and contact person', async () => {
+    await ownerQuery(db, `insert into business_settings (name, state_code, tagline, contact_person) values ('Shree Hari Electronic', '24', 'All Type SMPS Manufacturer', 'Bharat Bhalala')`);
+    const [b] = await ownerQuery<{ tagline: string; contact_person: string }>(db, 'select tagline, contact_person from business_settings');
+    expect(b).toEqual({ tagline: 'All Type SMPS Manufacturer', contact_person: 'Bharat Bhalala' });
+  });
+});
