@@ -1,4 +1,4 @@
-import { Archive, Download, History } from 'lucide-react';
+import { Archive, ChevronDown, Download, History } from 'lucide-react';
 import Link from 'next/link';
 import { PageHeader } from '@/components/kit';
 import { getShops, signedAssetUrl } from '@/lib/queries';
@@ -31,7 +31,8 @@ export default async function SettingsPage() {
             <summary className="card flex cursor-pointer list-none items-center gap-3">
               <ShopTag shop={s ?? undefined} />
               <span className="min-w-0 flex-1 font-semibold">{s?.name ?? (id === 1 ? t('Main shop') : t('Second shop'))}</span>
-              <span className="text-sm text-muted-foreground">{s?.gst_registered === false ? t('No GST') : t('GST')}, prefix {s?.invoice_prefix}</span>
+              <span className="hidden text-sm text-muted-foreground sm:inline">{s?.gst_registered === false ? t('No GST') : t('GST')}, {s?.invoice_prefix}</span>
+              <ChevronDown className="size-5 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden />
             </summary>
             <div className="mt-4"><SettingsForm shop={id} initial={s} logoUrl={images[id - 1].logo} signatureUrl={images[id - 1].signature} /></div>
           </details>

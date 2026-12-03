@@ -89,15 +89,16 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Sea
         <Mini label={t('Due')} value={formatINR(totalDue)} tone="text-pay" />
       </div>
 
-      <ShopFilter shops={shops} current={shop} href={(s) => href({ shop: s })} />
-
-      <div className="flex flex-wrap items-center gap-2 border-b pb-3">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-3 border-b pb-3">
+        <ShopFilter shops={shops} current={shop} href={(s) => href({ shop: s })} />
+        <div className="flex flex-wrap items-center gap-1">
         {(['all', 'unpaid', 'partial', 'paid', 'cancelled'] as Tab[]).map((tb) => (
           <Link key={tb} href={href({ status: tb === 'all' ? undefined : tb })}
             className={`rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors ${tab === tb ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-hover-2 hover:text-foreground'}`}>
             {tb === 'all' ? t('All') : t(LABEL[tb])} <span className="opacity-70">({count(tb)})</span>
           </Link>
         ))}
+        </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
