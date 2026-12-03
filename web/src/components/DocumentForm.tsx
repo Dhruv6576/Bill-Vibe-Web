@@ -204,7 +204,7 @@ export function DocumentForm({ mode, parties, items, shops, doc, copyFrom, defau
       {draft && (
         <div role="status" className="flex flex-wrap items-center gap-3 rounded-xl border border-warn/40 bg-warn-soft p-4">
           <span className="min-w-0 flex-1 text-warn">You have an unsaved invoice from before.</span>
-          <button type="button" className="btn btn-primary" onClick={() => { setF(draft); setDraft(null); }}>Restore it</button>
+          <button type="button" className="btn btn-primary" onClick={() => { setF({ ...draft, shop_id: draft.shop_id ?? 1, show_amounts: draft.show_amounts ?? true, parcels: draft.parcels ?? null }); setDraft(null); }}>Restore it</button>
           <button type="button" className="btn" onClick={() => { writeDraft(null); setDraft(null); }}>Discard</button>
         </div>
       )}
