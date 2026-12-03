@@ -6,13 +6,16 @@ import { todayIST } from '@/lib/fy';
 import { formatINR } from '@/lib/gst';
 import { formatDate, formatTime, monthRange, safeMonth } from '@/lib/month';
 import { createServerSupabase } from '@/lib/supabase/server';
-import { safeShop, ShopFilter, ShopTag } from '@/components/Shop';
+import { safeShop, ShopTag } from '@/components/Shop';
+import { ShopFilter } from '@/components/ShopFilter';
 import { getShops } from '@/lib/queries';
 import { deleteExpense } from '../payments/actions';
+import { getT } from '@/lib/i18n/server';
 
 type Row = { id: string; shop_id: number; created_at: string; date: string; category: string; amount_paise: number; mode: string; note: string | null };
 
 export default async function ExpensesPage({ searchParams }: { searchParams: Promise<{ month?: string; shop?: string }> }) {
+  const t = await getT();
   const params = await searchParams;
   const month = safeMonth(params.month, todayIST().slice(0, 7));
   const { from, to } = monthRange(month);
@@ -33,10 +36,10 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Expenses" sub="Rent, electricity, wages and other running costs" />
+      <PageHeader title={t('Expenses')} sub={t('Rent, electricity, wages and other running costs')} />
 
       <section className="space-y-3">
-        <h2 className="section-title">Add an expense</h2>
+        <h2 className="section-title">{t('Add an expense')}</h2>
         <ExpenseForm categories={categories} shops={shops} />
       </section>
 
@@ -45,7 +48,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
 
       <div className="card space-y-3">
         <div className="flex items-baseline justify-between">
-          <span className="text-muted-foreground">Month total</span>
+          <span className="text-muted-foreground">{t('Month total')}</span>
           <strong className="num text-xl">{formatINR(total)}</strong>
         </div>
         {byCategory.length > 1 && (
@@ -60,7 +63,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
         )}
       </div>
 
-      {rows.length === 0 ? <Empty>No expenses in this month.</Empty> : (
+      {rows.length === 0 ? <Empty>{t('No expenses in this month.')}</Empty> : (
         <div className="rows">
           {rows.map((r) => (
             <div key={r.id} className="row flex-wrap">
@@ -69,7 +72,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
                 <Meta><ShopTag shop={shopById.get(r.shop_id)} /><span>{formatDate(r.date)}</span><span className="whitespace-nowrap">{formatTime(r.created_at)}</span>{r.note && <span>{r.note}</span>}</Meta>
               </span>
               <span className="num font-semibold whitespace-nowrap">{formatINR(Number(r.amount_paise))}</span>
-              <ActionButton action={deleteExpense} id={r.id} label="Delete" danger confirm="Delete this expense?" quiet />
+              <ActionButton action={deleteExpense} id={r.id} label={t('Delete')} danger confirm={t('Delete this expense?')} quiet />
             </div>
           ))}
         </div>

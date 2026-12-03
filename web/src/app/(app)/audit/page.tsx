@@ -4,6 +4,7 @@ import { Empty, PageHeader } from '@/components/kit';
 import { must } from '@/lib/action';
 import { AREAS, type AuditRow, changes, linkFor, subject, verb } from '@/lib/audit';
 import { createServerSupabase } from '@/lib/supabase/server';
+import { getT } from '@/lib/i18n/server';
 
 const PER_PAGE = 50;
 const TONE: Record<string, string> = {
@@ -15,6 +16,7 @@ const day = (iso: string) => new Date(iso).toLocaleDateString('en-IN', { timeZon
 const time = (iso: string) => new Date(iso).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit' });
 
 export default async function AuditPage({ searchParams }: { searchParams: Promise<{ area?: string; page?: string }> }) {
+  const t = await getT();
   const p = await searchParams;
   const area = p.area && AREAS[p.area] ? p.area : 'all';
   const page = Math.max(1, Math.floor(Number(p.page) || 1));
@@ -48,7 +50,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Change history" sub="Every add, edit, cancel and delete, with the time. Kept by the database; it cannot be edited." />
+      <PageHeader title={t('Change history')} sub={t('Every add, edit, cancel and delete, with the time. Kept by the database; it cannot be edited.')} />
 
       <div className="flex flex-wrap gap-2 border-b pb-3">
         {Object.entries(AREAS).map(([k, v]) => (
@@ -59,7 +61,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
         ))}
       </div>
 
-      {shown.length === 0 ? <Empty>No changes recorded here yet.</Empty> : (
+      {shown.length === 0 ? <Empty>{t('No changes recorded here yet.')}</Empty> : (
         <div className="space-y-5">
           {[...byDay].map(([d, list]) => (
             <section key={d}>
@@ -100,10 +102,10 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
       )}
 
       {(page > 1 || more) && (
-        <nav className="flex items-center justify-between" aria-label="Pages">
-          {page > 1 ? <Link href={href({ page: page - 1 })} className="btn"><ChevronLeft />Newer</Link> : <span />}
-          <span className="text-sm text-muted-foreground">Page {page}</span>
-          {more ? <Link href={href({ page: page + 1 })} className="btn">Older<ChevronRight /></Link> : <span />}
+        <nav className="flex items-center justify-between" aria-label={t('Pages')}>
+          {page > 1 ? <Link href={href({ page: page - 1 })} className="btn"><ChevronLeft />{t('Newer')}</Link> : <span />}
+          <span className="text-sm text-muted-foreground">{t('Page')} {page}</span>
+          {more ? <Link href={href({ page: page + 1 })} className="btn">{t('Older')}<ChevronRight /></Link> : <span />}
         </nav>
       )}
     </div>

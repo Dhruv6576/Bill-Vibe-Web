@@ -5,6 +5,8 @@ import { CommandPalette } from '@/components/CommandPalette';
 import { CreateMenu } from '@/components/CreateMenu';
 import { IdleLock } from '@/components/IdleLock';
 import { ThemeToggle } from '@/components/ThemeToggle';
+import { LanguageSwitch } from '@/components/I18n';
+import { getT } from '@/lib/i18n/server';
 import { Toaster } from '@/components/ui/sonner';
 import { Separator } from '@/components/ui/separator';
 import { SidebarInset, SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar';
@@ -29,7 +31,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       </main>
     );
   }
-  const name = business?.name ?? 'Set up your business';
+  const name = business?.name ?? (await getT())('Set up your business');
 
   return (
     <SidebarProvider defaultOpen={cookieStore.get('sidebar_state')?.value !== 'false'}>
@@ -40,6 +42,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <Separator orientation="vertical" className="mr-1 data-[orientation=vertical]:h-4" />
           <div className="flex min-w-0 flex-1 justify-center px-1"><CommandPalette /></div>
           <CreateMenu />
+          <LanguageSwitch />
           <ThemeToggle />
         </header>
         <main className="w-full min-w-0 px-4 pt-5 pb-28 sm:px-6 md:pb-8 2xl:px-8">{children}</main>

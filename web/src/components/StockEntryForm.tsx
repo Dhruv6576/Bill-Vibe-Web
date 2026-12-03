@@ -9,17 +9,20 @@ import { SaveStatus } from '@/components/SaveStatus';
 import { todayIST } from '@/lib/fy';
 import type { Item } from '@/lib/types';
 import { useSave } from '@/lib/useSave';
+import { useT } from '@/components/I18n';
+import { k } from '@/lib/i18n';
 
 type Kind = 'opening' | 'made' | 'used' | 'adjust';
 const KIND: Record<Kind, { label: string; hint: string; icon: typeof Package }> = {
-  opening: { label: 'Opening stock', hint: 'What you have today', icon: Package },
-  made: { label: 'Made', hint: 'Built in the workshop', icon: Factory },
-  used: { label: 'Used', hint: 'Used in building', icon: Wrench },
-  adjust: { label: 'Adjust', hint: 'Correct a count', icon: SlidersHorizontal },
+  opening: { label: k('Opening stock'), hint: k('What you have today'), icon: Package },
+  made: { label: k('Made'), hint: k('Built in the workshop'), icon: Factory },
+  used: { label: k('Used'), hint: k('Used in building'), icon: Wrench },
+  adjust: { label: k('Adjust'), hint: k('Correct a count'), icon: SlidersHorizontal },
 };
 
 /** Quick manual stock entries. Made only for products, Used only for components. */
 export function StockEntryForm({ item, showOpening }: { item: Item; showOpening: boolean }) {
+  const t = useT();
   const router = useRouter();
   const [kind, setKind] = useState<Kind | null>(null);
   const save = useSave(saveStockEntry);
@@ -32,7 +35,7 @@ export function StockEntryForm({ item, showOpening }: { item: Item; showOpening:
 
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3" role="group" aria-label="Type of stock entry">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3" role="group" aria-label={t('Type of stock entry')}>
         {kinds.map((k) => {
           const { label, hint, icon: Icon } = KIND[k];
           const on = kind === k;
@@ -40,7 +43,7 @@ export function StockEntryForm({ item, showOpening }: { item: Item; showOpening:
             <button key={k} type="button" aria-pressed={on} onClick={() => setKind(k)}
               className={`flex min-h-16 items-center gap-3 rounded-xl border p-3 text-left transition-colors ${on ? 'border-primary bg-primary text-white' : 'border-border bg-card hover:border-primary/40'}`}>
               <Icon className={`size-6 shrink-0 ${on ? '' : 'text-primary'}`} aria-hidden />
-              <span><span className="block font-semibold">{label}</span><span className={`text-sm ${on ? 'text-white/80' : 'text-muted-foreground'}`}>{hint}</span></span>
+              <span><span className="block font-semibold">{t(label)}</span><span className={`text-sm ${on ? 'text-white/80' : 'text-muted-foreground'}`}>{t(hint)}</span></span>
             </button>
           );
         })}
@@ -58,22 +61,22 @@ export function StockEntryForm({ item, showOpening }: { item: Item; showOpening:
         >
           <input type="hidden" name="item_id" value={item.id} />
           <input type="hidden" name="kind" value={kind} />
-          <TextField label="Date" name="date" type="date" defaultValue={todayIST()} required />
-          <TextField label={`Quantity (${item.unit})`} name="qty" inputMode="decimal" required autoFocus />
+          <TextField label={t('Date')} name="date" type="date" defaultValue={todayIST()} required />
+          <TextField label={`${t('Quantity')} (${item.unit})`} name="qty" inputMode="decimal" required autoFocus />
           {kind === 'adjust' && (
             <>
               <label className="field">
-                <span>Direction</span>
+                <span>{t('Direction')}</span>
                 <select name="direction" defaultValue="in">
-                  <option value="in">Add (+)</option>
+                  <option value="in">{t('Add (+)')}</option>
                   <option value="out">Remove (−)</option>
                 </select>
               </label>
-              <TextField label="Reason" name="reason" required placeholder="e.g. counted, damaged" />
+              <TextField label={t('Reason')} name="reason" required placeholder="e.g. counted, damaged" />
             </>
           )}
           <div className="flex flex-wrap items-center gap-3 sm:col-span-4">
-            <button className="btn btn-primary" disabled={save.state === 'saving'}>Save {KIND[kind].label}</button>
+            <button className="btn btn-primary" disabled={save.state === 'saving'}>{t('Save')} {t(KIND[kind].label)}</button>
             <SaveStatus state={save.state} error={save.error} onRetry={save.retry} />
           </div>
         </form>

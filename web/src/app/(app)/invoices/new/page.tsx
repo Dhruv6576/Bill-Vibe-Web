@@ -3,8 +3,10 @@ import { DocumentForm } from '@/components/DocumentForm';
 import { PageHeader } from '@/components/kit';
 import { getDocFormData, getDocument } from '@/lib/queries';
 import { saveInvoice } from '../actions';
+import { getT } from '@/lib/i18n/server';
 
 export default async function NewInvoicePage({ searchParams }: { searchParams: Promise<{ party?: string; from?: string }> }) {
+  const t = await getT();
   const { party, from } = await searchParams;
   const [{ business, shops, parties, items, lastRates }, copy] = await Promise.all([
     getDocFormData('invoice'),
@@ -13,8 +15,8 @@ export default async function NewInvoicePage({ searchParams }: { searchParams: P
   if (!business) redirect('/settings');
   return (
     <div className="space-y-4">
-      <PageHeader title="New invoice" back={{ href: '/invoices', label: 'Invoices' }}
-        sub={copy ? `Copied from ${copy.doc_no}. Check quantities and rates, then save.` : undefined} />
+      <PageHeader title={t('New invoice')} back={{ href: '/invoices', label: t('Invoices') }}
+        sub={copy ? t('Copied from {no}. Check quantities and rates, then save.', { no: copy.doc_no ?? '' }) : undefined} />
       <DocumentForm lastRates={lastRates} mode="invoice" parties={parties} items={items} shops={shops}
         defaultPartyId={party} copyFrom={copy ?? undefined} save={saveInvoice} />
     </div>

@@ -10,11 +10,13 @@ import { getBusiness, getShops } from '@/lib/queries';
 import { ShopTag } from '@/components/Shop';
 import { reminderMessage, waLink } from '@/lib/receipt';
 import { createServerSupabase } from '@/lib/supabase/server';
+import { getT } from '@/lib/i18n/server';
 
 const DAY = 86_400_000;
 
 /** Everyone who owes money, biggest first, with a one-tap WhatsApp reminder. */
 export default async function RemindersPage() {
+  const t = await getT();
   const supabase = await createServerSupabase();
   const [business, shops, shopBalances, parties, ledger] = await Promise.all([
     getBusiness(),
@@ -50,15 +52,15 @@ export default async function RemindersPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Collect money" sub="Everyone who owes you, biggest first. Tap WhatsApp to send a polite reminder." />
+      <PageHeader title={t('Collect money')} sub={t('Everyone who owes you, biggest first. Tap WhatsApp to send a polite reminder.')} />
 
       <div className="card py-3 sm:py-4">
-        <div className="text-sm text-muted-foreground">Total to collect from {rows.length} {rows.length === 1 ? 'party' : 'parties'}</div>
+        <div className="text-sm text-muted-foreground">{t('Total to collect from')} {rows.length} {rows.length === 1 ? 'party' : 'parties'}</div>
         <div className="num text-lg font-semibold text-receive">{formatINR(total)}</div>
       </div>
 
       {rows.length === 0 ? (
-        <Empty>Nobody owes you money right now.</Empty>
+        <Empty>{t('Nobody owes you money right now.')}</Empty>
       ) : (
         <div className="rows">
           {rows.map(({ p, due, u, days, wa, list }) => (
@@ -67,7 +69,7 @@ export default async function RemindersPage() {
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-semibold">{p.name}</span>
                   <Meta>
-                    {u ? <span>{u.bills} unpaid {u.bills === 1 ? 'bill' : 'bills'}, oldest {formatDate(u.oldest)}</span> : <span>Opening balance</span>}
+                    {u ? <span>{u.bills} unpaid {u.bills === 1 ? 'bill' : 'bills'}, oldest {formatDate(u.oldest)}</span> : <span>{t('Opening balance')}</span>}
                     {days !== null && (
                       <span className={`chip ${days > 60 ? 'bg-pay-soft text-pay' : days > 30 ? 'bg-warn-soft text-warn' : 'bg-hover-2 text-muted-foreground'}`}>{days} days</span>
                     )}
@@ -83,10 +85,10 @@ export default async function RemindersPage() {
               </Link>
               {wa ? (
                 <a href={wa} target="_blank" rel="noopener" className="btn shrink-0 border-0 bg-[#25D366] font-semibold text-white hover:bg-[#1ebe5b]" aria-label={`Send WhatsApp reminder to ${p.name}`}>
-                  <MessageCircle aria-hidden /><span className="hidden sm:inline">Remind</span>
+                  <MessageCircle aria-hidden /><span className="hidden sm:inline">{t('Remind')}</span>
                 </a>
               ) : (
-                <Link href={`/parties/${p.id}`} className="shrink-0 text-xs text-muted-foreground underline">Add mobile</Link>
+                <Link href={`/parties/${p.id}`} className="shrink-0 text-xs text-muted-foreground underline">{t('Add mobile')}</Link>
               )}
             </div>
           ))}

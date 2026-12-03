@@ -8,6 +8,8 @@ import { todayIST } from '@/lib/fy';
 import { formatINR } from '@/lib/gst';
 import { formatDate, formatTime, monthRange } from '@/lib/month';
 import { getShops } from '@/lib/queries';
+import { getT } from '@/lib/i18n/server';
+import type { T } from '@/lib/i18n';
 import { shopLabel } from '@/components/Shop';
 import { followUps } from '@/lib/followup';
 import { reminderMessage, waLink } from '@/lib/receipt';
@@ -21,12 +23,13 @@ type Summary = {
 };
 type Inv = { id: string; created_at: string; doc_no: string; date: string; total_paise: number; status: string; party: { name: string } };
 
-function greeting(): string {
+function greeting(t: T): string {
   const h = Number(new Date().toLocaleString('en-IN', { hour: 'numeric', hour12: false, timeZone: 'Asia/Kolkata' }));
-  return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+  return h < 12 ? t('Good morning') : h < 17 ? t('Good afternoon') : t('Good evening');
 }
 
 export default async function HomePage() {
+  const t = await getT();
   const supabase = await createServerSupabase();
   const today = todayIST();
   const months = lastMonths(today, 6);
@@ -81,7 +84,7 @@ export default async function HomePage() {
 
   // Who owes most
   const partyById = new Map(parties.map((p) => [p.id, p]));
-  const owes = balances.map((b) => ({ label: partyById.get(b.party_id)?.name ?? 'Party', value: Number(b.balance_paise), href: `/parties/${b.party_id}`, sub: partyById.get(b.party_id)?.phone ?? undefined }));
+  const owes = balances.map((b) => ({ label: partyById.get(b.party_id)?.name ?? t('Party'), value: Number(b.balance_paise), href: `/parties/${b.party_id}`, sub: partyById.get(b.party_id)?.phone ?? undefined }));
 
   // Follow up: money due and no payment for 15 days or more.
   const dueByParty = new Map<string, number>();
@@ -101,7 +104,7 @@ export default async function HomePage() {
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
           <div>
             <h1 className="text-[clamp(1.6rem,2.4vw,2.1rem)] leading-tight font-semibold tracking-[-0.034em]">
-              {greeting()}, <span className="font-script text-[1.18em] font-normal tracking-normal text-gold">{firstName}</span>
+              {greeting(t)}, <span className="font-script text-[1.18em] font-normal tracking-normal text-gold">{firstName}</span>
             </h1>
             <p className="mt-2 flex items-center gap-2 text-sm text-muted-foreground">
               {needs > 0 ? (
@@ -109,35 +112,35 @@ export default async function HomePage() {
                   <span><b className="text-foreground">{needs} {needs === 1 ? 'item is' : 'items are'}</b> running low.</span></>
               ) : (
                 <><span className="grid size-5 place-items-center rounded-full bg-receive-soft text-receive"><CircleCheck className="size-3" /></span>
-                  <span>Stock is fine. {formatDate(today)}</span></>
+                  <span>{t('Stock is fine.')} {formatDate(today)}</span></>
               )}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Link href="/invoices/new" className="btn btn-gold h-10 rounded-full px-5 font-semibold"><Plus className="size-4" />New invoice</Link>
-            <Link href="/purchases/new" className="btn h-10"><PackagePlus className="size-4" />Stock arrived</Link>
-            <Link href="/payments?new=1&direction=in" className="btn h-10"><ArrowDownLeft className="size-4" />Money received</Link>
+            <Link href="/invoices/new" className="btn btn-gold h-10 rounded-full px-5 font-semibold"><Plus className="size-4" />{t('New invoice')}</Link>
+            <Link href="/purchases/new" className="btn h-10"><PackagePlus className="size-4" />{t('Stock arrived')}</Link>
+            <Link href="/payments?new=1&direction=in" className="btn h-10"><ArrowDownLeft className="size-4" />{t('Money received')}</Link>
           </div>
         </div>
       </section>
 
       {/* 2. Money */}
       <section className="space-y-3">
-        <SectionTitle title="Your money" sub="This month, and what is still open" />
+        <SectionTitle title={t('Your money')} sub={t('This month, and what is still open')} />
         <KpiStrip items={[
-          { label: 'Sales this month', value: formatINR(Number(summary.month_sales_paise)), help: `${split('month_sales_paise')}. Today ${formatINR(Number(summary.today_sales_paise))}`, tone: 'gold', href: '/invoices' },
-          { label: 'Received this month', value: formatINR(receivedMonth), help: shops.map((s) => `${shopLabel(s)} ${formatINR(received.filter((p) => p.shop_id === s.id).reduce((t, p) => t + Number(p.amount_paise), 0))}`).join(', '), tone: 'gain', href: '/payments' },
-          { label: 'To receive', value: formatINR(Number(summary.to_receive_paise)), help: split('to_receive_paise'), href: '/reminders' },
-          { label: 'To pay', value: formatINR(Number(summary.to_pay_paise)), help: split('to_pay_paise'), tone: 'loss', href: '/parties?kind=supplier' },
+          { label: t('Sales this month'), value: formatINR(Number(summary.month_sales_paise)), help: `${split('month_sales_paise')}. ${t('Today')} ${formatINR(Number(summary.today_sales_paise))}`, tone: 'gold', href: '/invoices' },
+          { label: t('Received this month'), value: formatINR(receivedMonth), help: shops.map((s) => `${shopLabel(s)} ${formatINR(received.filter((p) => p.shop_id === s.id).reduce((t, p) => t + Number(p.amount_paise), 0))}`).join(', '), tone: 'gain', href: '/payments' },
+          { label: t('To receive'), value: formatINR(Number(summary.to_receive_paise)), help: split('to_receive_paise'), href: '/reminders' },
+          { label: t('To pay'), value: formatINR(Number(summary.to_pay_paise)), help: split('to_pay_paise'), tone: 'loss', href: '/parties?kind=supplier' },
         ]} />
         {chase.length > 0 && (
           <section className="card space-y-3 border-warn/40">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h2 className="flex items-center gap-2 font-semibold"><BellRing className="size-4 text-warn" aria-hidden />Follow up: no payment for 15 days or more</h2>
-                <p className="text-sm text-muted-foreground">{chase.length} {chase.length === 1 ? 'party owes' : 'parties owe'} {formatINR(chase.reduce((t, f) => t + f.due, 0))} and {chase.length === 1 ? 'has' : 'have'} not paid lately.</p>
+                <h2 className="flex items-center gap-2 font-semibold"><BellRing className="size-4 text-warn" aria-hidden />{t('Follow up: no payment for 15 days or more')}</h2>
+                <p className="text-sm text-muted-foreground">{t('{n} parties owe {amount} and have not paid lately.', { n: chase.length, amount: formatINR(chase.reduce((sum, f) => sum + f.due, 0)) })}</p>
               </div>
-              <Link href="/reminders" className="btn">See all</Link>
+              <Link href="/reminders" className="btn">{t('See all')}</Link>
             </div>
             <div className="rows">
               {chase.slice(0, 6).map((f) => {
@@ -151,15 +154,15 @@ export default async function HomePage() {
                     <Link href={`/parties/${f.party_id}`} className="min-w-0 flex-1">
                       <span className="block truncate font-semibold">{p.name}</span>
                       <span className="text-sm text-muted-foreground">
-                        {f.paidBefore ? `No payment for ${f.days} days (last on ${formatDate(f.since)})` : `Never paid. First bill ${f.days} days ago (${formatDate(f.since)})`}
+                        {f.paidBefore ? t('No payment for {days} days (last on {date})', { days: f.days, date: formatDate(f.since) }) : t('Never paid. First bill {days} days ago ({date})', { days: f.days, date: formatDate(f.since) })}
                       </span>
                     </Link>
-                    <span className={`chip ${f.days > 60 ? 'bg-pay-soft text-pay' : f.days > 30 ? 'bg-warn-soft text-warn' : 'bg-hover-2 text-muted-foreground'}`}>{f.days} days</span>
+                    <span className={`chip ${f.days > 60 ? 'bg-pay-soft text-pay' : f.days > 30 ? 'bg-warn-soft text-warn' : 'bg-hover-2 text-muted-foreground'}`}>{t('{n} days', { n: f.days })}</span>
                     <span className="num font-semibold whitespace-nowrap text-receive">{formatINR(f.due)}</span>
                     {wa ? (
                       <a href={wa} target="_blank" rel="noopener" aria-label={`Send WhatsApp reminder to ${p.name}`}
                         className="grid size-9 shrink-0 place-items-center rounded-full text-[#25D366] hover:bg-[#25D366]/15"><MessageCircle className="size-5" /></a>
-                    ) : <Link href={`/parties/${f.party_id}`} className="shrink-0 text-xs text-muted-foreground underline">Add mobile</Link>}
+                    ) : <Link href={`/parties/${f.party_id}`} className="shrink-0 text-xs text-muted-foreground underline">{t('Add mobile')}</Link>}
                   </div>
                 );
               })}
@@ -167,15 +170,15 @@ export default async function HomePage() {
           </section>
         )}
         <div className="grid gap-4 xl:grid-cols-12">
-          <Panel className="xl:col-span-7" title="Sales and purchases" sub={<>Last 6 months, with GST. Sales total <b className="text-foreground">{shortINR(sixMonthSales)}</b></>}
-            action={<Legend items={[{ label: 'Sales', color: CHART_COLORS[0] }, { label: 'Purchases', color: CHART_COLORS[2] }]} />}>
+          <Panel className="xl:col-span-7" title={t('Sales and purchases')} sub={<>{t('Last 6 months, with GST. Sales total')} <b className="text-foreground">{shortINR(sixMonthSales)}</b></>}
+            action={<Legend items={[{ label: t('Sales'), color: CHART_COLORS[0] }, { label: t('Purchases'), color: CHART_COLORS[2] }]} />}>
             <ColumnChart labels={monthNames} series={[
-              { name: 'Sales', color: CHART_COLORS[0], values: sales },
-              { name: 'Purchases', color: CHART_COLORS[2], values: bought },
+              { name: t('Sales'), color: CHART_COLORS[0], values: sales },
+              { name: t('Purchases'), color: CHART_COLORS[2], values: bought },
             ]} />
           </Panel>
-          <Panel className="xl:col-span-5" title="What sold this month" sub="By item, before GST">
-            <Donut items={sold.map((s) => ({ ...s, href: s.label === 'Others' ? '/invoices' : undefined }))} centerLabel="Sold" centerValue={shortINR(soldTotal)} format={shortINR} />
+          <Panel className="xl:col-span-5" title={t('What sold this month')} sub={t('By item, before GST')}>
+            <Donut empty={t('Nothing to show yet.')} items={sold.map((s) => ({ ...s, href: s.label === 'Others' ? '/invoices' : undefined }))} centerLabel={t('Sold')} centerValue={shortINR(soldTotal)} format={shortINR} />
           </Panel>
         </div>
       </section>
@@ -183,20 +186,20 @@ export default async function HomePage() {
       {/* 3. Parties and stock */}
       <section className="grid gap-4 lg:grid-cols-2">
         <div className="flex flex-col gap-3">
-          <SectionTitle title="Who owes you most" sub="Open balances, largest first" />
-          <Panel className="flex-1" title="Top balances" sub={<>Total to receive <b className="text-foreground">{formatINR(Number(summary.to_receive_paise))}</b></>}
-            action={<Link href="/parties?kind=customer" className="text-xs font-semibold text-gold hover:underline">All parties</Link>}>
-            <RankBars items={owes} empty="Nobody owes you money right now." />
+          <SectionTitle title={t('Who owes you most')} sub={t('Open balances, largest first')} />
+          <Panel className="flex-1" title={t('Top balances')} sub={<>{t('Total to receive')} <b className="text-foreground">{formatINR(Number(summary.to_receive_paise))}</b></>}
+            action={<Link href="/parties?kind=customer" className="text-xs font-semibold text-gold hover:underline">{t('All parties')}</Link>}>
+            <RankBars items={owes} empty={t('Nobody owes you money right now.')} />
           </Panel>
         </div>
         <div className="flex flex-col gap-3">
-          <SectionTitle title="Stock health" sub={`${items.length} items`} />
-          <Panel className="flex-1" title="Items by stock level" sub="Tap a row to see the list"
-            action={<Link href="/items" className="text-xs font-semibold text-gold hover:underline">All items</Link>}>
-            <Donut centerLabel="Items" centerValue={String(items.length)} format={(v) => String(v)} items={[
-              { label: 'Out of stock', value: out, color: '#EE6B63', href: '/items' },
-              { label: 'Running low', value: low, color: '#E0BD7E', href: '/items' },
-              { label: 'Healthy', value: ok, color: '#7BC596', href: '/items' },
+          <SectionTitle title={t('Stock health')} sub={t('{n} items', { n: items.length })} />
+          <Panel className="flex-1" title={t('Items by stock level')} sub={t('Tap a row to see the list')}
+            action={<Link href="/items" className="text-xs font-semibold text-gold hover:underline">{t('All items')}</Link>}>
+            <Donut empty={t('Nothing to show yet.')} centerLabel={t('Items')} centerValue={String(items.length)} format={(v) => String(v)} items={[
+              { label: t('Out of stock'), value: out, color: '#EE6B63', href: '/items' },
+              { label: t('Running low'), value: low, color: '#E0BD7E', href: '/items' },
+              { label: t('Healthy'), value: ok, color: '#7BC596', href: '/items' },
             ]} />
           </Panel>
         </div>
@@ -204,16 +207,16 @@ export default async function HomePage() {
 
       {/* 4. Recent invoices */}
       <section className="space-y-3">
-        <SectionTitle title="Recent invoices" sub="The latest bills you made" action={<Link href="/invoices" className="text-xs font-semibold text-gold hover:underline">View all</Link>} />
+        <SectionTitle title={t('Recent invoices')} sub={t('The latest bills you made')} action={<Link href="/invoices" className="text-xs font-semibold text-gold hover:underline">{t('View all')}</Link>} />
         <div className="overflow-hidden rounded-[20px] border bg-card">
           {invoices.length === 0 ? (
             <div className="flex flex-col items-center gap-3 px-6 py-12 text-center">
-              <p className="text-muted-foreground">No invoices yet.</p>
-              <Link href="/invoices/new" className="btn btn-gold rounded-full px-5 font-semibold"><Plus className="size-4" />Make the first invoice</Link>
+              <p className="text-muted-foreground">{t('No invoices yet.')}</p>
+              <Link href="/invoices/new" className="btn btn-gold rounded-full px-5 font-semibold"><Plus className="size-4" />{t('Make the first invoice')}</Link>
             </div>
           ) : (
             <table className="table">
-              <thead><tr><th>Party</th><th className="hidden sm:table-cell">Invoice</th><th className="hidden sm:table-cell">Date</th><th className="text-right">Amount</th></tr></thead>
+              <thead><tr><th>{t('Party')}</th><th className="hidden sm:table-cell">{t('Invoice')}</th><th className="hidden sm:table-cell">{t('Date')}</th><th className="text-right">{t('Amount')}</th></tr></thead>
               <tbody>
                 {invoices.slice(0, 6).map((r) => (
                   <tr key={r.id} className="relative">
@@ -224,7 +227,7 @@ export default async function HomePage() {
                     <td className="hidden text-muted-foreground sm:table-cell">{r.doc_no}</td>
                     <td className="hidden text-muted-foreground sm:table-cell">{formatDate(r.date)}, {formatTime(r.created_at)}</td>
                     <td className="num text-right font-semibold">
-                      {r.status === 'cancelled' ? <span className="chip bg-pay-soft text-pay">Cancelled</span> : formatINR(Number(r.total_paise))}
+                      {r.status === 'cancelled' ? <span className="chip bg-pay-soft text-pay">{t('Cancelled')}</span> : formatINR(Number(r.total_paise))}
                     </td>
                   </tr>
                 ))}

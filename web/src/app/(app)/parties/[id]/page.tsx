@@ -15,16 +15,18 @@ import { createServerSupabase } from '@/lib/supabase/server';
 import type { Party } from '@/lib/types';
 import { deleteParty } from '../actions';
 import { PartyForm } from '../PartyForm';
+import { getT } from '@/lib/i18n/server';
+import { k } from '@/lib/i18n';
 
 /** Accounting style: Dr = they owe us, Cr = we owe them. */
 
 type Look = { label: string; icon: typeof ReceiptText; tone: string; bar: string; href: (id: string) => string };
 const KIND: Record<LedgerRow['kind'] | 'transfer', Look> = {
-  invoice: { label: 'Sale invoice', icon: ReceiptText, tone: 'bg-gold/15 text-gold', bar: 'border-l-gold', href: (id) => `/invoices/${id}` },
-  purchase: { label: 'Purchase bill', icon: Truck, tone: 'bg-warn-soft text-warn', bar: 'border-l-warn', href: (id) => `/purchases/${id}` },
-  payment_in: { label: 'Money received', icon: ArrowDownLeft, tone: 'bg-receive-soft text-receive', bar: 'border-l-receive', href: () => '/payments' },
-  payment_out: { label: 'Money paid', icon: ArrowUpRight, tone: 'bg-pay-soft text-pay', bar: 'border-l-pay', href: () => '/payments' },
-  transfer: { label: 'Party transfer', icon: ArrowLeftRight, tone: 'bg-hover-2 text-foreground', bar: 'border-l-muted-foreground', href: () => '/payments' },
+  invoice: { label: k('Sale invoice'), icon: ReceiptText, tone: 'bg-gold/15 text-gold', bar: 'border-l-gold', href: (id) => `/invoices/${id}` },
+  purchase: { label: k('Purchase bill'), icon: Truck, tone: 'bg-warn-soft text-warn', bar: 'border-l-warn', href: (id) => `/purchases/${id}` },
+  payment_in: { label: k('Money received'), icon: ArrowDownLeft, tone: 'bg-receive-soft text-receive', bar: 'border-l-receive', href: () => '/payments' },
+  payment_out: { label: k('Money paid'), icon: ArrowUpRight, tone: 'bg-pay-soft text-pay', bar: 'border-l-pay', href: () => '/payments' },
+  transfer: { label: k('Party transfer'), icon: ArrowLeftRight, tone: 'bg-hover-2 text-foreground', bar: 'border-l-muted-foreground', href: () => '/payments' },
 };
 const lookOf = (r: LedgerRow) => (r.ref.startsWith('Transfer ') ? KIND.transfer : KIND[r.kind]);
 const refOf = (r: LedgerRow) => (r.ref.startsWith('Transfer ') ? r.ref.slice('Transfer '.length) : r.ref);
@@ -40,6 +42,7 @@ function DrCr({ paise }: { paise: number }) {
 }
 
 export default async function PartyPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ order?: string }> }) {
+  const t = await getT();
   const { id } = await params;
   const oldestFirst = (await searchParams).order === 'old';
   const supabase = await createServerSupabase();
@@ -59,25 +62,25 @@ export default async function PartyPage({ params, searchParams }: { params: Prom
   const shown = oldestFirst ? rows : [...rows].reverse();
   const openingRow = (
     <tr key="opening" className="border-l-4 border-l-transparent bg-muted/40">
-      <td></td><td className="font-medium">Opening balance</td><td></td><td></td>
+      <td></td><td className="font-medium">{t('Opening balance')}</td><td></td><td></td>
       <td className="num text-right font-semibold whitespace-nowrap"><DrCr paise={opening} /></td>
     </tr>
   );
   const supplierFirst = party.kind === 'supplier';
-  const receive = <Link key="in" href={`/payments?new=1&party=${id}&direction=in`} className={`btn ${supplierFirst ? '' : 'btn-primary'}`}><ArrowDownLeft aria-hidden />Receive payment</Link>;
-  const pay = <Link key="out" href={`/payments?new=1&party=${id}&direction=out`} className={`btn ${supplierFirst ? 'btn-primary' : ''}`}><ArrowUpRight aria-hidden />Pay</Link>;
+  const receive = <Link key="in" href={`/payments?new=1&party=${id}&direction=in`} className={`btn ${supplierFirst ? '' : 'btn-primary'}`}><ArrowDownLeft aria-hidden />{t('Receive payment')}</Link>;
+  const pay = <Link key="out" href={`/payments?new=1&party=${id}&direction=out`} className={`btn ${supplierFirst ? 'btn-primary' : ''}`}><ArrowUpRight aria-hidden />{t('Pay')}</Link>;
 
   return (
     <div className="space-y-4">
-      <PageHeader title={party.name} back={{ href: '/parties', label: 'Parties' }}
+      <PageHeader title={party.name} back={{ href: '/parties', label: t('Parties') }}
         sub={<span className="flex flex-wrap gap-x-4">
-          <span>{party.gstin ? `GSTIN ${party.gstin}` : 'No GSTIN'}</span>
+          <span>{party.gstin ? `GSTIN ${party.gstin}` : t('No GSTIN')}</span>
           {party.state_code && <span>{stateName(party.state_code)}</span>}
           {party.phone && <a href={`tel:${party.phone}`} className="inline-flex items-center gap-1 font-medium text-primary hover:underline"><Phone className="size-4" aria-hidden />{party.phone}</a>}
         </span>} />
 
       <section className={`rounded-2xl p-5 ${balance > 0 ? 'bg-receive-soft' : balance < 0 ? 'bg-pay-soft' : 'bg-card border border-border'}`}>
-        <div className="text-muted-foreground">Total balance, both shops</div>
+        <div className="text-muted-foreground">{t('Total balance, both shops')}</div>
         <p className="num mt-1 text-[1.9rem] leading-tight"><Balance paise={balance} /></p>
         <div className="mt-3 grid gap-2 sm:grid-cols-2">
           {shops.map((s) => (
@@ -87,14 +90,14 @@ export default async function PartyPage({ params, searchParams }: { params: Prom
             </div>
           ))}
         </div>
-        <p className="mt-2 text-xs text-muted-foreground">The opening balance counts under {shops[0]?.short_name || shops[0]?.name}.</p>
+        <p className="mt-2 text-xs text-muted-foreground">{t('The opening balance counts under')} {shops[0]?.short_name || shops[0]?.name}.</p>
       </section>
 
       <div className="flex flex-wrap gap-2">
         {supplierFirst ? [pay, receive] : [receive, pay]}
-        <Link href={`/payments?transfer=1&from=${id}`} className="btn"><ArrowLeftRight aria-hidden />Pays another party</Link>
-        <Link href={`/invoices/new?party=${id}`} className="btn"><ReceiptText aria-hidden />New invoice</Link>
-        <SharePdfButton url={`/api/pdf/statement/${id}`} filename={`Statement-${party.name.replace(/[^\w-]+/g, '_')}.pdf`} label="Share statement" />
+        <Link href={`/payments?transfer=1&from=${id}`} className="btn"><ArrowLeftRight aria-hidden />{t('Pays another party')}</Link>
+        <Link href={`/invoices/new?party=${id}`} className="btn"><ReceiptText aria-hidden />{t('New invoice')}</Link>
+        <SharePdfButton url={`/api/pdf/statement/${id}`} filename={`Statement-${party.name.replace(/[^\w-]+/g, '_')}.pdf`} label={t('Share statement')} />
       </div>
       <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
         The statement shows both shops. One shop only:
@@ -103,25 +106,25 @@ export default async function PartyPage({ params, searchParams }: { params: Prom
 
       <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="section-title">Ledger</h2>
+          <h2 className="section-title">{t('Ledger')}</h2>
           <Link href={oldestFirst ? `/parties/${id}` : `/parties/${id}?order=old`} className="btn">
-            <ArrowDownUp aria-hidden />{oldestFirst ? 'Oldest first' : 'Newest first'}
+            <ArrowDownUp aria-hidden />{oldestFirst ? t('Oldest first') : t('Newest first')}
           </Link>
         </div>
 
         <div className="grid grid-cols-3 gap-2 text-sm">
           <div className="rounded-xl border bg-card px-3 py-2">
-            <div className="text-xs text-muted-foreground">Debit total</div>
+            <div className="text-xs text-muted-foreground">{t('Debit total')}</div>
             <div className="num font-semibold">{formatINR(totalDebit)}</div>
             <div className="text-[0.7rem] text-muted-foreground">your bills to them, money you paid</div>
           </div>
           <div className="rounded-xl border bg-card px-3 py-2">
-            <div className="text-xs text-muted-foreground">Credit total</div>
+            <div className="text-xs text-muted-foreground">{t('Credit total')}</div>
             <div className="num font-semibold">{formatINR(totalCredit)}</div>
             <div className="text-[0.7rem] text-muted-foreground">their bills, money you got</div>
           </div>
           <div className={`rounded-xl px-3 py-2 ${balance > 0 ? 'bg-receive-soft' : balance < 0 ? 'bg-pay-soft' : 'border bg-card'}`}>
-            <div className="text-xs text-muted-foreground">Closing balance</div>
+            <div className="text-xs text-muted-foreground">{t('Closing balance')}</div>
             <div className="num font-semibold"><DrCr paise={balance} /></div>
             <div className="text-[0.7rem] text-muted-foreground">{balance > 0 ? 'they owe you' : balance < 0 ? 'you owe them' : 'settled'}</div>
           </div>
@@ -129,7 +132,7 @@ export default async function PartyPage({ params, searchParams }: { params: Prom
 
         <div className="overflow-x-auto rounded-[20px] border bg-card">
           <table className="table min-w-[640px]">
-            <thead><tr><th>Date</th><th>Entry</th><th className="text-right">Debit</th><th className="text-right">Credit</th><th className="text-right">Balance</th></tr></thead>
+            <thead><tr><th>{t('Date')}</th><th>{t('Entry')}</th><th className="text-right">{t('Debit')}</th><th className="text-right">{t('Credit')}</th><th className="text-right">{t('Balance')}</th></tr></thead>
             <tbody>
               {oldestFirst && openingRow}
               {shown.map((r) => {
@@ -141,7 +144,7 @@ export default async function PartyPage({ params, searchParams }: { params: Prom
                     <td>
                       <Link href={look.href(r.source_id)} className="inline-flex items-center gap-2 hover:underline">
                         <ShopTag shop={shopById.get(r.shop_id)} className="text-[0.68rem]" />
-                        <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap ${look.tone}`}><Icon className="size-3.5" aria-hidden />{look.label}</span>
+                        <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap ${look.tone}`}><Icon className="size-3.5" aria-hidden />{t(look.label)}</span>
                         <span className="text-muted-foreground">{refOf(r)}</span>
                       </Link>
                     </td>
@@ -156,15 +159,15 @@ export default async function PartyPage({ params, searchParams }: { params: Prom
           </table>
         </div>
         <p className="text-sm text-muted-foreground">
-          <span className="font-semibold text-receive">Dr</span> = they owe you. <span className="font-semibold text-pay">Cr</span> = you owe them.
+          <span className="font-semibold text-receive">{t('Dr')}</span> = they owe you. <span className="font-semibold text-pay">{t('Cr')}</span> = you owe them.
           Debit adds to what they owe (your bill to them, money you paid them). Credit takes away (their bill to you, money you got from them).
         </p>
       </section>
 
       <section className="space-y-3">
-        <h2 className="section-title">Party details</h2>
+        <h2 className="section-title">{t('Party details')}</h2>
         <PartyForm party={party} />
-        <DeleteButton action={deleteParty} id={party.id} label="Delete party" redirectTo="/parties" />
+        <DeleteButton action={deleteParty} id={party.id} label={t('Delete party')} redirectTo="/parties" />
       </section>
     </div>
   );

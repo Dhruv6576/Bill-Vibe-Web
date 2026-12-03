@@ -80,9 +80,9 @@ export function ColumnChart({ labels, series }: { labels: string[]; series: { na
 }
 
 /** Donut with a centre figure and a clickable key list beside it. */
-export function Donut({ items, centerLabel, centerValue, format = formatINR }: {
+export function Donut({ items, centerLabel, centerValue, format = formatINR, empty = 'Nothing to show yet.' }: {
   items: { label: string; value: number; color: string; href?: string }[];
-  centerLabel: string; centerValue: string; format?: (v: number) => string;
+  centerLabel: string; centerValue: string; format?: (v: number) => string; empty?: string;
 }) {
   const shown = items.filter((i) => i.value > 0);
   const segs = donutSegments(shown.map((i) => i.value));
@@ -104,7 +104,7 @@ export function Donut({ items, centerLabel, centerValue, format = formatINR }: {
         </div>
       </div>
       {shown.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Nothing to show yet.</p>
+        <p className="text-sm text-muted-foreground">{empty}</p>
       ) : (
         <ul className="grid gap-0.5">
           {shown.map((i, n) => {

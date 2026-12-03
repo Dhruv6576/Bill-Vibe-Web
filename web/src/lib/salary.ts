@@ -1,3 +1,5 @@
+import { k } from './i18n';
+
 // Monthly-salary maths for workers. Every working day is present unless an exception says otherwise.
 // One day = salary ÷ days in the month (the weekly off is paid). One hour = one day ÷ shift hours.
 
@@ -13,8 +15,8 @@ export type DayStatus = DayKind | 'off' | 'not_joined' | 'left' | 'future';
 export type DayRow = { date: string; status: DayStatus; hours: number | null; note: string | null; paise: number };
 
 export const DAY_LABEL: Record<DayStatus, string> = {
-  present: 'Present', absent: 'Absent', half_day: 'Half day', short: 'Left early / late', overtime: 'Overtime',
-  paid_leave: 'Paid leave', off: 'Weekly off (paid)', not_joined: 'Before joining', left: 'After leaving', future: 'Not yet',
+  present: k('Present'), absent: k('Absent'), half_day: k('Half day'), short: k('Left early / late'), overtime: k('Overtime'),
+  paid_leave: k('Paid leave'), off: k('Weekly off (paid)'), not_joined: k('Before joining'), left: k('After leaving'), future: k('Not yet'),
 };
 
 const minutes = (t: string) => { const [h, m] = t.split(':').map(Number); return h * 60 + (m || 0); };

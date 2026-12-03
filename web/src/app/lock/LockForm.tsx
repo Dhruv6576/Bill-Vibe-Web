@@ -3,8 +3,10 @@
 import { LoaderCircle } from 'lucide-react';
 import { useActionState, useEffect, useRef, useState } from 'react';
 import { lockedLogout, unlockWithPassword, unlockWithPin } from './actions';
+import { useT } from '@/components/I18n';
 
 export function LockForm({ next, mode }: { next: string; mode: 'pin' | 'password' }) {
+  const t = useT();
   const [error, action, pending] = useActionState(mode === 'pin' ? unlockWithPin : unlockWithPassword, null);
   const [pin, setPin] = useState('');
   const form = useRef<HTMLFormElement>(null);
@@ -50,14 +52,14 @@ export function LockForm({ next, mode }: { next: string; mode: 'pin' | 'password
           </label>
         ) : (
           <>
-            <label htmlFor="password" className="sr-only">Password</label>
-            <input id="password" name="password" type="password" autoFocus required autoComplete="current-password" className="field w-full" placeholder="Password" />
+            <label htmlFor="password" className="sr-only">{t('Password')}</label>
+            <input id="password" name="password" type="password" autoFocus required autoComplete="current-password" className="field w-full" placeholder={t('Password')} />
             <button className="btn btn-gold w-full font-semibold" disabled={pending}>
               {pending && <LoaderCircle className="animate-spin" aria-hidden />}Unlock
             </button>
           </>
         )}
-        {pending && mode === 'pin' && <p className="text-sm text-muted-foreground">Checking…</p>}
+        {pending && mode === 'pin' && <p className="text-sm text-muted-foreground">{t('Checking…')}</p>}
         {error && <p role="alert" className="rounded-xl bg-pay-soft px-3 py-2 text-sm text-pay">{error}</p>}
       </form>
       {mode === 'pin' && (
@@ -66,7 +68,7 @@ export function LockForm({ next, mode }: { next: string; mode: 'pin' | 'password
         </a>
       )}
       <form action={lockedLogout}>
-        <button className="text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">Log out</button>
+        <button className="text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">{t('Log out')}</button>
       </form>
     </div>
   );

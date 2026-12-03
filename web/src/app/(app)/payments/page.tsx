@@ -8,7 +8,10 @@ import { todayIST } from '@/lib/fy';
 import { formatINR } from '@/lib/gst';
 import { formatDate, formatTime, monthRange, safeMonth } from '@/lib/month';
 import { getShops } from '@/lib/queries';
-import { safeShop, ShopFilter, ShopTag } from '@/components/Shop';
+import { getT } from '@/lib/i18n/server';
+import { k } from '@/lib/i18n';
+import { safeShop, ShopTag } from '@/components/Shop';
+import { ShopFilter } from '@/components/ShopFilter';
 import { type LedgerLite, oldestUnpaid } from '@/lib/allocation';
 import type { PartyDues } from '@/components/MoneyForms';
 import { paymentMessage, waLink } from '@/lib/receipt';
@@ -20,10 +23,11 @@ type Search = Promise<{ receipt?: string; month?: string; new?: string; transfer
 type Row = { id: string; shop_id: number; created_at: string; date: string; direction: 'in' | 'out'; mode: string; amount_paise: number; reference: string | null; transfer_id: string | null; party: { id: string; name: string; phone: string | null } };
 const COLS = 'id, shop_id, created_at, date, direction, mode, amount_paise, reference, transfer_id, party:party_id!inner(id, name, phone)';
 
-const MODE: Record<string, string> = { cash: 'Cash', upi: 'UPI', bank: 'Bank', cheque: 'Cheque', transfer: 'Party transfer' };
+const MODE: Record<string, string> = { cash: k('Cash'), upi: 'UPI', bank: k('Bank'), cheque: k('Cheque'), transfer: k('Party transfer') };
 
 export default async function PaymentsPage({ searchParams }: { searchParams: Search }) {
   const params = await searchParams;
+  const t = await getT();
   const month = safeMonth(params.month, todayIST().slice(0, 7));
   const { from, to } = monthRange(month);
   const shop = safeShop(params.shop && !params.new ? params.shop : undefined);
@@ -50,7 +54,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
   const savedRows = params.receipt
     ? must(await supabase.from('payment').select(COLS).in('id', params.receipt.split(',').slice(0, 2)).is('deleted_at', null).order('shop_id')) as unknown as Row[]
     : [];
-  const saved = savedRows[0] ? { ...savedRows[0], amount_paise: savedRows.reduce((t, r) => t + Number(r.amount_paise), 0) } : null;
+  const saved = savedRows[0] ? { ...savedRows[0], amount_paise: savedRows.reduce((acc, r) => acc + Number(r.amount_paise), 0) } : null;
   const partyIds = [...new Set([...list, ...(saved ? [saved] : [])].filter((r) => !r.transfer_id).map((r) => r.party.id))];
   const [balances, shopBalances] = await Promise.all([
     partyIds.length ? supabase.from('party_balance').select('party_id, balance_paise').in('party_id', partyIds).then((r) => must(r)) : Promise.resolve([]),
@@ -71,19 +75,21 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Payments" sub="Money received and paid">
-        {!adding && <Link href="/payments?transfer=1" className="btn"><ArrowLeftRight aria-hidden />Party to party</Link>}
-        {!adding && <Link href="/payments?new=1" className="btn btn-primary"><Plus aria-hidden />New payment</Link>}
+      <PageHeader title={t('Payments')} sub={t('Money received and paid')}>
+        {!adding && <Link href="/payments?transfer=1" className="btn"><ArrowLeftRight aria-hidden />{t('Party to party')}</Link>}
+        {!adding && <Link href="/payments?new=1" className="btn btn-primary"><Plus aria-hidden />{t('New payment')}</Link>}
       </PageHeader>
 
       {saved && !saved.transfer_id && (
         <section className="card flex flex-wrap items-center gap-3 border-receive/40 bg-receive-soft">
           <CircleCheck className="size-6 shrink-0 text-receive" aria-hidden />
           <div className="min-w-0 flex-1">
-            <div className="font-semibold">{saved.direction === 'in' ? 'Payment received' : 'Payment made'}: {formatINR(Number(saved.amount_paise))} {saved.direction === 'in' ? 'from' : 'to'} {saved.party.name}</div>
+            <div className="font-semibold">{saved.direction === 'in'
+              ? t('Payment received: {amount} from {party}', { amount: formatINR(Number(saved.amount_paise)), party: saved.party.name })
+              : t('Payment made: {amount} to {party}', { amount: formatINR(Number(saved.amount_paise)), party: saved.party.name })}</div>
             <div className="mt-1 flex flex-wrap gap-1.5">{savedRows.map((r) => <span key={r.id} className="inline-flex items-center gap-1 text-sm"><ShopTag shop={shopById.get(r.shop_id)} />{formatINR(Number(r.amount_paise))}</span>)}</div>
             <div className="text-sm text-muted-foreground">
-              {savedWa ? 'Send them a WhatsApp message about it.' : <>No mobile number for this party. <Link href={`/parties/${saved.party.id}`} className="font-medium text-foreground underline">Add one</Link> to send WhatsApp messages.</>}
+              {savedWa ? t('Send them a WhatsApp message about it.') : <>{t('No mobile number for this party.')} <Link href={`/parties/${saved.party.id}`} className="font-medium text-foreground underline">{t('Add one')}</Link> {t('to send WhatsApp messages.')}</>}
             </div>
           </div>
           {savedWa && (
@@ -91,20 +97,20 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
               <MessageCircle aria-hidden />Send on WhatsApp
             </a>
           )}
-          <Link href="/payments" className="btn">Done</Link>
+          <Link href="/payments" className="btn">{t('Done')}</Link>
         </section>
       )}
 
       {params.new && (
         <section className="space-y-3">
-          <h2 className="section-title">New payment</h2>
+          <h2 className="section-title">{t('New payment')}</h2>
           <PaymentForm parties={parties} defaults={params} shops={shops} dues={dues} />
         </section>
       )}
 
       {params.transfer && (
         <section className="space-y-3">
-          <h2 className="section-title">Party to party transfer</h2>
+          <h2 className="section-title">{t('Party to party transfer')}</h2>
           <TransferForm parties={parties} defaults={{ from: params.from }} shops={shops} />
         </section>
       )}
@@ -114,21 +120,21 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <div className="card py-3 sm:py-4">
-          <div className="text-sm text-muted-foreground">Received</div>
+          <div className="text-sm text-muted-foreground">{t('Received')}</div>
           <div className="num text-lg font-semibold text-receive">{formatINR(sum('in'))}</div>
         </div>
         <div className="card py-3 sm:py-4">
-          <div className="text-sm text-muted-foreground">Paid</div>
+          <div className="text-sm text-muted-foreground">{t('Paid')}</div>
           <div className="num text-lg font-semibold text-pay">{formatINR(sum('out'))}</div>
         </div>
 
         <div className="card col-span-2 py-3 sm:col-span-1 sm:py-4">
-          <div className="text-sm text-muted-foreground">Party to party</div>
+          <div className="text-sm text-muted-foreground">{t('Party to party')}</div>
           <div className="num text-lg font-semibold text-gold">{formatINR(transfers)}</div>
         </div>
       </div>
 
-      {list.length === 0 ? <Empty>No payments in this month.</Empty> : (
+      {list.length === 0 ? <Empty>{t('No payments in this month.')}</Empty> : (
         <div className="rows">
           {list.map((r) => {
             const from = r.transfer_id ? payer.get(r.transfer_id) : undefined;
@@ -136,18 +142,18 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
               return (
                 <div key={r.id} className="row flex-wrap">
                   <span className="grid size-10 shrink-0 place-items-center rounded-full bg-gold/15 text-gold">
-                    <ArrowLeftRight className="size-5" aria-label="Party to party" />
+                    <ArrowLeftRight className="size-5" aria-label={t('Party to party')} />
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 font-semibold">
-                      {from ? <Link href={`/parties/${from.id}`} className="truncate hover:underline">{from.name}</Link> : 'A party'}
+                      {from ? <Link href={`/parties/${from.id}`} className="truncate hover:underline">{from.name}</Link> : t('A party')}
                       <span className="text-gold" aria-label="paid">→</span>
                       <Link href={`/parties/${r.party.id}`} className="truncate hover:underline">{r.party.name}</Link>
                     </span>
-                    <Meta><ShopTag shop={shopById.get(r.shop_id)} /><span>{formatDate(r.date)}</span><span className="whitespace-nowrap">{formatTime(r.created_at)}</span><span>Party transfer</span>{r.reference?.includes(', ') && <span>Ref {r.reference.split(', ').slice(1).join(', ')}</span>}</Meta>
+                    <Meta><ShopTag shop={shopById.get(r.shop_id)} /><span>{formatDate(r.date)}</span><span className="whitespace-nowrap">{formatTime(r.created_at)}</span><span>{t('Party transfer')}</span>{r.reference?.includes(', ') && <span>{t('Ref')} {r.reference.split(', ').slice(1).join(', ')}</span>}</Meta>
                   </span>
                   <span className="num font-semibold whitespace-nowrap text-gold">{formatINR(Number(r.amount_paise))}</span>
-                  <ActionButton action={deletePayment} id={r.id} label="Delete" danger confirm="Delete this transfer? Both parties' balances go back." quiet />
+                  <ActionButton action={deletePayment} id={r.id} label={t('Delete')} danger confirm={t('Delete this transfer? Both parties\' balances go back.')} quiet />
                 </div>
               );
             }
@@ -156,11 +162,11 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
             return (
               <div key={r.id} className="row flex-wrap">
                 <span className={`grid size-10 shrink-0 place-items-center rounded-full ${inward ? 'bg-receive-soft text-receive' : 'bg-pay-soft text-pay'}`}>
-                  <Icon className="size-5" aria-label={inward ? 'Received' : 'Paid'} />
+                  <Icon className="size-5" aria-label={inward ? t('Received') : t('Paid')} />
                 </span>
                 <span className="min-w-0 flex-1">
                   <Link href={`/parties/${r.party.id}`} className="block truncate font-semibold hover:underline">{r.party.name}</Link>
-                  <Meta><ShopTag shop={shopById.get(r.shop_id)} /><span>{formatDate(r.date)}</span><span className="whitespace-nowrap">{formatTime(r.created_at)}</span><span>{MODE[r.mode] ?? r.mode}</span>{r.reference && <span>Ref {r.reference}</span>}</Meta>
+                  <Meta><ShopTag shop={shopById.get(r.shop_id)} /><span>{formatDate(r.date)}</span><span className="whitespace-nowrap">{formatTime(r.created_at)}</span><span>{t(MODE[r.mode] ?? r.mode)}</span>{r.reference && <span>{t('Ref')} {r.reference}</span>}</Meta>
                 </span>
                 <span className={`num font-semibold whitespace-nowrap ${inward ? 'text-receive' : 'text-pay'}`}>
                   {inward ? '+' : '−'}{formatINR(Number(r.amount_paise))}
@@ -168,11 +174,11 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
                 {(() => {
                   const wa = waFor(r);
                   return wa ? (
-                    <a href={wa} target="_blank" rel="noopener" title="Send on WhatsApp" aria-label={`Send WhatsApp message to ${r.party.name}`}
+                    <a href={wa} target="_blank" rel="noopener" title={t('Send on WhatsApp')} aria-label={`Send WhatsApp message to ${r.party.name}`}
                       className="grid size-9 place-items-center rounded-full text-[#25D366] hover:bg-[#25D366]/15"><MessageCircle className="size-5" /></a>
                   ) : null;
                 })()}
-                <ActionButton action={deletePayment} id={r.id} label="Delete" danger confirm="Delete this payment?" quiet />
+                <ActionButton action={deletePayment} id={r.id} label={t('Delete')} danger confirm={t('Delete this payment?')} quiet />
               </div>
             );
           })}

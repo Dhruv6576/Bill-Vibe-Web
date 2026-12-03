@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { InvoicePaper, PaperFrame } from '@/components/InvoicePaper';
 import { Picker } from '@/components/Picker';
 import { SHOP_TONE, shopLabel } from '@/components/Shop';
+import { useT } from '@/components/I18n';
 import { SaveStatus } from '@/components/SaveStatus';
 import { todayIST } from '@/lib/fy';
 import { calcDocument, formatINR, GST_RATES, type GstRate, rupeesToPaise } from '@/lib/gst';
@@ -76,6 +77,7 @@ export function DocumentForm({ mode, parties, items, shops, doc, copyFrom, defau
   save: (raw: unknown) => Promise<SaveResult<{ id: string }>>;
 }) {
   const router = useRouter();
+  const t = useT();
   const save = useSave(action);
   const useDraft = mode === 'invoice' && !doc && !copyFrom;
   const [f, setF] = useState<Form>(() => {
@@ -141,7 +143,7 @@ export function DocumentForm({ mode, parties, items, shops, doc, copyFrom, defau
 
   const qtys = f.lines.map((l) => num(l.qty));
   const packing = f.parcels ? parcelProblem(qtys, f.parcels) : null;
-  const missing = !f.party_id ? `Choose the ${mode === 'invoice' ? 'customer' : 'supplier'}` : f.lines.length === 0 ? 'Add at least one item'
+  const missing = !f.party_id ? (mode === 'invoice' ? t('Choose the customer') : t('Choose the supplier')) : f.lines.length === 0 ? t('Add at least one item')
     : packing ? `Parcels: ${packing}` : '';
 
   const submit = async () => {
@@ -156,7 +158,7 @@ export function DocumentForm({ mode, parties, items, shops, doc, copyFrom, defau
     router.push(`/${mode === 'invoice' ? 'invoices' : 'purchases'}/${r.data.id}`);
   };
 
-  const who = mode === 'invoice' ? 'Customer' : 'Supplier';
+  const who = mode === 'invoice' ? t('Customer') : t('Supplier');
   const canPreview = mode === 'invoice' && !!business;
   const [view, setView] = useState<'form' | 'split' | 'preview'>('split');
   const [zoom, setZoom] = useState(0.62);
@@ -182,7 +184,7 @@ export function DocumentForm({ mode, parties, items, shops, doc, copyFrom, defau
       {canPreview && (
         <div className="flex flex-wrap items-center gap-2">
           <div className="seg" role="group" aria-label="Layout">
-            {([['form', 'Form', PencilLine], ['split', 'Split view', Columns2], ['preview', 'Full preview', Eye]] as const).map(([v, label, Icon]) => (
+            {([['form', t('Form'), PencilLine], ['split', t('Split view'), Columns2], ['preview', t('Full preview'), Eye]] as const).map(([v, label, Icon]) => (
               <a key={v} href="#" aria-current={view === v ? 'true' : undefined} className={v === 'split' ? 'hidden gap-1.5 lg:inline-flex' : 'gap-1.5'}
                 onClick={(e) => { e.preventDefault(); setView(v); setZoom(v === 'preview' ? 1 : 0.62); }}>
                 <Icon className="size-4" />{label}
@@ -191,43 +193,43 @@ export function DocumentForm({ mode, parties, items, shops, doc, copyFrom, defau
           </div>
           {showPaper && (
             <div className="flex items-center gap-1 rounded-full border bg-card p-1">
-              <button type="button" aria-label="Zoom out" className="grid size-8 place-items-center rounded-full hover:bg-hover-2" onClick={() => setZoom((z) => Math.max(0.4, +(z - 0.1).toFixed(2)))}><ZoomOut className="size-4" /></button>
+              <button type="button" aria-label={t('Zoom out')} className="grid size-8 place-items-center rounded-full hover:bg-hover-2" onClick={() => setZoom((z) => Math.max(0.4, +(z - 0.1).toFixed(2)))}><ZoomOut className="size-4" /></button>
               <span className="num w-12 text-center text-xs font-semibold">{Math.round(zoom * 100)}%</span>
-              <button type="button" aria-label="Zoom in" className="grid size-8 place-items-center rounded-full hover:bg-hover-2" onClick={() => setZoom((z) => Math.min(1.5, +(z + 0.1).toFixed(2)))}><ZoomIn className="size-4" /></button>
+              <button type="button" aria-label={t('Zoom in')} className="grid size-8 place-items-center rounded-full hover:bg-hover-2" onClick={() => setZoom((z) => Math.min(1.5, +(z + 0.1).toFixed(2)))}><ZoomIn className="size-4" /></button>
             </div>
           )}
-          <span className="text-xs text-muted-foreground">The preview updates as you type.</span>
+          <span className="text-xs text-muted-foreground">{t('The preview updates as you type.')}</span>
         </div>
       )}
       <div className={showForm && showPaper ? 'grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]' : ''}>
     <form className={`space-y-4 ${showForm ? '' : 'hidden'}`} onSubmit={(e) => { e.preventDefault(); submit(); }}>
       {draft && (
         <div role="status" className="flex flex-wrap items-center gap-3 rounded-xl border border-warn/40 bg-warn-soft p-4">
-          <span className="min-w-0 flex-1 text-warn">You have an unsaved invoice from before.</span>
-          <button type="button" className="btn btn-primary" onClick={() => { setF({ ...draft, shop_id: draft.shop_id ?? 1, show_amounts: draft.show_amounts ?? true, parcels: draft.parcels ?? null }); setDraft(null); }}>Restore it</button>
-          <button type="button" className="btn" onClick={() => { writeDraft(null); setDraft(null); }}>Discard</button>
+          <span className="min-w-0 flex-1 text-warn">{t('You have an unsaved invoice from before.')}</span>
+          <button type="button" className="btn btn-primary" onClick={() => { setF({ ...draft, shop_id: draft.shop_id ?? 1, show_amounts: draft.show_amounts ?? true, parcels: draft.parcels ?? null }); setDraft(null); }}>{t('Restore it')}</button>
+          <button type="button" className="btn" onClick={() => { writeDraft(null); setDraft(null); }}>{t('Discard')}</button>
         </div>
       )}
 
       {/* 0. Which shop, and prices on the printed bill */}
       <section className="card flex flex-wrap items-end gap-x-6 gap-y-4">
         <fieldset>
-          <legend className="mb-1.5 text-[0.85rem] font-medium text-muted-foreground">Shop</legend>
+          <legend className="mb-1.5 text-[0.85rem] font-medium text-muted-foreground">{t('Shop')}</legend>
           <div className="flex gap-2">
             {shops.map((s) => (
               <button key={s.id} type="button" disabled={!!doc && s.id !== f.shop_id} aria-pressed={f.shop_id === s.id} onClick={() => chooseShop(s.id)}
                 className={`min-h-11 rounded-full border px-4 text-sm font-semibold transition-colors disabled:opacity-40 ${f.shop_id === s.id ? `${SHOP_TONE[s.id]} border-current` : 'border-border text-muted-foreground hover:bg-hover-2'}`}>
-                {shopLabel(s)}<span className="ml-1.5 text-xs font-normal opacity-80">{s.gst_registered ? 'GST' : 'No GST'}</span>
+                {shopLabel(s)}<span className="ml-1.5 text-xs font-normal opacity-80">{s.gst_registered ? 'GST' : t('No GST')}</span>
               </button>
             ))}
           </div>
-          {doc && <p className="mt-1 text-xs text-muted-foreground">A saved bill stays in its shop.</p>}
+          {doc && <p className="mt-1 text-xs text-muted-foreground">{t('A saved bill stays in its shop.')}</p>}
         </fieldset>
         {mode === 'invoice' && (
           <fieldset>
-            <legend className="mb-1.5 text-[0.85rem] font-medium text-muted-foreground">Print prices on the invoice?</legend>
+            <legend className="mb-1.5 text-[0.85rem] font-medium text-muted-foreground">{t('Print prices on the invoice?')}</legend>
             <div className="seg" role="group">
-              {([[true, 'Yes, with prices'], [false, 'No, quantities only']] as const).map(([v, label]) => (
+              {([[true, t('Yes, with prices')], [false, t('No, quantities only')]] as const).map(([v, label]) => (
                 <a key={label} href="#" aria-current={f.show_amounts === v ? 'true' : undefined} onClick={(e) => { e.preventDefault(); set({ show_amounts: v }); }}>{label}</a>
               ))}
             </div>
@@ -242,44 +244,44 @@ export function DocumentForm({ mode, parties, items, shops, doc, copyFrom, defau
             <div className="min-w-0 flex-1">
               <div className="text-sm text-muted-foreground">{who}</div>
               <div className="text-lg font-semibold">{party.name}</div>
-              <div className="text-sm text-muted-foreground">{party.gstin ? `GSTIN ${party.gstin}` : 'No GSTIN'}{party.state_code ? `, ${stateName(party.state_code)}` : ''}</div>
+              <div className="text-sm text-muted-foreground">{party.gstin ? `${t('GSTIN')} ${party.gstin}` : t('No GSTIN')}{party.state_code ? `, ${stateName(party.state_code)}` : ''}</div>
             </div>
-            <button type="button" className="btn" onClick={() => set({ party_id: '' })}>Change</button>
+            <button type="button" className="btn" onClick={() => set({ party_id: '' })}>{t('Change')}</button>
           </div>
         ) : (
-          <Picker label={who} placeholder={`Search ${who.toLowerCase()} name`} autoFocus={!doc}
-            options={parties.map((p) => ({ id: p.id, label: p.name, sub: [p.gstin ?? 'No GSTIN', p.phone].filter(Boolean).join(', ') }))}
+          <Picker label={who} placeholder={mode === 'invoice' ? t('Search customer name') : t('Search supplier name')} autoFocus={!doc}
+            options={parties.map((p) => ({ id: p.id, label: p.name, sub: [p.gstin ?? t('No GSTIN'), p.phone].filter(Boolean).join(', ') }))}
             onPick={(id) => { const p = parties.find((x) => x.id === id); set({ party_id: id, place_of_supply: p?.state_code ?? f.place_of_supply }); }}
-            empty={<>No match. <Link href="/parties/new" className="font-medium text-primary underline">Add a new party</Link></>} />
+            empty={<>{t('No match.')} <Link href="/parties/new" className="font-medium text-primary underline">{t('Add a new party')}</Link></>} />
         )}
         <div className="grid gap-4 sm:grid-cols-3">
           <label className="field">
-            <span>Date</span>
+            <span>{t('Date')}</span>
             <input type="date" required value={f.date} onChange={(e) => set({ date: e.target.value })} />
           </label>
           <label className="field">
-            <span>{mode === 'invoice' ? 'Place of supply' : 'Supplier state'}</span>
+            <span>{mode === 'invoice' ? t('Place of supply') : t('Supplier state')}</span>
             <select required value={f.place_of_supply} onChange={(e) => set({ place_of_supply: e.target.value })}>
-              <option value="" disabled>Choose state</option>
+              <option value="" disabled>{t('Choose state')}</option>
               {GST_STATES.map((s) => <option key={s.code} value={s.code}>{s.code} – {s.name}</option>)}
             </select>
           </label>
           {mode === 'purchase' ? (
             <label className="field">
-              <span>Supplier bill no.</span>
+              <span>{t('Supplier bill no.')}</span>
               <input value={f.supplier_bill_no} onChange={(e) => set({ supplier_bill_no: e.target.value })} />
             </label>
           ) : noGst ? (
-            <div className="flex items-end text-muted-foreground sm:pb-3">No GST on this shop&apos;s bills</div>
+            <div className="flex items-end text-muted-foreground sm:pb-3">{t("No GST on this shop's bills")}</div>
           ) : f.place_of_supply ? (
-            <div className="flex items-end text-muted-foreground sm:pb-3">{interState ? 'IGST: other state' : 'CGST + SGST: same state'}</div>
+            <div className="flex items-end text-muted-foreground sm:pb-3">{interState ? t('IGST: other state') : t('CGST + SGST: same state')}</div>
           ) : null}
         </div>
       </section>
 
       {/* 2. Items */}
       <section className="space-y-3">
-        <h2 className="section-title">Items</h2>
+        <h2 className="section-title">{t('Items')}</h2>
         {f.lines.map((l, idx) => {
           const it = itemById.get(l.item_id);
           const available = it ? it.stock + (ownQty.get(l.item_id) ?? 0) : 0;
@@ -289,7 +291,7 @@ export function DocumentForm({ mode, parties, items, shops, doc, copyFrom, defau
               <div className="flex items-start gap-2">
                 <span className="mt-9 grid size-7 shrink-0 place-items-center rounded-full bg-primary text-sm font-semibold text-white">{idx + 1}</span>
                 <label className="field min-w-0 flex-1">
-                  <span>Item {idx + 1}</span>
+                  <span>{t('Item')} {idx + 1}</span>
                   <input value={l.description} onChange={(e) => setLine(l.key, { description: e.target.value })} required />
                 </label>
                 <button type="button" aria-label={`Remove item ${idx + 1}`} className="mt-7 grid size-12 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-pay-soft hover:text-pay"
@@ -301,9 +303,9 @@ export function DocumentForm({ mode, parties, items, shops, doc, copyFrom, defau
                 </button>
               </div>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-                <label className="field"><span>Qty ({l.unit})</span>
+                <label className="field"><span>{t('Qty')} ({l.unit})</span>
                   <input inputMode="decimal" value={l.qty} onChange={(e) => setLine(l.key, { qty: e.target.value })} required /></label>
-                <label className="field"><span>Rate ₹</span>
+                <label className="field"><span>{t('Rate ₹')}</span>
                   <input inputMode="decimal" value={l.rate} onChange={(e) => setLine(l.key, { rate: e.target.value })} required />
                   {(() => {
                     const last = lastRates[`${f.party_id}:${l.item_id}`];
@@ -316,65 +318,65 @@ export function DocumentForm({ mode, parties, items, shops, doc, copyFrom, defau
                       </button>
                     );
                   })()}</label>
-                {noGst ? <div className="field"><span>GST %</span><div className="flex min-h-11 items-center text-muted-foreground">No GST</div></div> : (
-                <label className="field"><span>GST %</span>
+                {noGst ? <div className="field"><span>{t('GST %')}</span><div className="flex min-h-11 items-center text-muted-foreground">{t('No GST')}</div></div> : (
+                <label className="field"><span>{t('GST %')}</span>
                   <select value={l.gst_rate} onChange={(e) => setLine(l.key, { gst_rate: e.target.value })}>
                     {GST_RATES.map((r) => <option key={r} value={r}>{r}%</option>)}
                   </select></label>)}
-                <label className="field"><span>Disc %</span>
+                <label className="field"><span>{t('Disc %')}</span>
                   <input inputMode="decimal" value={l.discount_pct} onChange={(e) => setLine(l.key, { discount_pct: e.target.value })} /></label>
-                <label className="field col-span-2 sm:col-span-1"><span>HSN</span>
+                <label className="field col-span-2 sm:col-span-1"><span>{t('HSN')}</span>
                   <input value={l.hsn} onChange={(e) => setLine(l.key, { hsn: e.target.value })} /></label>
               </div>
               <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
                 {mode === 'purchase' ? (
                   <label className="flex items-center gap-2">
                     <input type="checkbox" className="size-5 accent-primary" checked={l.itc_eligible} onChange={(e) => setLine(l.key, { itc_eligible: e.target.checked })} />
-                    <span>GST credit (ITC)</span>
+                    <span>{t('GST credit (ITC)')}</span>
                   </label>
                 ) : short ? (
                   <span className="inline-flex items-center gap-1.5 rounded-lg bg-warn-soft px-2.5 py-1 text-sm text-warn">
-                    <TriangleAlert className="size-4" aria-hidden />Only {available} in stock. You can still save.
+                    <TriangleAlert className="size-4" aria-hidden />{t('Only {n} in stock. You can still save.', { n: available })}
                   </span>
                 ) : <span />}
-                <span className="num"><span className="text-muted-foreground">Amount </span><strong>{totals ? formatINR(totals.lines[idx].taxablePaise) : ''}</strong>{!noGst && <span className="text-muted-foreground"> + GST</span>}</span>
+                <span className="num"><span className="text-muted-foreground">{t('Amount')} </span><strong>{totals ? formatINR(totals.lines[idx].taxablePaise) : ''}</strong>{!noGst && <span className="text-muted-foreground"> + GST</span>}</span>
               </div>
             </div>
           );
         })}
         <div className="rounded-xl border-2 border-dashed border-primary/25 bg-card p-4">
-          <Picker label="Add item" placeholder="Search item name" autoFocus={!!party && f.lines.length === 0 && !doc}
+          <Picker label={t('Add item')} placeholder={t('Search item name')} autoFocus={!!party && f.lines.length === 0 && !doc}
             options={items.map((i) => ({ id: i.id, label: i.name, sub: `${i.stock} ${i.unit} in stock` }))}
             onPick={addItem}
-            empty={<>No match. <Link href="/items/new" className="font-medium text-primary underline">Add a new item</Link></>} />
+            empty={<>{t('No match.')} <Link href="/items/new" className="font-medium text-primary underline">{t('Add a new item')}</Link></>} />
         </div>
       </section>
 
       {/* 2b. Parcels (invoice only) */}
       {mode === 'invoice' && f.lines.length > 0 && (
         <section className="space-y-3">
-          <h2 className="section-title">Parcels</h2>
+          <h2 className="section-title">{t('Parcels')}</h2>
           <div className="card space-y-3">
             <div className="flex flex-wrap items-end gap-3">
               <label className="field w-40">
-                <span>How many parcels?</span>
-                <input inputMode="numeric" value={f.parcels?.length ?? ''} placeholder="None"
+                <span>{t('How many parcels?')}</span>
+                <input inputMode="numeric" value={f.parcels?.length ?? ''} placeholder={t('None')}
                   onChange={(e) => {
                     const n = Math.min(50, Math.floor(num(e.target.value.replace(/\D/g, ''))));
                     set({ parcels: n > 0 ? splitEvenly(qtys, n) : null });
                   }} />
               </label>
               {f.parcels && packing && (
-                <button type="button" className="btn" onClick={() => set({ parcels: splitEvenly(qtys, f.parcels!.length) })}>Split evenly again</button>
+                <button type="button" className="btn" onClick={() => set({ parcels: splitEvenly(qtys, f.parcels!.length) })}>{t('Split evenly again')}</button>
               )}
               <p className="min-w-0 flex-1 pb-2 text-sm text-muted-foreground">
-                {f.parcels ? 'Pieces are split evenly. Type how many go in each parcel; the last parcel fills itself with the rest.' : 'Leave empty if you do not want parcel details printed.'}
+                {f.parcels ? t('Pieces are split evenly. Type how many go in each parcel; the last parcel fills itself with the rest.') : t('Leave empty if you do not want parcel details printed.')}
               </p>
             </div>
             {f.parcels && (
               <div className="overflow-x-auto">
                 <table className="table min-w-max text-sm">
-                  <thead><tr><th>Item</th>{f.parcels.map((_, p) => <th key={p} className="text-right"><Package className="mr-1 inline size-3.5" aria-hidden />Parcel {p + 1}</th>)}<th className="text-right">Packed</th></tr></thead>
+                  <thead><tr><th>{t('Item')}</th>{f.parcels.map((_, p) => <th key={p} className="text-right"><Package className="mr-1 inline size-3.5" aria-hidden />{t('Parcel {n}', { n: p + 1 })}</th>)}<th className="text-right">{t('Packed')}</th></tr></thead>
                   <tbody>
                     {f.lines.map((l, i) => {
                       const packed = f.parcels!.reduce((s, p) => s + qtyIn(p, i + 1), 0);
@@ -388,7 +390,7 @@ export function DocumentForm({ mode, parties, items, shops, doc, copyFrom, defau
                             return (
                               <td key={pi} className="text-right">
                                 <input aria-label={`${l.description} in parcel ${pi + 1}${auto ? ' (filled automatically)' : ''}`} inputMode="decimal"
-                                  readOnly={auto} title={auto ? 'Filled automatically with what is left' : undefined}
+                                  readOnly={auto} title={auto ? t('Filled automatically with what is left') : undefined}
                                   className={`input h-9 w-20 text-right ${auto ? 'cursor-default border-dashed bg-muted/60 text-muted-foreground' : ''}`}
                                   value={qtyIn(p, i + 1) || ''} placeholder="0"
                                   onChange={(e) => set({ parcels: setQtyAuto(f.parcels!, pi, i + 1, num(e.target.value), num(l.qty)) })} />
@@ -410,16 +412,16 @@ export function DocumentForm({ mode, parties, items, shops, doc, copyFrom, defau
 
       {/* 3. Charges */}
       <section className="space-y-3">
-        <h2 className="section-title">Charges and notes</h2>
+        <h2 className="section-title">{t('Charges and notes')}</h2>
         <div className="card grid gap-4 sm:grid-cols-3">
-          <label className="field"><span>Freight / transport ₹</span>
+          <label className="field"><span>{t('Freight / transport ₹')}</span>
             <input inputMode="decimal" value={f.freight} onChange={(e) => set({ freight: e.target.value })} /></label>
-          <label className="field"><span>Packing ₹</span>
+          <label className="field"><span>{t('Packing ₹')}</span>
             <input inputMode="decimal" value={f.packing} onChange={(e) => set({ packing: e.target.value })} /></label>
-          <label className="field"><span>Discount on whole bill ₹</span>
+          <label className="field"><span>{t('Discount on whole bill ₹')}</span>
             <input inputMode="decimal" value={f.bill_discount} onChange={(e) => set({ bill_discount: e.target.value })} /></label>
-          <label className="field sm:col-span-3"><span>Notes (printed on the bill)</span>
-            <input value={f.notes} onChange={(e) => set({ notes: e.target.value })} placeholder="e.g. Transport: VRL, LR no. 1234" /></label>
+          <label className="field sm:col-span-3"><span>{t('Notes (printed on the bill)')}</span>
+            <input value={f.notes} onChange={(e) => set({ notes: e.target.value })} placeholder={t('e.g. Transport: VRL, LR no. 1234')} /></label>
         </div>
       </section>
 
@@ -427,10 +429,10 @@ export function DocumentForm({ mode, parties, items, shops, doc, copyFrom, defau
       <section className="card num space-y-1.5 bg-muted/40">
         {totalsError ? <p className="text-pay">{totalsError}</p> : totals && (
           <>
-            <Row label="Taxable value" value={totals.taxablePaise} />
+            <Row label={t('Taxable value')} value={totals.taxablePaise} />
             {noGst ? null : interState ? <Row label="IGST" value={totals.igst} /> : <><Row label="CGST" value={totals.cgst} /><Row label="SGST" value={totals.sgst} /></>}
-            <Row label="Round off" value={totals.roundOffPaise} />
-            <div className="flex justify-between border-t border-border pt-2 text-xl font-semibold"><span>Total</span><span>{formatINR(totals.totalPaise)}</span></div>
+            <Row label={t('Round off')} value={totals.roundOffPaise} />
+            <div className="flex justify-between border-t border-border pt-2 text-xl font-semibold"><span>{t('Total')}</span><span>{formatINR(totals.totalPaise)}</span></div>
           </>
         )}
       </section>
@@ -438,11 +440,11 @@ export function DocumentForm({ mode, parties, items, shops, doc, copyFrom, defau
       {/* Sticky save bar */}
       <div className="sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-10 -mx-1 flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card/90 p-3 shadow-lg shadow-black/20 backdrop-blur md:bottom-4">
         <div className="min-w-0 flex-1">
-          <div className="text-sm text-muted-foreground">{missing || 'Total'}</div>
+          <div className="text-sm text-muted-foreground">{missing || t('Total')}</div>
           <div className="num text-xl font-semibold" aria-hidden>{totals ? formatINR(totals.totalPaise) : '—'}</div>
         </div>
         <button className={`btn ${mode === 'invoice' ? 'btn-gold rounded-full px-6' : 'btn-primary'} text-lg`} disabled={save.state === 'saving' || !!missing}>
-          {save.state === 'saving' ? 'Saving…' : doc ? 'Save changes' : `Save ${mode}`}
+          {save.state === 'saving' ? t('Saving…') : doc ? t('Save changes') : (mode === 'invoice' ? t('Save invoice') : t('Save purchase'))}
         </button>
         {save.state !== 'idle' && save.state !== 'saving' && <div className="w-full"><SaveStatus state={save.state} error={save.error} onRetry={save.retry} /></div>}
       </div>
@@ -453,7 +455,7 @@ export function DocumentForm({ mode, parties, items, shops, doc, copyFrom, defau
             {view === 'preview' && (
               <div className="mt-3 flex justify-end">
                 <button type="button" className="btn btn-gold rounded-full px-6 text-base font-semibold" disabled={save.state === 'saving' || !!missing} onClick={submit}>
-                  {save.state === 'saving' ? 'Saving…' : doc ? 'Save changes' : 'Save invoice'}
+                  {save.state === 'saving' ? t('Saving…') : doc ? t('Save changes') : t('Save invoice')}
                 </button>
               </div>
             )}

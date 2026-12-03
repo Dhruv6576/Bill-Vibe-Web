@@ -5,10 +5,12 @@ import { must } from '@/lib/action';
 import { formatINR } from '@/lib/gst';
 import { createServerSupabase } from '@/lib/supabase/server';
 import type { Item } from '@/lib/types';
+import { getT } from '@/lib/i18n/server';
 
 type Search = Promise<{ q?: string; kind?: string; sort?: string }>;
 
 export default async function ItemsPage({ searchParams }: { searchParams: Search }) {
+  const t = await getT();
   const { q = '', kind = '', sort = '' } = await searchParams;
   const supabase = await createServerSupabase();
   let query = supabase.from('item').select('*').is('deleted_at', null).order('name');
@@ -28,19 +30,19 @@ export default async function ItemsPage({ searchParams }: { searchParams: Search
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Items & Stock">
-        <Link href="/items/new" className="btn btn-primary"><Plus aria-hidden />New item</Link>
+      <PageHeader title={t('Items & Stock')}>
+        <Link href="/items/new" className="btn btn-primary"><Plus aria-hidden />{t('New item')}</Link>
       </PageHeader>
 
       <div className="flex flex-wrap items-center gap-3">
-        <Seg items={[tab('', 'All'), tab('product', 'Products'), tab('component', 'Components')]} />
-        <SearchBox q={q} placeholder="Search items" keep={{ kind, sort }} />
-        <Seg items={[by('', 'A to Z'), by('low', 'Lowest stock'), by('high', 'Most stock')]} />
+        <Seg items={[tab('', t('All')), tab('product', t('Products')), tab('component', t('Components'))]} />
+        <SearchBox q={q} placeholder={t('Search items')} keep={{ kind, sort }} />
+        <Seg items={[by('', t('A to Z')), by('low', t('Lowest stock')), by('high', t('Most stock'))]} />
       </div>
 
       {items.length === 0 ? (
-        <Empty action={!q && <Link href="/items/new" className="btn btn-primary"><Plus aria-hidden />Add your first item</Link>}>
-          {q ? `No item matches “${q}”.` : 'No items yet. Add the products you sell and the components you buy.'}
+        <Empty action={!q && <Link href="/items/new" className="btn btn-primary"><Plus aria-hidden />{t('Add your first item')}</Link>}>
+          {q ? t('No item matches “{q}”.', { q }) : t('No items yet. Add the products you sell and the components you buy.')}
         </Empty>
       ) : (
         <div className="rows">
@@ -53,16 +55,16 @@ export default async function ItemsPage({ searchParams }: { searchParams: Search
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-semibold">{i.name}</span>
                   <Meta>
-                    <span>{i.kind === 'product' ? 'Product' : 'Component'}</span>
+                    <span>{i.kind === 'product' ? t('Product') : t('Component')}</span>
                     {i.kind === 'product'
-                      ? Number(i.sale_rate_paise) > 0 && <span className="font-medium text-gold">Sells at {formatINR(Number(i.sale_rate_paise))}</span>
-                      : Number(i.purchase_rate_paise) > 0 && <span className="font-medium text-gold">Buys at {formatINR(Number(i.purchase_rate_paise))}</span>}
+                      ? Number(i.sale_rate_paise) > 0 && <span className="font-medium text-gold">{t('Sells at')} {formatINR(Number(i.sale_rate_paise))}</span>
+                      : Number(i.purchase_rate_paise) > 0 && <span className="font-medium text-gold">{t('Buys at')} {formatINR(Number(i.purchase_rate_paise))}</span>}
                     {i.hsn && <span>HSN {i.hsn}</span>}
                   </Meta>
                 </span>
                 <span className="text-right">
                   <span className={`num block font-semibold whitespace-nowrap ${tone}`}>{n} {i.unit}</span>
-                  {(low || n < 0) && <span className={`chip ${n < 0 ? 'bg-pay-soft text-pay' : 'bg-warn-soft text-warn'}`}>{n < 0 ? 'Below zero' : 'Low'}</span>}
+                  {(low || n < 0) && <span className={`chip ${n < 0 ? 'bg-pay-soft text-pay' : 'bg-warn-soft text-warn'}`}>{n < 0 ? t('Below zero') : t('Low')}</span>}
                 </span>
                 <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden />
               </Link>

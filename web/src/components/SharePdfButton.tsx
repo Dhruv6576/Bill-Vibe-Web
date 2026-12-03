@@ -3,6 +3,7 @@
 import { Eye, LoaderCircle, Share2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { toSaveError } from '@/lib/save';
+import { useT } from '@/components/I18n';
 
 const isPhone = () => typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches && !!navigator.canShare;
 
@@ -12,6 +13,7 @@ const isPhone = () => typeof window !== 'undefined' && window.matchMedia('(point
  * The PDF is fetched before the tap on phones, because the browser only allows sharing right after a tap.
  */
 export function SharePdfButton({ url, filename, label = 'Share PDF', text, wa }: { url: string; filename: string; label?: string; text?: string; wa?: string | null }) {
+  const t = useT();
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
@@ -39,7 +41,7 @@ export function SharePdfButton({ url, filename, label = 'Share PDF', text, wa }:
     if (!isPhone()) {
       if (wa) window.open(wa, '_blank', 'noopener');
       download();
-      setNote(wa ? 'PDF downloaded. Drag it into the WhatsApp chat that just opened.' : 'PDF downloaded.');
+      setNote(wa ? t('PDF downloaded. Drag it into the WhatsApp chat that just opened.') : t('PDF downloaded.'));
       return;
     }
     // WhatsApp drops the file when text comes with it, so share the PDF alone and put the message on the clipboard.
@@ -53,12 +55,12 @@ export function SharePdfButton({ url, filename, label = 'Share PDF', text, wa }:
         f = new File([await res.blob()], filename, { type: 'application/pdf' });
         setFile(f);
       }
-      if (await copied) setNote('Message copied. In WhatsApp, long-press the caption box and Paste.');
+      if (await copied) setNote(t('Message copied. In WhatsApp, long-press the caption box and Paste.'));
       if (navigator.canShare({ files: [f] })) await navigator.share({ files: [f] });
       else download();
     } catch (e) {
       const name = (e as Error).name;
-      if (name === 'NotAllowedError') setError('Tap the button again to share.');
+      if (name === 'NotAllowedError') setError(t('Tap the button again to share.'));
       else if (name !== 'AbortError') setError(toSaveError(e));
     } finally {
       setBusy(false);
@@ -69,9 +71,9 @@ export function SharePdfButton({ url, filename, label = 'Share PDF', text, wa }:
     <>
       <button type="button" className="btn btn-primary" onClick={share} disabled={busy}>
         {busy ? <LoaderCircle className="motion-safe:animate-spin" aria-hidden /> : <Share2 aria-hidden />}
-        {busy ? 'Making PDF…' : label}
+        {busy ? t('Making PDF…') : label}
       </button>
-      <a href={url} target="_blank" rel="noopener" className="btn"><Eye aria-hidden />View</a>
+      <a href={url} target="_blank" rel="noopener" className="btn"><Eye aria-hidden />{t('View')}</a>
       {note && <span role="status" className="w-full text-sm text-muted-foreground">{note}</span>}
       {error && <span role="alert" className="w-full text-pay">{error}</span>}
     </>

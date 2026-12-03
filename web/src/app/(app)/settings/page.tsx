@@ -7,8 +7,10 @@ import { createServerSupabase } from '@/lib/supabase/server';
 import { MonthLock } from './MonthLock';
 import { PinLock } from './PinLock';
 import { SettingsForm } from './SettingsForm';
+import { getT } from '@/lib/i18n/server';
 
 export default async function SettingsPage() {
+  const t = await getT();
   const shops = await getShops();
   const business = shops.find((s) => s.id === 1) ?? null;
   const supabase = await createServerSupabase();
@@ -21,15 +23,15 @@ export default async function SettingsPage() {
   ]);
   return (
     <div className="space-y-4">
-      <PageHeader title="Settings" />
+      <PageHeader title={t('Settings')} />
       {[1, 2].map((id) => {
         const s = shops.find((x) => x.id === id) ?? null;
         return (
           <details key={id} open={id === 1} className="group space-y-4">
             <summary className="card flex cursor-pointer list-none items-center gap-3">
               <ShopTag shop={s ?? undefined} />
-              <span className="min-w-0 flex-1 font-semibold">{s?.name ?? (id === 1 ? 'Main shop' : 'Second shop')}</span>
-              <span className="text-sm text-muted-foreground">{s?.gst_registered === false ? 'No GST' : 'GST'}, prefix {s?.invoice_prefix}</span>
+              <span className="min-w-0 flex-1 font-semibold">{s?.name ?? (id === 1 ? t('Main shop') : t('Second shop'))}</span>
+              <span className="text-sm text-muted-foreground">{s?.gst_registered === false ? t('No GST') : t('GST')}, prefix {s?.invoice_prefix}</span>
             </summary>
             <div className="mt-4"><SettingsForm shop={id} initial={s} logoUrl={images[id - 1].logo} signatureUrl={images[id - 1].signature} /></div>
           </details>
@@ -38,12 +40,12 @@ export default async function SettingsPage() {
       <PinLock hasPin={!!hasPin} />
       {business && <MonthLock lockedUntil={business.locked_until} />}
       <section className="card space-y-3">
-        <h2 className="section-title">Safety</h2>
-        <p className="text-muted-foreground">Everything is saved on the server and backed up every night. Download a full copy any time.</p>
+        <h2 className="section-title">{t('Safety')}</h2>
+        <p className="text-muted-foreground">{t('Everything is saved on the server and backed up every night. Download a full copy any time.')}</p>
         <div className="flex flex-wrap gap-3">
-          <a href="/api/backup" className="btn"><Download aria-hidden />Download full backup (Excel)</a>
-          <Link href="/settings/bin" className="btn"><Archive aria-hidden />Recycle bin</Link>
-          <Link href="/audit" className="btn"><History aria-hidden />Change history</Link>
+          <a href="/api/backup" className="btn"><Download aria-hidden />{t('Download full backup (Excel)')}</a>
+          <Link href="/settings/bin" className="btn"><Archive aria-hidden />{t('Recycle bin')}</Link>
+          <Link href="/audit" className="btn"><History aria-hidden />{t('Change history')}</Link>
         </div>
       </section>
     </div>

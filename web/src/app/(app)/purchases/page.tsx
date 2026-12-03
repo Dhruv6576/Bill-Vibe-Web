@@ -6,12 +6,15 @@ import { todayIST } from '@/lib/fy';
 import { formatINR } from '@/lib/gst';
 import { formatDate, formatTime, monthRange, safeMonth } from '@/lib/month';
 import { createServerSupabase } from '@/lib/supabase/server';
-import { safeShop, ShopFilter, ShopTag } from '@/components/Shop';
+import { safeShop, ShopTag } from '@/components/Shop';
+import { ShopFilter } from '@/components/ShopFilter';
 import { getShops } from '@/lib/queries';
+import { getT } from '@/lib/i18n/server';
 
 type Row = { id: string; shop_id: number; created_at: string; supplier_bill_no: string | null; date: string; total_paise: number; party: { name: string } };
 
 export default async function PurchasesPage({ searchParams }: { searchParams: Promise<{ month?: string; q?: string; shop?: string }> }) {
+  const t = await getT();
   const params = await searchParams;
   const q = params.q ?? '';
   const month = safeMonth(params.month, todayIST().slice(0, 7));
@@ -31,24 +34,24 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Purchases" sub="Stock that arrived from suppliers">
-        <Link href="/purchases/new" className="btn btn-primary"><Plus aria-hidden />New purchase</Link>
+      <PageHeader title={t('Purchases')} sub={t('Stock that arrived from suppliers')}>
+        <Link href="/purchases/new" className="btn btn-primary"><Plus aria-hidden />{t('New purchase')}</Link>
       </PageHeader>
 
       <ShopFilter shops={shops} current={shop} href={(s) => sp({ shop: s })} />
       <div className="flex flex-wrap items-center gap-3">
         <MonthNav month={month} path="/purchases" keep={{ q, shop: shop ? String(shop) : undefined }} />
-        <SearchBox q={q} placeholder="Search supplier or bill no." keep={{ month, shop: shop ? String(shop) : undefined }} />
+        <SearchBox q={q} placeholder={t('Search supplier or bill no.')} keep={{ month, shop: shop ? String(shop) : undefined }} />
       </div>
 
       <div className="card flex items-baseline justify-between py-3 sm:py-4">
         <span className="text-muted-foreground">{filtered.length} {filtered.length === 1 ? 'purchase' : 'purchases'}</span>
-        <span><span className="text-muted-foreground">Total </span><strong className="num text-lg">{formatINR(total)}</strong></span>
+        <span><span className="text-muted-foreground">{t('Total')} </span><strong className="num text-lg">{formatINR(total)}</strong></span>
       </div>
 
       {filtered.length === 0 ? (
-        <Empty action={!q && <Link href="/purchases/new" className="btn btn-primary"><Plus aria-hidden />New purchase</Link>}>
-          {q ? `No purchase matches “${q}” in this month.` : 'No purchases in this month.'}
+        <Empty action={!q && <Link href="/purchases/new" className="btn btn-primary"><Plus aria-hidden />{t('New purchase')}</Link>}>
+          {q ? t('No purchase matches “{q}” in this month.', { q }) : t('No purchases in this month.')}
         </Empty>
       ) : (
         <div className="rows">
@@ -56,7 +59,7 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
             <Link key={r.id} href={`/purchases/${r.id}`} className="row">
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-semibold">{r.party.name}</span>
-                <Meta><ShopTag shop={shopById.get(r.shop_id)} /><span>{formatDate(r.date)}</span><span className="whitespace-nowrap">{formatTime(r.created_at)}</span>{r.supplier_bill_no && <span>Bill {r.supplier_bill_no}</span>}</Meta>
+                <Meta><ShopTag shop={shopById.get(r.shop_id)} /><span>{formatDate(r.date)}</span><span className="whitespace-nowrap">{formatTime(r.created_at)}</span>{r.supplier_bill_no && <span>{t('Bill')} {r.supplier_bill_no}</span>}</Meta>
               </span>
               <span className="num font-semibold whitespace-nowrap">{formatINR(Number(r.total_paise))}</span>
               <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden />

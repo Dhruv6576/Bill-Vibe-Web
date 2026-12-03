@@ -3,8 +3,10 @@ import { AppLogo } from '@/components/Brand';
 import { safeNext } from '@/lib/lock';
 import { createServerSupabase } from '@/lib/supabase/server';
 import { LockForm } from './LockForm';
+import { getT } from '@/lib/i18n/server';
 
 export default async function LockPage({ searchParams }: { searchParams: Promise<{ next?: string; use?: string }> }) {
+  const t = await getT();
   const supabase = await createServerSupabase();
   const { data } = await supabase.auth.getClaims();
   if (!data?.claims) redirect('/login');
@@ -24,12 +26,12 @@ export default async function LockPage({ searchParams }: { searchParams: Promise
       <div className="w-full max-w-xs rounded-3xl border bg-card p-6 text-center shadow-xl">
         <h1 className="text-xl font-semibold">{who ? `Welcome back, ${who}` : 'Welcome back'}</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          {usePassword ? 'Locked after 15 minutes of no use. Enter your password.' : 'Locked after 15 minutes of no use. Enter your PIN.'}
+          {usePassword ? t('Locked after 15 minutes of no use. Enter your password.') : t('Locked after 15 minutes of no use. Enter your PIN.')}
         </p>
         <LockForm next={next} mode={usePassword ? 'password' : 'pin'} />
       </div>
-      {hasPin && usePassword && <p className="max-w-xs text-center text-xs text-muted-foreground">Forgot your PIN? After unlocking, go to Settings, App lock PIN, and choose &ldquo;Use your password instead&rdquo; to set a new one.</p>}
-      {!hasPin && <p className="max-w-xs text-center text-xs text-muted-foreground">Set a 4-digit PIN in Settings to unlock faster.</p>}
+      {hasPin && usePassword && <p className="max-w-xs text-center text-xs text-muted-foreground">{t('Forgot your PIN? After unlocking, go to Settings, App lock PIN, and choose “Use your password instead” to set a new one.')}</p>}
+      {!hasPin && <p className="max-w-xs text-center text-xs text-muted-foreground">{t('Set a 4-digit PIN in Settings to unlock faster.')}</p>}
     </main>
   );
 }

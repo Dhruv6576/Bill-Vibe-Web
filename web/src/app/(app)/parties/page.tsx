@@ -6,10 +6,12 @@ import { must } from '@/lib/action';
 import { formatINR } from '@/lib/gst';
 import { createServerSupabase } from '@/lib/supabase/server';
 import type { Party } from '@/lib/types';
+import { getT } from '@/lib/i18n/server';
 
 type Search = Promise<{ q?: string; kind?: string; sort?: string }>;
 
 export default async function PartiesPage({ searchParams }: { searchParams: Search }) {
+  const t = await getT();
   const { q = '', kind = '', sort = '' } = await searchParams;
   const supabase = await createServerSupabase();
   let query = supabase.from('party').select('*').is('deleted_at', null).order('name');
@@ -32,30 +34,30 @@ export default async function PartiesPage({ searchParams }: { searchParams: Sear
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Parties" sub="Customers and suppliers">
-        <Link href="/parties/new" className="btn btn-primary"><Plus aria-hidden />New party</Link>
+      <PageHeader title={t('Parties')} sub={t('Customers and suppliers')}>
+        <Link href="/parties/new" className="btn btn-primary"><Plus aria-hidden />{t('New party')}</Link>
       </PageHeader>
 
       <div className="flex flex-wrap items-center gap-3">
-        <Seg items={[tab('', 'All'), tab('customer', 'Customers'), tab('supplier', 'Suppliers')]} />
-        <SearchBox q={q} placeholder="Search parties" keep={{ kind, sort }} />
-        <Seg items={[by('', 'A to Z'), by('receive', 'Owes you most'), by('pay', 'You owe most')]} />
+        <Seg items={[tab('', t('All')), tab('customer', t('Customers')), tab('supplier', t('Suppliers'))]} />
+        <SearchBox q={q} placeholder={t('Search parties')} keep={{ kind, sort }} />
+        <Seg items={[by('', t('A to Z')), by('receive', t('Owes you most')), by('pay', t('You owe most'))]} />
       </div>
 
       <div className="grid grid-cols-2 gap-3">
         <div className="card py-3 sm:py-4">
-          <div className="text-sm text-muted-foreground">To receive</div>
+          <div className="text-sm text-muted-foreground">{t('To receive')}</div>
           <div className="num text-lg font-semibold text-receive">{formatINR(receive)}</div>
         </div>
         <div className="card py-3 sm:py-4">
-          <div className="text-sm text-muted-foreground">To pay</div>
+          <div className="text-sm text-muted-foreground">{t('To pay')}</div>
           <div className="num text-lg font-semibold text-pay">{formatINR(pay)}</div>
         </div>
       </div>
 
       {parties.length === 0 ? (
-        <Empty action={!q && <Link href="/parties/new" className="btn btn-primary"><Plus aria-hidden />Add a party</Link>}>
-          {q ? `No party matches “${q}”.` : 'No parties yet. Add your customers and suppliers.'}
+        <Empty action={!q && <Link href="/parties/new" className="btn btn-primary"><Plus aria-hidden />{t('Add a party')}</Link>}>
+          {q ? t('No party matches “{q}”.', { q }) : t('No parties yet. Add your customers and suppliers.')}
         </Empty>
       ) : (
         <div className="rows">
@@ -66,7 +68,7 @@ export default async function PartiesPage({ searchParams }: { searchParams: Sear
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-semibold">{p.name}</span>
-                <Meta>{p.phone && <span>{p.phone}</span>}<span>{p.gstin ?? 'No GSTIN'}</span></Meta>
+                <Meta>{p.phone && <span>{p.phone}</span>}<span>{p.gstin ?? t('No GSTIN')}</span></Meta>
               </span>
               <span className="num text-right whitespace-nowrap"><Balance paise={bal.get(p.id) ?? 0} stacked /></span>
               <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden />

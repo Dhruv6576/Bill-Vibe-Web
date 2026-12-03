@@ -9,18 +9,21 @@ import { Picker } from '@/components/Picker';
 import { SaveStatus } from '@/components/SaveStatus';
 import { SHOP_TONE, shopLabel } from '@/components/Shop';
 import { autoSplit } from '@/lib/allocation';
+import { useT } from '@/components/I18n';
+import { k } from '@/lib/i18n';
 import { todayIST } from '@/lib/fy';
 import { formatINR, rupeesToPaise } from '@/lib/gst';
 import type { Business, Party } from '@/lib/types';
 import { useSave } from '@/lib/useSave';
 
-const MODES = [['cash', 'Cash'], ['upi', 'UPI'], ['bank', 'Bank transfer'], ['cheque', 'Cheque']] as const;
+const MODES = [['cash', k('Cash')], ['upi', 'UPI'], ['bank', k('Bank transfer')], ['cheque', k('Cheque')]] as const;
 
 function ModeSelect() {
+  const t = useT();
   return (
     <label className="field">
-      <span>Paid by</span>
-      <select name="mode" defaultValue="cash">{MODES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+      <span>{t('Paid by')}</span>
+      <select name="mode" defaultValue="cash">{MODES.map(([v, l]) => <option key={v} value={v}>{t(l)}</option>)}</select>
     </label>
   );
 }
@@ -35,9 +38,10 @@ const PICKED: Record<number, string> = {
 
 /** Shop pills for one-shop entries (expense, party transfer). Sends shop_id. */
 function ShopSelect({ shops, defaultShop = 1 }: { shops: Shop[]; defaultShop?: number }) {
+  const t = useT();
   return (
     <fieldset>
-      <legend className="mb-1.5 text-[0.85rem] font-medium text-muted-foreground">Shop</legend>
+      <legend className="mb-1.5 text-[0.85rem] font-medium text-muted-foreground">{t('Shop')}</legend>
       <div className="flex gap-2">
         {shops.map((s) => (
           <label key={s.id} className={`flex min-h-11 cursor-pointer items-center rounded-full border border-border px-4 text-sm font-semibold text-muted-foreground has-checked:border-current ${PICKED[s.id] ?? PICKED[1]}`}>
@@ -60,6 +64,7 @@ export function PaymentForm({ parties, defaults, shops, dues }: {
   shops: Shop[]; dues: PartyDues;
 }) {
   const router = useRouter();
+  const t = useT();
   const save = useSave(savePayment);
   const [ids] = useState(() => [crypto.randomUUID(), crypto.randomUUID()]); // same ids on retry = no duplicate payment
   const [partyId, setPartyId] = useState(defaults.party ?? '');
@@ -74,12 +79,12 @@ export function PaymentForm({ parties, defaults, shops, dues }: {
     const b = dues[`${partyId}:${shop}`]?.balance ?? 0;
     return Math.max(0, direction === 'in' ? b : -b);
   };
-  const split = (t: string) => {
-    setTotal(t);
-    const parts = autoSplit(toPaise(t), shown.map((s) => ({ shop: s.id, due: owed(s.id), oldest: dues[`${partyId}:${s.id}`]?.oldest ?? null })));
+  const split = (v: string) => {
+    setTotal(v);
+    const parts = autoSplit(toPaise(v), shown.map((s) => ({ shop: s.id, due: owed(s.id), oldest: dues[`${partyId}:${s.id}`]?.oldest ?? null })));
     setAmounts(Object.fromEntries(shown.map((s) => [s.id, toRs(parts[s.id] ?? 0)])));
   };
-  const sum = shown.reduce((t, s) => t + toPaise(amounts[s.id] ?? ''), 0);
+  const sum = shown.reduce((acc, s) => acc + toPaise(amounts[s.id] ?? ''), 0);
   return (
     <form
       className="card grid gap-4 sm:grid-cols-3"
@@ -90,13 +95,13 @@ export function PaymentForm({ parties, defaults, shops, dues }: {
       }}
     >
       <fieldset className="sm:col-span-3">
-        <legend className="mb-1.5 text-[0.85rem] font-medium text-muted-foreground">Type</legend>
+        <legend className="mb-1.5 text-[0.85rem] font-medium text-muted-foreground">{t('Type')}</legend>
         <div className="grid grid-cols-2 gap-2">
-          {([['in', 'Money received', 'from party', 'has-checked:border-receive has-checked:bg-receive-soft has-checked:text-receive'],
-            ['out', 'Money paid', 'to party', 'has-checked:border-pay has-checked:bg-pay-soft has-checked:text-pay']] as const).map(([v, label, hint, on]) => (
+          {([['in', k('Money received'), k('from party'), 'has-checked:border-receive has-checked:bg-receive-soft has-checked:text-receive'],
+            ['out', k('Money paid'), k('to party'), 'has-checked:border-pay has-checked:bg-pay-soft has-checked:text-pay']] as const).map(([v, label, hint, on]) => (
             <label key={v} className={`flex min-h-14 cursor-pointer items-center gap-3 rounded-lg border border-border bg-card px-3 ${on}`}>
               <input type="radio" name="direction" value={v} checked={direction === v} onChange={() => { setDirection(v); setTotal(''); setAmounts({}); }} className="size-5 accent-primary" />
-              <span><span className="block font-semibold">{label}</span><span className="text-sm opacity-80">{hint}</span></span>
+              <span><span className="block font-semibold">{t(label)}</span><span className="text-sm opacity-80">{t(hint)}</span></span>
             </label>
           ))}
         </div>
@@ -105,34 +110,34 @@ export function PaymentForm({ parties, defaults, shops, dues }: {
         <input type="hidden" name="party_id" value={partyId} />
         {party ? (
           <div className="flex items-center gap-3 rounded-lg bg-muted p-3">
-            <div className="min-w-0 flex-1"><div className="text-sm text-muted-foreground">Party</div><div className="font-semibold">{party.name}</div></div>
-            <button type="button" className="btn" onClick={() => setPartyId('')}>Change</button>
+            <div className="min-w-0 flex-1"><div className="text-sm text-muted-foreground">{t('Party')}</div><div className="font-semibold">{party.name}</div></div>
+            <button type="button" className="btn" onClick={() => setPartyId('')}>{t('Change')}</button>
           </div>
         ) : (
-          <Picker label="Party" placeholder="Search party name" options={parties.map((p) => ({ id: p.id, label: p.name, sub: p.phone ?? undefined }))} onPick={(id) => { setPartyId(id); setTotal(''); setAmounts({}); }} />
+          <Picker label={t('Party')} placeholder={t('Search party name')} options={parties.map((p) => ({ id: p.id, label: p.name, sub: p.phone ?? undefined }))} onPick={(id) => { setPartyId(id); setTotal(''); setAmounts({}); }} />
         )}
       </div>
       {shown.length > 1 && (
         <label className="field">
-          <span>Total amount ₹</span>
-          <input inputMode="decimal" value={total} onChange={(e) => split(e.target.value)} autoFocus={!!party} placeholder="Splits by oldest bills" />
+          <span>{t('Total amount ₹')}</span>
+          <input inputMode="decimal" value={total} onChange={(e) => split(e.target.value)} autoFocus={!!party} placeholder={t('Splits by oldest bills')} />
         </label>
       )}
       {shown.map((s) => (
         <label key={s.id} className="field">
           <span className="flex items-center gap-1.5"><span className={`chip ${SHOP_TONE[s.id]}`}>{shopLabel(s)}</span>₹</span>
           <input inputMode="decimal" value={amounts[s.id] ?? ''} required={shown.length === 1} autoFocus={shown.length === 1 && !!party}
-            onChange={(e) => { const next = { ...amounts, [s.id]: e.target.value }; setAmounts(next); setTotal(toRs(shown.reduce((t, x) => t + toPaise(next[x.id] ?? ''), 0))); }} />
-          {party && <span className="mt-1 text-xs text-muted-foreground">{owed(s.id) ? `${direction === 'in' ? 'Owes you' : 'You owe'} ${formatINR(owed(s.id))}` : 'Nothing due'}</span>}
+            onChange={(e) => { const next = { ...amounts, [s.id]: e.target.value }; setAmounts(next); setTotal(toRs(shown.reduce((acc, x) => acc + toPaise(next[x.id] ?? ''), 0))); }} />
+          {party && <span className="mt-1 text-xs text-muted-foreground">{owed(s.id) ? `${direction === 'in' ? t('Owes you') : t('You owe')} ${formatINR(owed(s.id))}` : t('Nothing due')}</span>}
         </label>
       ))}
       <ModeSelect />
-      <TextField label="Date" name="date" type="date" defaultValue={todayIST()} required />
-      <TextField label="Reference (UTR / cheque no.)" name="reference" placeholder="Optional" />
+      <TextField label={t('Date')} name="date" type="date" defaultValue={todayIST()} required />
+      <TextField label={t('Reference (UTR / cheque no.)')} name="reference" placeholder={t('Optional')} />
       <input type="hidden" name="invoice_id" value={defaults.invoice ?? ''} />
       <input type="hidden" name="purchase_id" value={defaults.purchase ?? ''} />
       <div className="flex flex-wrap items-center gap-3 sm:col-span-3">
-        <button className="btn btn-primary" disabled={save.state === 'saving' || !partyId || sum <= 0}>Save payment{sum > 0 ? ` of ${formatINR(sum)}` : ''}</button>
+        <button className="btn btn-primary" disabled={save.state === 'saving' || !partyId || sum <= 0}>{t('Save payment')}{sum > 0 ? ` ${formatINR(sum)}` : ''}</button>
         <SaveStatus state={save.state} error={save.error} onRetry={save.retry} />
       </div>
     </form>
@@ -142,6 +147,7 @@ export function PaymentForm({ parties, defaults, shops, dues }: {
 /** Party 1 pays Party 2 directly. Both balances go down; our cash and bank are not touched. */
 export function TransferForm({ parties, defaults, shops }: { parties: Party[]; defaults: { from?: string }; shops: Shop[] }) {
   const router = useRouter();
+  const t = useT();
   const save = useSave(saveTransfer);
   const [id] = useState(() => crypto.randomUUID());
   const [from, setFrom] = useState(defaults.from ?? '');
@@ -151,7 +157,7 @@ export function TransferForm({ parties, defaults, shops }: { parties: Party[]; d
     return p ? (
       <div className="flex items-center gap-3 rounded-lg bg-muted p-3">
         <div className="min-w-0 flex-1"><div className="text-sm text-muted-foreground">{label}</div><div className="truncate font-semibold">{p.name}</div></div>
-        <button type="button" className="btn" onClick={() => set('')}>Change</button>
+        <button type="button" className="btn" onClick={() => set('')}>{t('Change')}</button>
       </div>
     ) : (
       <Picker label={label} placeholder={hint} options={parties.filter((x) => x.id !== other).map((x) => ({ id: x.id, label: x.name, sub: x.phone ?? undefined }))} onPick={set} />
@@ -169,24 +175,24 @@ export function TransferForm({ parties, defaults, shops }: { parties: Party[]; d
       }}
     >
       <p className="text-sm text-muted-foreground sm:col-span-3">
-        Use this when one party pays another party for you, for example a customer pays your supplier directly. What the first party owes you goes down, and what you owe the second party goes down. Your cash and bank do not change.
+        {t('Use this when one party pays another party for you, for example a customer pays your supplier directly. What the first party owes you goes down, and what you owe the second party goes down. Your cash and bank do not change.')}
       </p>
       <div className="grid items-end gap-3 sm:col-span-3 sm:grid-cols-[1fr_auto_1fr]">
-        {pick('Paid by (Party 1)', 'Who paid, e.g. your customer', from, setFrom, to)}
+        {pick(t('Paid by (Party 1)'), t('Who paid, e.g. your customer'), from, setFrom, to)}
         <ArrowRight className="mx-auto hidden size-5 text-gold sm:block" aria-hidden />
-        {pick('Paid to (Party 2)', 'Who got the money, e.g. your supplier', to, setTo, from)}
+        {pick(t('Paid to (Party 2)'), t('Who got the money, e.g. your supplier'), to, setTo, from)}
       </div>
       <div className="sm:col-span-3"><ShopSelect shops={shops} /></div>
-      <TextField label="Amount ₹" name="amount" inputMode="decimal" required />
-      <TextField label="Date" name="date" type="date" defaultValue={todayIST()} required />
-      <TextField label="Reference (UTR / cheque no.)" name="reference" placeholder="Optional" />
+      <TextField label={t('Amount ₹')} name="amount" inputMode="decimal" required />
+      <TextField label={t('Date')} name="date" type="date" defaultValue={todayIST()} required />
+      <TextField label={t('Reference (UTR / cheque no.)')} name="reference" placeholder={t('Optional')} />
       {fromName && toName && (
         <p className="rounded-lg bg-muted px-3 py-2 text-sm sm:col-span-3">
-          {fromName} pays {toName}. {fromName} owes you less; you owe {toName} less.
+          {t('{from} pays {to}. {from} owes you less; you owe {to} less.', { from: fromName, to: toName })}
         </p>
       )}
       <div className="flex flex-wrap items-center gap-3 sm:col-span-3">
-        <button className="btn btn-gold font-semibold" disabled={save.state === 'saving' || !from || !to}>Save transfer</button>
+        <button className="btn btn-gold font-semibold" disabled={save.state === 'saving' || !from || !to}>{t('Save transfer')}</button>
         <SaveStatus state={save.state} error={save.error} onRetry={save.retry} />
       </div>
     </form>
@@ -195,6 +201,7 @@ export function TransferForm({ parties, defaults, shops }: { parties: Party[]; d
 
 export function ExpenseForm({ categories, shops }: { categories: string[]; shops: Shop[] }) {
   const router = useRouter();
+  const t = useT();
   const save = useSave(saveExpense);
   const [id, setId] = useState(() => crypto.randomUUID()); // new id only after a successful save
   return (
@@ -208,17 +215,17 @@ export function ExpenseForm({ categories, shops }: { categories: string[]; shops
       }}
     >
       <label className="field">
-        <span>Category</span>
+        <span>{t('Category')}</span>
         <input name="category" list="expense-categories" required placeholder="e.g. Electricity" />
         <datalist id="expense-categories">{categories.map((c) => <option key={c} value={c} />)}</datalist>
       </label>
-      <TextField label="Amount ₹" name="amount" inputMode="decimal" required />
-      <TextField label="Date" name="date" type="date" defaultValue={todayIST()} required />
+      <TextField label={t('Amount ₹')} name="amount" inputMode="decimal" required />
+      <TextField label={t('Date')} name="date" type="date" defaultValue={todayIST()} required />
       <ModeSelect />
-      <TextField label="Note" name="note" placeholder="Optional" />
+      <TextField label={t('Note')} name="note" placeholder={t('Optional')} />
       <div className="sm:col-span-2"><ShopSelect shops={shops} /></div>
       <div className="flex flex-wrap items-center gap-3 sm:col-span-3">
-        <button className="btn btn-primary" disabled={save.state === 'saving'}>Save expense</button>
+        <button className="btn btn-primary" disabled={save.state === 'saving'}>{t('Save expense')}</button>
         <SaveStatus state={save.state} error={save.error} onRetry={save.retry} />
       </div>
     </form>

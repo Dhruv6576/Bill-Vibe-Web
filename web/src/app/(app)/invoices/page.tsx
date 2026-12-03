@@ -7,8 +7,11 @@ import { todayIST } from '@/lib/fy';
 import { formatINR } from '@/lib/gst';
 import { formatDate, formatTime, monthRange, safeMonth } from '@/lib/month';
 import { createServerSupabase } from '@/lib/supabase/server';
-import { safeShop, ShopFilter, ShopTag } from '@/components/Shop';
+import { safeShop, ShopTag } from '@/components/Shop';
+import { ShopFilter } from '@/components/ShopFilter';
 import { getShops } from '@/lib/queries';
+import { getT } from '@/lib/i18n/server';
+import { k } from '@/lib/i18n';
 
 type Search = Promise<{ month?: string; q?: string; status?: string; sort?: string; dir?: string; shop?: string }>;
 type Row = { id: string; shop_id: number; created_at: string; doc_no: string; date: string; total_paise: number; status: string; party_id: string; party: { name: string; gstin: string | null; phone: string | null } };
@@ -17,10 +20,12 @@ type Tab = 'all' | 'unpaid' | 'partial' | 'paid' | 'cancelled';
 const PILL: Record<string, string> = {
   paid: 'bg-receive-soft text-receive', partial: 'bg-warn-soft text-warn', unpaid: 'bg-pay-soft text-pay', cancelled: 'bg-hover-2 text-muted-foreground',
 };
-const LABEL: Record<string, string> = { paid: 'Paid', partial: 'Partial', unpaid: 'Unpaid', cancelled: 'Cancelled' };
+// English keys; shown through t().
+const LABEL: Record<string, string> = { paid: k('Paid'), partial: k('Partial'), unpaid: k('Unpaid'), cancelled: k('Cancelled') };
 
 export default async function InvoicesPage({ searchParams }: { searchParams: Search }) {
   const p = await searchParams;
+  const t = await getT();
   const q = p.q ?? '';
   const all = p.month === 'all';
   const month = safeMonth(p.month, todayIST().slice(0, 7));
@@ -48,7 +53,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Sea
 
   const needle = q.toLowerCase();
   const searched = q ? rows.filter((r) => [r.doc_no, r.party.name, r.party.phone ?? '', r.party.gstin ?? ''].some((s) => s.toLowerCase().includes(needle))) : rows;
-  const count = (t: Tab) => (t === 'all' ? searched.filter((r) => r.status !== 'cancelled').length : searched.filter((r) => statusOf(r) === t).length);
+  const count = (tb: Tab) => (tb === 'all' ? searched.filter((r) => r.status !== 'cancelled').length : searched.filter((r) => statusOf(r) === tb).length);
   const shown = searched.filter((r) => (tab === 'all' ? true : statusOf(r) === tab))
     .sort((a, b) => dir * (sort === 'party' ? a.party.name.localeCompare(b.party.name)
       : sort === 'amount' ? Number(a.total_paise) - Number(b.total_paise)
@@ -72,50 +77,50 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Sea
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Invoices" sub="Bills from both shops. The coloured tag shows which shop">
-        <a href={`/api/export/sales?month=${month}`} className="btn"><Download />Export</a>
-        <Link href="/invoices/new" className="btn btn-gold font-semibold"><Plus />New invoice</Link>
+      <PageHeader title={t('Invoices')} sub={t('Bills from both shops. The coloured tag shows which shop')}>
+        <a href={`/api/export/sales?month=${month}`} className="btn"><Download />{t('Export')}</a>
+        <Link href="/invoices/new" className="btn btn-gold font-semibold"><Plus />{t('New invoice')}</Link>
       </PageHeader>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Mini label="Invoices" value={String(activeRows.length)} />
-        <Mini label="Billed" value={formatINR(totalBilled)} />
-        <Mini label="Received" value={formatINR(totalBilled - totalDue)} tone="text-receive" />
-        <Mini label="Due" value={formatINR(totalDue)} tone="text-pay" />
+        <Mini label={t('Invoices')} value={String(activeRows.length)} />
+        <Mini label={t('Billed')} value={formatINR(totalBilled)} />
+        <Mini label={t('Received')} value={formatINR(totalBilled - totalDue)} tone="text-receive" />
+        <Mini label={t('Due')} value={formatINR(totalDue)} tone="text-pay" />
       </div>
 
       <ShopFilter shops={shops} current={shop} href={(s) => href({ shop: s })} />
 
       <div className="flex flex-wrap items-center gap-2 border-b pb-3">
-        {(['all', 'unpaid', 'partial', 'paid', 'cancelled'] as Tab[]).map((t) => (
-          <Link key={t} href={href({ status: t === 'all' ? undefined : t })}
-            className={`rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors ${tab === t ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-hover-2 hover:text-foreground'}`}>
-            {t === 'all' ? 'All' : LABEL[t]} <span className="opacity-70">({count(t)})</span>
+        {(['all', 'unpaid', 'partial', 'paid', 'cancelled'] as Tab[]).map((tb) => (
+          <Link key={tb} href={href({ status: tb === 'all' ? undefined : tb })}
+            className={`rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors ${tab === tb ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-hover-2 hover:text-foreground'}`}>
+            {tb === 'all' ? t('All') : t(LABEL[tb])} <span className="opacity-70">({count(tb)})</span>
           </Link>
         ))}
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        {all ? <Link href={href({ month: todayIST().slice(0, 7) })} className="btn">This month only</Link> : <MonthNav month={month} path="/invoices" keep={{ q, status: tab === 'all' ? undefined : tab, shop: shop ? String(shop) : undefined }} />}
-        {!all && <Link href={href({ month: 'all' })} className="btn">All time</Link>}
-        <SearchBox q={q} placeholder="Search invoice no., party, phone, GSTIN" keep={{ month: all ? 'all' : month, status: tab === 'all' ? undefined : tab, shop: shop ? String(shop) : undefined }} />
+        {all ? <Link href={href({ month: todayIST().slice(0, 7) })} className="btn">{t('This month only')}</Link> : <MonthNav month={month} path="/invoices" keep={{ q, status: tab === 'all' ? undefined : tab, shop: shop ? String(shop) : undefined }} />}
+        {!all && <Link href={href({ month: 'all' })} className="btn">{t('All time')}</Link>}
+        <SearchBox q={q} placeholder={t('Search invoice no., party, phone, GSTIN')} keep={{ month: all ? 'all' : month, status: tab === 'all' ? undefined : tab, shop: shop ? String(shop) : undefined }} />
       </div>
 
       {shown.length === 0 ? (
-        <Empty action={!q && tab === 'all' ? <Link href="/invoices/new" className="btn btn-gold font-semibold"><Plus />New invoice</Link> : undefined}>
-          {q ? `No invoice matches “${q}”.` : tab === 'all' ? 'No invoices in this period.' : `No ${LABEL[tab].toLowerCase()} invoices in this period.`}
+        <Empty action={!q && tab === 'all' ? <Link href="/invoices/new" className="btn btn-gold font-semibold"><Plus />{t('New invoice')}</Link> : undefined}>
+          {q ? t('No invoice matches “{q}”.', { q }) : tab === 'all' ? t('No invoices in this period.') : t('No {status} invoices in this period.', { status: t(LABEL[tab]).toLowerCase() })}
         </Empty>
       ) : (
         <div className="overflow-x-auto rounded-2xl border bg-card">
           <table className="table min-w-[760px]">
             <thead>
               <tr>
-                {sortHead('date', 'Invoice')}
-                {sortHead('party', 'Party')}
-                {sortHead('amount', 'Amount', true)}
-                {sortHead('due', 'Due', true)}
-                <th>Status</th>
-                <th className="text-right">Actions</th>
+                {sortHead('date', t('Invoice'))}
+                {sortHead('party', t('Party'))}
+                {sortHead('amount', t('Amount'), true)}
+                {sortHead('due', t('Due'), true)}
+                <th>{t('Status')}</th>
+                <th className="text-right">{t('Actions')}</th>
               </tr>
             </thead>
             <tbody>
@@ -130,20 +135,20 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Sea
                     </td>
                     <td className="max-w-[260px]">
                       <Link href={`/parties/${r.party_id}`} className="block truncate font-medium hover:text-gold">{r.party.name}</Link>
-                      <div className="truncate text-xs text-muted-foreground">{r.party.gstin ?? r.party.phone ?? 'No GSTIN'}</div>
+                      <div className="truncate text-xs text-muted-foreground">{r.party.gstin ?? r.party.phone ?? t('No GSTIN')}</div>
                     </td>
                     <td className={`num text-right font-semibold ${st === 'cancelled' ? 'text-muted-foreground line-through' : ''}`}>{formatINR(Number(r.total_paise))}</td>
                     <td className={`num text-right text-sm ${due > 0 ? 'font-semibold text-pay' : 'text-muted-foreground'}`}>{st === 'cancelled' ? '—' : formatINR(due)}</td>
-                    <td><span className={`chip ${PILL[st]}`}><span className="mr-1.5 size-1.5 rounded-full bg-current" />{LABEL[st]}</span></td>
+                    <td><span className={`chip ${PILL[st]}`}><span className="mr-1.5 size-1.5 rounded-full bg-current" />{t(LABEL[st])}</span></td>
                     <td>
                       <div className="flex justify-end gap-1">
                         {due > 0 && (
-                          <Link href={`/payments?new=1&party=${r.party_id}&direction=in&invoice=${r.id}&shop=${r.shop_id}`} title="Receive payment" aria-label={`Receive payment for ${r.doc_no}`}
+                          <Link href={`/payments?new=1&party=${r.party_id}&direction=in&invoice=${r.id}&shop=${r.shop_id}`} title={t('Receive payment')} aria-label={`Receive payment for ${r.doc_no}`}
                             className="grid size-8 place-items-center rounded-full text-receive hover:bg-receive-soft"><ArrowDownLeft className="size-4" /></Link>
                         )}
-                        <a href={`/api/pdf/invoice/${r.id}`} target="_blank" rel="noopener" title="Open PDF" aria-label={`Open PDF of ${r.doc_no}`}
+                        <a href={`/api/pdf/invoice/${r.id}`} target="_blank" rel="noopener" title={t('Open PDF')} aria-label={`Open PDF of ${r.doc_no}`}
                           className="grid size-8 place-items-center rounded-full text-muted-foreground hover:bg-hover-2 hover:text-foreground"><FileText className="size-4" /></a>
-                        <Link href={`/invoices/${r.id}`} title="View" aria-label={`View ${r.doc_no}`}
+                        <Link href={`/invoices/${r.id}`} title={t('View')} aria-label={`View ${r.doc_no}`}
                           className="grid size-8 place-items-center rounded-full text-muted-foreground hover:bg-hover-2 hover:text-foreground"><Eye className="size-4" /></Link>
                       </div>
                     </td>

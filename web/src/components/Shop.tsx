@@ -1,4 +1,3 @@
-import { Seg } from '@/components/kit';
 import type { Business } from '@/lib/types';
 
 type ShopLite = Pick<Business, 'id' | 'name' | 'short_name'>;
@@ -19,13 +18,3 @@ export function ShopTag({ shop, className = '' }: { shop: ShopLite | undefined; 
 
 /** ?shop=1|2 from the URL; anything else means all shops. */
 export const safeShop = (v: string | undefined): number | undefined => (v === '1' || v === '2' ? Number(v) : undefined);
-
-/** All / Shree Hari / H&D links. `href` builds the link for a shop (undefined = all). */
-export function ShopFilter({ shops, current, href }: { shops: ShopLite[]; current: number | undefined; href: (shop: string | undefined) => string }) {
-  return (
-    <Seg items={[
-      { href: href(undefined), label: 'All shops', active: current === undefined },
-      ...shops.map((s) => ({ href: href(String(s.id)), label: shopLabel(s), active: current === s.id })),
-    ]} />
-  );
-}
