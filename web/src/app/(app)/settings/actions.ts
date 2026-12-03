@@ -38,7 +38,10 @@ export async function uploadAsset(form: FormData) {
     const exists = maybe(await supabase.from('business_settings').select('id').eq('id', shop).maybeSingle());
     if (!exists) throw new Error('Save business details first');
 
-    const path = `${kind}${shop === 1 ? '' : `-${shop}`}.${TYPES[file.type]}`;
+    // Each book's images live in its own folder (storage rules allow only the caller's book).
+    const book = maybe(await supabase.rpc('current_book')) as string | null;
+    if (!book) throw new Error('Please log in again.');
+    const path = `${book}/${kind}${shop === 1 ? '' : `-${shop}`}.${TYPES[file.type]}`;
     must(await supabase.storage.from('assets').upload(path, file, { upsert: true, contentType: file.type }));
     maybe(await supabase.from('business_settings').update({ [`${kind}_path`]: path }).eq('id', shop));
     revalidatePath('/settings');

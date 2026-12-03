@@ -18,10 +18,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const { data } = await supabase.auth.getClaims();
   if (!data?.claims) redirect('/login');
 
-  const [{ data: owner }, { data: business }, cookieStore] = await Promise.all([
+  const [{ data: owner }, { data: business }, cookieStore, { data: book }] = await Promise.all([
     supabase.from('app_owner').select('user_id').maybeSingle(),
     supabase.from('business_settings').select('name').eq('id', 1).maybeSingle(),
     cookies(),
+    supabase.from('book').select('name, is_test').maybeSingle(),
   ]);
   if (!owner) {
     return (
@@ -45,6 +46,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <LanguageSwitch />
           <ThemeToggle />
         </header>
+        {book?.is_test && (
+          <div role="status" className="border-b border-warn/40 bg-warn-soft px-4 py-2 text-center text-sm font-semibold text-warn">
+            {(await getT())('Test data: you are in the practice book. Nothing here touches the real accounts.')}
+          </div>
+        )}
         <main className="mx-auto w-full max-w-[1440px] min-w-0 px-4 pt-5 pb-28 sm:px-6 md:pb-10 2xl:px-8">{children}</main>
       </SidebarInset>
       <MobileTabs />

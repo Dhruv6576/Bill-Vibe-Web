@@ -541,4 +541,5 @@ export const HI: Record<string, string> = {
   'Worker advance (upaad)': 'कारीगर एडवांस (उपाड़)',
   'Open worker': 'कारीगर देखें',
   'Cancel': 'रद्द करें',
+  'Test data: you are in the practice book. Nothing here touches the real accounts.': 'टेस्ट डेटा: आप अभ्यास वाली बही में हैं। यहाँ का कुछ भी असली हिसाब को नहीं छूता।',
 };

@@ -541,4 +541,5 @@ export const GU: Record<string, string> = {
   'Worker advance (upaad)': 'કારીગર ઉપાડ',
   'Open worker': 'કારીગર જુઓ',
   'Cancel': 'રદ કરો',
+  'Test data: you are in the practice book. Nothing here touches the real accounts.': 'ટેસ્ટ ડેટા: તમે પ્રેક્ટિસ ચોપડામાં છો. અહીંનું કંઈ પણ સાચા હિસાબને અડતું નથી.',
 };
