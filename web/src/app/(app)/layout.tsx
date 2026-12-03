@@ -45,7 +45,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <LanguageSwitch />
           <ThemeToggle />
         </header>
-        <main className="w-full min-w-0 px-4 pt-5 pb-28 sm:px-6 md:pb-8 2xl:px-8">{children}</main>
+        <main className="mx-auto w-full max-w-[1440px] min-w-0 px-4 pt-5 pb-28 sm:px-6 md:pb-10 2xl:px-8">{children}</main>
       </SidebarInset>
       <MobileTabs />
       <Toaster />

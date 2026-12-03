@@ -1,6 +1,7 @@
 'use client';
 
-import { Languages } from 'lucide-react';
+import { ChevronDown, Languages } from 'lucide-react';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useRouter } from 'next/navigation';
 import { createContext, useContext } from 'react';
 import { type Lang, LANG_COOKIE, LANGS, type T, translate } from '@/lib/i18n';
@@ -21,17 +22,29 @@ export function useT(): T {
 export function LanguageSwitch() {
   const lang = useContext(LangContext);
   const router = useRouter();
+  const current = LANGS.find(([v]) => v === lang)!;
+  const choose = (v: string) => {
+    document.cookie = `${LANG_COOKIE}=${v}; path=/; max-age=31536000; samesite=lax`;
+    router.refresh();
+  };
   return (
-    <label className="flex h-9 items-center gap-1 rounded-full border border-input pr-1 pl-2.5 text-muted-foreground">
-      <Languages className="size-4 shrink-0" aria-hidden />
-      <span className="sr-only">Language</span>
-      <select value={lang} className="h-8 bg-transparent text-sm text-foreground outline-none"
-        onChange={(e) => {
-          document.cookie = `${LANG_COOKIE}=${e.target.value}; path=/; max-age=31536000; samesite=lax`;
-          router.refresh();
-        }}>
-        {LANGS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-      </select>
-    </label>
+    <DropdownMenu>
+      <DropdownMenuTrigger aria-label="Language"
+        className="flex h-9 items-center gap-1.5 rounded-full border border-input px-3 text-sm text-muted-foreground transition-colors outline-none hover:bg-hover-2 hover:text-foreground focus-visible:ring-2 focus-visible:ring-gold/50 data-[state=open]:bg-hover-2 data-[state=open]:text-foreground">
+        <Languages className="size-4 shrink-0" aria-hidden />
+        <span className="hidden font-medium text-foreground sm:inline">{current[1]}</span>
+        <span className="font-medium text-foreground sm:hidden">{SHORT[lang]}</span>
+        <ChevronDown className="size-3.5 opacity-60" aria-hidden />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" sideOffset={8} className="w-44 rounded-xl p-1.5">
+        <DropdownMenuRadioGroup value={lang} onValueChange={choose}>
+          {LANGS.map(([v, l]) => (
+            <DropdownMenuRadioItem key={v} value={v} className="cursor-pointer rounded-lg py-2 text-[0.95rem]">{l}</DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
+
+const SHORT: Record<Lang, string> = { en: 'EN', hi: 'हि', gu: 'ગુ' };

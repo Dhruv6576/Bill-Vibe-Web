@@ -540,4 +540,5 @@ export const HI: Record<string, string> = {
   'Worker salary': 'कारीगर पगार',
   'Worker advance (upaad)': 'कारीगर एडवांस (उपाड़)',
   'Open worker': 'कारीगर देखें',
+  'Cancel': 'रद्द करें',
 };

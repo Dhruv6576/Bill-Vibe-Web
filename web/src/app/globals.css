@@ -189,10 +189,10 @@
   .page-title { @apply text-[1.5rem] leading-tight font-semibold tracking-tight; }
   .section-title { @apply text-[0.95rem] font-semibold; }
 
-  .card { @apply rounded-2xl border bg-card p-4 text-card-foreground; }
+  .card { @apply rounded-2xl border bg-card p-4 text-card-foreground sm:p-5; }
 
   .btn {
-    @apply inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-full border border-input bg-transparent px-3.5 text-sm font-medium
+    @apply inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-full border border-input bg-transparent px-4 text-sm font-medium sm:h-9 sm:px-3.5
       whitespace-nowrap transition-all outline-none hover:bg-hover-2
       focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50;
   }
@@ -210,10 +210,17 @@
   }
   .dark .field input:not([type=checkbox], [type=radio]), .dark .field select, .dark .field textarea, .dark .input { background: #0B0B0B; }
   .field textarea { @apply h-auto min-h-20 py-2.5; }
+  /* Selects: same chevron everywhere instead of the browser's own arrow. */
+  .field select, select.input {
+    @apply cursor-pointer appearance-none pr-9;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23999' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 0.75rem center;
+  }
+  .field select option, select.input option { background: var(--card); color: var(--foreground); }
   .field input[type=file] { @apply h-auto py-2; }
 
   .rows { @apply divide-y overflow-hidden rounded-2xl border bg-card; }
-  .row { @apply flex min-h-13 items-center gap-3 px-4 py-2.5 transition-colors; }
+  .row { @apply flex min-h-14 items-center gap-3 px-4 py-3 transition-colors sm:px-5; }
   a.row:hover { @apply bg-hover; }
 
   .table { @apply w-full border-collapse text-left text-sm; }
@@ -224,8 +231,8 @@
 
   .chip { @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold; }
 
-  .seg { @apply inline-flex h-10 items-center rounded-full border bg-card p-1 text-muted-foreground; }
-  .seg a { @apply inline-flex h-full items-center rounded-full px-3.5 text-sm font-medium transition-colors hover:text-foreground; }
+  .seg { @apply inline-flex h-10 max-w-full items-center overflow-x-auto rounded-full border bg-card p-1 text-muted-foreground [scrollbar-width:none]; }
+  .seg a { @apply inline-flex h-full shrink-0 items-center rounded-full px-3.5 text-sm font-medium whitespace-nowrap transition-colors hover:text-foreground; }
   .seg a[aria-current="true"] { @apply bg-primary text-primary-foreground; }
 
   .skeleton { @apply rounded-xl bg-hover-2 motion-safe:animate-pulse; }

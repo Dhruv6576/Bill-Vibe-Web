@@ -540,4 +540,5 @@ export const GU: Record<string, string> = {
   'Worker salary': 'કારીગર પગાર',
   'Worker advance (upaad)': 'કારીગર ઉપાડ',
   'Open worker': 'કારીગર જુઓ',
+  'Cancel': 'રદ કરો',
 };
