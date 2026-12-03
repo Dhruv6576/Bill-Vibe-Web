@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { ActionButton } from '@/components/ActionButton';
 import { ExpenseForm } from '@/components/MoneyForms';
 import { Empty, Meta, MonthNav, PageHeader } from '@/components/kit';
@@ -12,7 +13,12 @@ import { getShops } from '@/lib/queries';
 import { deleteExpense } from '../payments/actions';
 import { getT } from '@/lib/i18n/server';
 
-type Row = { id: string; shop_id: number; created_at: string; date: string; category: string; amount_paise: number; mode: string; note: string | null };
+type Row = {
+  id: string; shop_id: number; created_at: string; date: string; category: string; amount_paise: number; mode: string; note: string | null;
+  /** Set for advances and salary paid to a worker: those are kept on the worker's page and only shown here. */
+  worker_id?: string;
+};
+type WorkerPay = { id: string; worker_id: string; created_at: string; date: string; kind: 'advance' | 'salary'; amount_paise: number; mode: string; note: string | null; worker: { name: string } };
 
 export default async function ExpensesPage({ searchParams }: { searchParams: Promise<{ month?: string; shop?: string }> }) {
   const t = await getT();
@@ -23,12 +29,19 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
   const supabase = await createServerSupabase();
   let query = supabase.from('expense').select('id, shop_id, created_at, date, category, amount_paise, mode, note').is('deleted_at', null).gte('date', from).lt('date', to);
   if (shop) query = query.eq('shop_id', shop);
-  const [rows, all, shops] = await Promise.all([
+  const [expenses, workerPays, all, shops] = await Promise.all([
     query.order('date', { ascending: false }).then((r) => must(r) as Row[]),
+    // Worker salary and advances (by the date the money went out). They belong to no shop, so only under All shops.
+    shop ? Promise.resolve([] as WorkerPay[]) : supabase.from('worker_payment').select('id, worker_id, created_at, date, kind, amount_paise, mode, note, worker:worker_id!inner(name)')
+      .is('deleted_at', null).gte('date', from).lt('date', to).then((r) => must(r) as unknown as WorkerPay[]),
     supabase.from('expense').select('category').is('deleted_at', null).then((r) => must(r) as { category: string }[]),
     getShops(),
   ]);
   const shopById = new Map(shops.map((s) => [s.id, s]));
+  const rows: Row[] = [...expenses, ...workerPays.map((p) => ({
+    id: p.id, shop_id: 0, created_at: p.created_at, date: p.date, mode: p.mode, amount_paise: p.amount_paise, worker_id: p.worker_id,
+    category: p.kind === 'salary' ? t('Worker salary') : t('Worker advance (upaad)'), note: [p.worker.name, p.note].filter(Boolean).join(', '),
+  }))].sort((a, b) => b.date.localeCompare(a.date) || b.created_at.localeCompare(a.created_at));
   const categories = [...new Set(all.map((c) => c.category))].sort();
   const total = rows.reduce((s, r) => s + Number(r.amount_paise), 0);
   const byCategory = [...rows.reduce((m, r) => m.set(r.category, (m.get(r.category) ?? 0) + Number(r.amount_paise)), new Map<string, number>())]
@@ -69,10 +82,12 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
             <div key={r.id} className="row flex-wrap">
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-semibold">{r.category}</span>
-                <Meta><ShopTag shop={shopById.get(r.shop_id)} /><span>{formatDate(r.date)}</span><span className="whitespace-nowrap">{formatTime(r.created_at)}</span>{r.note && <span>{r.note}</span>}</Meta>
+                <Meta>{r.worker_id ? <span className="chip bg-hover-2 text-foreground">{t('Workers')}</span> : <ShopTag shop={shopById.get(r.shop_id)} />}<span>{formatDate(r.date)}</span><span className="whitespace-nowrap">{formatTime(r.created_at)}</span>{r.note && <span>{r.note}</span>}</Meta>
               </span>
               <span className="num font-semibold whitespace-nowrap">{formatINR(Number(r.amount_paise))}</span>
-              <ActionButton action={deleteExpense} id={r.id} label={t('Delete')} danger confirm={t('Delete this expense?')} quiet />
+              {r.worker_id
+                ? <Link href={`/workers/${r.worker_id}?month=${r.date.slice(0, 7)}`} className="btn btn-quiet">{t('Open worker')}</Link>
+                : <ActionButton action={deleteExpense} id={r.id} label={t('Delete')} danger confirm={t('Delete this expense?')} quiet />}
             </div>
           ))}
         </div>

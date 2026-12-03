@@ -537,4 +537,7 @@ export const GU: Record<string, string> = {
   '{n} items': '{n} આઇટમ',
   '{n} parties owe {amount} and have not paid lately.': '{n} પાર્ટીઓ પાસે {amount} બાકી છે અને હમણાં ચુકવણી કરી નથી.',
   '{party}: balance with {shop}': '{party}: {shop} માં બાકી',
+  'Worker salary': 'કારીગર પગાર',
+  'Worker advance (upaad)': 'કારીગર ઉપાડ',
+  'Open worker': 'કારીગર જુઓ',
 };

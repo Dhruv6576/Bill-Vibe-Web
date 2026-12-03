@@ -537,4 +537,7 @@ export const HI: Record<string, string> = {
   '{n} items': '{n} आइटम',
   '{n} parties owe {amount} and have not paid lately.': '{n} पार्टियों पर {amount} बाकी है और हाल में भुगतान नहीं किया।',
   '{party}: balance with {shop}': '{party}: {shop} में बाकी',
+  'Worker salary': 'कारीगर पगार',
+  'Worker advance (upaad)': 'कारीगर एडवांस (उपाड़)',
+  'Open worker': 'कारीगर देखें',
 };
