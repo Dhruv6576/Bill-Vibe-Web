@@ -5,7 +5,7 @@ import { buildWorkbook, fullExportSheets } from '@/reports/excel';
 
 // Everything, including deleted/cancelled rows and the audit log. A manual copy on top of the nightly backup.
 const TABLES = ['business_settings', 'party', 'item', 'stock_movement', 'invoice', 'invoice_line', 'purchase', 'purchase_line',
-  'payment', 'expense', 'audit_log'];
+  'payment', 'expense', 'worker', 'worker_day', 'worker_payment', 'audit_log'];
 
 export async function GET() {
   const supabase = await createServerSupabase();

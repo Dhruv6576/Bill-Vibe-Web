@@ -76,7 +76,7 @@ describe('partySchema', () => {
   });
 });
 
-import { expenseSchema, paymentSchema, paymentSplitSchema } from './schemas';
+import { expenseSchema, paymentSchema, paymentSplitSchema, workerDaySchema, workerSchema } from './schemas';
 
 describe('paymentSchema', () => {
   const pay = { id: '1c6f7a2e-3b4d-4e5f-8a9b-0c1d2e3f4a5b', party_id: '9b0f6a8e-2c1d-4c55-9a51-6f4f0a1b2c3d', date: '2026-11-30', direction: 'in', mode: 'upi', amount: '2,000', reference: '' };
@@ -112,5 +112,20 @@ describe('paymentSplitSchema', () => {
   });
   test('nothing entered is refused', () => {
     expect(() => parse(paymentSplitSchema, { ...base, amount_1: '', amount_2: '0' })).toThrow('Amount must be more than 0');
+  });
+});
+
+describe('workers', () => {
+  test('worker: rupees to paise, Sunday off, times checked', () => {
+    const w = parse(workerSchema, { name: 'Ramesh', salary: '15000', start_time: '09:00', end_time: '19:00', weekly_off: '0', joined_on: '2026-12-01' });
+    expect(w).toMatchObject({ monthly_salary_paise: 1500000, weekly_off: 0, left_on: null });
+    expect(parse(workerSchema, { name: 'A', salary: '1', start_time: '09:00', end_time: '19:00', weekly_off: 'none', joined_on: '2026-12-01' }).weekly_off).toBeNull();
+    expect(() => parse(workerSchema, { name: 'A', salary: '1', start_time: '19:00', end_time: '09:00', joined_on: '2026-12-01' })).toThrow('Exit time');
+  });
+  test('day: hours needed only for left early and overtime', () => {
+    const base = { worker_id: '1c6f7a2e-3b4d-4e5f-8a9b-0c1d2e3f4a5b', date: '2026-12-03' };
+    expect(parse(workerDaySchema, { ...base, kind: 'absent', hours: '3' }).hours).toBeNull();
+    expect(parse(workerDaySchema, { ...base, kind: 'short', hours: '3' }).hours).toBe(3);
+    expect(() => parse(workerDaySchema, { ...base, kind: 'overtime', hours: '' })).toThrow('Enter hours');
   });
 });

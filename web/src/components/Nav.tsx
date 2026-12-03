@@ -14,7 +14,7 @@ const isActive = (path: string, href: string) => (href === '/' ? path === '/' : 
 const GROUPS = [
   { label: 'Billing', hrefs: ['/', '/invoices', '/purchases'] },
   { label: 'Stock and parties', hrefs: ['/items', '/parties'] },
-  { label: 'Money', hrefs: ['/payments', '/reminders', '/expenses', '/reports'] },
+  { label: 'Money', hrefs: ['/payments', '/reminders', '/expenses', '/workers', '/reports'] },
   { label: 'Safety', hrefs: ['/audit'] },
 ];
 

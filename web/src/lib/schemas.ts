@@ -165,3 +165,47 @@ export const expenseSchema = z
     shop_id: shopId,
   })
   .transform(({ amount, ...e }) => ({ ...e, amount_paise: amount }));
+
+// ---------- workers ----------
+const clock = z.string().regex(/^\d{2}:\d{2}(:\d{2})?$/, 'Choose a time');
+
+export const workerSchema = z
+  .object({
+    name: z.string().trim().min(1, 'Worker name is required'),
+    phone: optText,
+    salary: rupees.refine((p) => p > 0, 'Monthly salary must be more than 0'),
+    start_time: clock,
+    end_time: clock,
+    weekly_off: z.string().optional().transform((v) => (v === '' || v === undefined || v === 'none' ? null : Number(v)))
+      .refine((v) => v === null || (Number.isInteger(v) && v >= 0 && v <= 6), 'Choose the weekly off'),
+    joined_on: isoDate,
+    left_on: z.string().optional().transform((v) => v || null).refine((v) => v === null || /^\d{4}-\d{2}-\d{2}$/.test(v), 'Choose a date'),
+    note: optText,
+  })
+  .refine((w) => w.end_time > w.start_time, { message: 'Exit time must be after entry time', path: ['end_time'] })
+  .refine((w) => !w.left_on || w.left_on >= w.joined_on, { message: 'Leaving date must be after joining', path: ['left_on'] })
+  .transform(({ salary, ...w }) => ({ ...w, monthly_salary_paise: salary }));
+
+export const workerDaySchema = z
+  .object({
+    worker_id: uuid,
+    date: isoDate,
+    kind: z.enum(['present', 'absent', 'half_day', 'short', 'overtime', 'paid_leave']),
+    hours: z.union([z.string(), z.number()]).optional().transform((v) => (v === '' || v === undefined ? null : Number(v))),
+    note: optText,
+  })
+  .transform((d) => ({ ...d, hours: d.kind === 'short' || d.kind === 'overtime' ? d.hours : null }))
+  .refine((d) => !(d.kind === 'short' || d.kind === 'overtime') || (d.hours !== null && d.hours > 0 && d.hours <= 16), 'Enter hours (0.5 to 16)');
+
+export const workerPaymentSchema = z
+  .object({
+    id: uuid,
+    worker_id: uuid,
+    date: isoDate,
+    month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Choose the salary month'),
+    kind: z.enum(['advance', 'salary']),
+    amount,
+    mode,
+    note: optText,
+  })
+  .transform(({ amount, ...p }) => ({ ...p, amount_paise: amount }));

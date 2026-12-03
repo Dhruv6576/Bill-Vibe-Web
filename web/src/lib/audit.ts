@@ -8,7 +8,7 @@ export type AuditRow = {
 export type Names = { party: Map<string, string>; item: Map<string, string> };
 
 export const AREAS: Record<string, { label: string; tables: string[] }> = {
-  all: { label: 'All', tables: ['invoice', 'purchase', 'payment', 'expense', 'party', 'item', 'stock_movement', 'business_settings', 'app_owner'] },
+  all: { label: 'All', tables: ['invoice', 'purchase', 'payment', 'expense', 'party', 'item', 'stock_movement', 'business_settings', 'app_owner', 'worker', 'worker_day', 'worker_payment'] },
   invoice: { label: 'Invoices', tables: ['invoice'] },
   purchase: { label: 'Purchases', tables: ['purchase'] },
   payment: { label: 'Payments', tables: ['payment'] },
@@ -16,6 +16,7 @@ export const AREAS: Record<string, { label: string; tables: string[] }> = {
   party: { label: 'Parties', tables: ['party'] },
   item: { label: 'Items', tables: ['item'] },
   stock: { label: 'Stock', tables: ['stock_movement'] },
+  worker: { label: 'Workers', tables: ['worker', 'worker_day', 'worker_payment'] },
   settings: { label: 'Settings', tables: ['business_settings', 'app_owner'] },
 };
 
@@ -85,6 +86,9 @@ export function subject(row: AuditRow, names: Names): string {
     }
     case 'business_settings': return 'Business details';
     case 'app_owner': return 'Owner account';
+    case 'worker': return `Worker ${r.name}`;
+    case 'worker_day': return `Attendance ${r.date}: ${String(r.kind).replace('_', ' ')}${r.hours ? ` ${r.hours} h` : ''}`;
+    case 'worker_payment': return `Worker ${r.kind === 'advance' ? 'advance' : 'salary'} for ${r.month}`;
     default: return row.table_name;
   }
 }
@@ -101,6 +105,8 @@ export function linkFor(row: AuditRow): string | null {
     case 'payment': return r.party_id ? `/parties/${r.party_id}` : null;
     case 'stock_movement': return r.item_id ? `/items/${r.item_id}` : null;
     case 'business_settings': return '/settings';
+    case 'worker': return id ? `/workers/${id}` : null;
+    case 'worker_day': case 'worker_payment': return r.worker_id ? `/workers/${r.worker_id}` : null;
     default: return null;
   }
 }
