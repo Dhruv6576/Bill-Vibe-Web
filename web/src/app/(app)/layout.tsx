@@ -18,7 +18,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   const [{ data: owner }, { data: business }, cookieStore] = await Promise.all([
     supabase.from('app_owner').select('user_id').maybeSingle(),
-    supabase.from('business_settings').select('name').maybeSingle(),
+    supabase.from('business_settings').select('name').eq('id', 1).maybeSingle(),
     cookies(),
   ]);
   if (!owner) {

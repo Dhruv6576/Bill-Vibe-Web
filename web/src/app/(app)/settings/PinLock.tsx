@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { SaveStatus } from '@/components/SaveStatus';
 import { useSave } from '@/lib/useSave';
-import { setAppPin } from './actions';
+import { resetPinWithPassword, setAppPin } from './actions';
 
 const digits = (v: string) => v.replace(/\D/g, '').slice(0, 4);
 
@@ -13,16 +13,21 @@ const digits = (v: string) => v.replace(/\D/g, '').slice(0, 4);
 export function PinLock({ hasPin }: { hasPin: boolean }) {
   const router = useRouter();
   const save = useSave(setAppPin);
+  const reset = useSave(resetPinWithPassword);
+  // Forgot the PIN: the account password stands in for the old PIN.
+  const [forgot, setForgot] = useState(false);
+  const [password, setPassword] = useState('');
   const [current, setCurrent] = useState('');
   const [pin, setPin] = useState('');
   const [again, setAgain] = useState('');
   const mismatch = again.length === 4 && pin !== again;
-  const ready = pin.length === 4 && pin === again && (!hasPin || current.length === 4);
+  const ready = pin.length === 4 && pin === again && (!hasPin || (forgot ? password.length > 0 : current.length === 4));
+  const status = forgot ? reset : save;
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const r = await save.run({ current, pin });
-    if (r.ok) { setCurrent(''); setPin(''); setAgain(''); router.refresh(); }
+    const r = forgot ? await reset.run({ password, pin }) : await save.run({ current, pin });
+    if (r.ok) { setCurrent(''); setPassword(''); setPin(''); setAgain(''); setForgot(false); router.refresh(); }
   };
   const box = (label: string, value: string, set: (v: string) => void, id: string) => (
     <label htmlFor={id} className="grid gap-1 text-sm">
@@ -39,13 +44,26 @@ export function PinLock({ hasPin }: { hasPin: boolean }) {
         After 15 minutes with no use, the app locks itself. {hasPin ? 'Your PIN unlocks it.' : 'Set a 4-digit PIN to unlock it quickly. Without a PIN, the password is asked.'} Five wrong PINs ask for the password.
       </p>
       <form onSubmit={submit} className="flex flex-wrap items-end gap-3">
-        {hasPin && box('Current PIN', current, setCurrent, 'pin-current')}
+        {hasPin && !forgot && box('Current PIN', current, setCurrent, 'pin-current')}
+        {hasPin && forgot && (
+          <label htmlFor="pin-password" className="grid gap-1 text-sm">
+            <span className="text-muted-foreground">Your login password</span>
+            <input id="pin-password" type="password" autoComplete="current-password" value={password}
+              onChange={(e) => setPassword(e.target.value)} className="field w-56" />
+          </label>
+        )}
         {box(hasPin ? 'New PIN' : 'PIN', pin, setPin, 'pin-new')}
         {box('Type it again', again, setAgain, 'pin-again')}
-        <button className="btn btn-gold font-semibold" disabled={!ready || save.state === 'saving'}>{hasPin ? 'Change PIN' : 'Set PIN'}</button>
+        <button className="btn btn-gold font-semibold" disabled={!ready || status.state === 'saving'}>{hasPin ? 'Change PIN' : 'Set PIN'}</button>
       </form>
+      {hasPin && (
+        <button type="button" className="text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+          onClick={() => { setForgot((f) => !f); setCurrent(''); setPassword(''); }}>
+          {forgot ? 'I remember my PIN' : 'Forgot your PIN? Use your password instead'}
+        </button>
+      )}
       {mismatch && <p role="alert" className="text-sm text-pay">The two PINs do not match.</p>}
-      <SaveStatus state={save.state} error={save.error} onRetry={save.retry} />
+      <SaveStatus state={status.state} error={status.error} onRetry={status.retry} />
     </section>
   );
 }

@@ -4,16 +4,19 @@ import { safeNext } from '@/lib/lock';
 import { createServerSupabase } from '@/lib/supabase/server';
 import { LockForm } from './LockForm';
 
-export default async function LockPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
+export default async function LockPage({ searchParams }: { searchParams: Promise<{ next?: string; use?: string }> }) {
   const supabase = await createServerSupabase();
   const { data } = await supabase.auth.getClaims();
   if (!data?.claims) redirect('/login');
-  const next = safeNext((await searchParams).next);
+  const sp = await searchParams;
+  const next = safeNext(sp.next);
   const [{ data: hasPin }, { data: business }] = await Promise.all([
     supabase.rpc('has_pin'),
-    supabase.from('business_settings').select('name, contact_person').maybeSingle(),
+    supabase.from('business_settings').select('name, contact_person').eq('id', 1).maybeSingle(),
   ]);
   const who = business?.contact_person?.split(' ')[0];
+  // Forgot the PIN: unlock with the password instead, then set a new PIN in Settings.
+  const usePassword = !hasPin || sp.use === 'password';
 
   return (
     <main className="flex min-h-svh flex-col items-center justify-center gap-6 bg-background p-6">
@@ -21,10 +24,11 @@ export default async function LockPage({ searchParams }: { searchParams: Promise
       <div className="w-full max-w-xs rounded-3xl border bg-card p-6 text-center shadow-xl">
         <h1 className="text-xl font-semibold">{who ? `Welcome back, ${who}` : 'Welcome back'}</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          {hasPin ? 'Locked after 15 minutes of no use. Enter your PIN.' : 'Locked after 15 minutes of no use. Enter your password.'}
+          {usePassword ? 'Locked after 15 minutes of no use. Enter your password.' : 'Locked after 15 minutes of no use. Enter your PIN.'}
         </p>
-        <LockForm next={next} mode={hasPin ? 'pin' : 'password'} />
+        <LockForm next={next} mode={usePassword ? 'password' : 'pin'} />
       </div>
+      {hasPin && usePassword && <p className="max-w-xs text-center text-xs text-muted-foreground">Forgot your PIN? After unlocking, go to Settings, App lock PIN, and choose &ldquo;Use your password instead&rdquo; to set a new one.</p>}
       {!hasPin && <p className="max-w-xs text-center text-xs text-muted-foreground">Set a 4-digit PIN in Settings to unlock faster.</p>}
     </main>
   );

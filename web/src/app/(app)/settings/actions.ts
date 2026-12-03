@@ -81,3 +81,21 @@ export async function setAppPin(input: { current: string; pin: string }) {
     return { id: 'pin' };
   });
 }
+
+/** Forgot the PIN: the account password replaces the old PIN. */
+export async function resetPinWithPassword(input: { password: string; pin: string }) {
+  return attempt(async () => {
+    if (!/^\d{4}$/.test(input.pin)) throw new Error('PIN must be 4 digits');
+    const supabase = await ownerSupabase();
+    const { data } = await supabase.auth.getClaims();
+    const email = data?.claims?.email as string | undefined;
+    if (!email) throw new Error('Please log in again.');
+    // Signing in again proves the password and gives a fresh session the database accepts for this.
+    const { error: signInError } = await supabase.auth.signInWithPassword({ email, password: input.password });
+    if (signInError) throw new Error(signInError.message === 'Invalid login credentials' ? 'Wrong password' : signInError.message);
+    const { error } = await supabase.rpc('reset_pin', { p_new: input.pin });
+    if (error) throw new Error(error.message);
+    revalidatePath('/settings');
+    return { id: 'pin' };
+  });
+}

@@ -60,10 +60,13 @@ export function LockForm({ next, mode }: { next: string; mode: 'pin' | 'password
         {pending && mode === 'pin' && <p className="text-sm text-muted-foreground">Checking…</p>}
         {error && <p role="alert" className="rounded-xl bg-pay-soft px-3 py-2 text-sm text-pay">{error}</p>}
       </form>
+      {mode === 'pin' && (
+        <a href={`/lock?use=password&next=${encodeURIComponent(next)}`} className="block text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
+          Forgot PIN? Unlock with your password
+        </a>
+      )}
       <form action={lockedLogout}>
-        <button className="text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
-          {mode === 'pin' ? 'Forgot PIN? Log in with password' : 'Log out'}
-        </button>
+        <button className="text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">Log out</button>
       </form>
     </div>
   );

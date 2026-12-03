@@ -9,6 +9,9 @@ import { formatINR } from '@/lib/gst';
 import { formatDate, formatTime, monthRange } from '@/lib/month';
 import { getShops } from '@/lib/queries';
 import { shopLabel } from '@/components/Shop';
+import { followUps } from '@/lib/followup';
+import { reminderMessage, waLink } from '@/lib/receipt';
+import { BellRing, MessageCircle } from 'lucide-react';
 import { createServerSupabase } from '@/lib/supabase/server';
 
 type Summary = {
@@ -31,7 +34,10 @@ export default async function HomePage() {
   const { from: monthFrom, to: monthTo } = monthRange(today.slice(0, 7));
   const q = <T,>(p: PromiseLike<{ data: unknown; error: { message: string } | null }>) => Promise.resolve(p).then((r) => must(r as never) as T);
 
-  const [shops, summary, invoices, purchases, lines, received, stock, items, balances, parties] = await Promise.all([
+  const [shopDues, followLedger, shops, summary, invoices, purchases, lines, received, stock, items, balances, parties] = await Promise.all([
+    q<{ party_id: string; balance_paise: number }[]>(supabase.from('party_shop_balance').select('party_id, balance_paise').gt('balance_paise', 0)),
+    q<{ party_id: string; kind: string; source_id: string | null; date: string; created_at: string; debit_paise: number; credit_paise: number }[]>(
+      supabase.from('party_ledger').select('party_id, kind, source_id, date, created_at, debit_paise, credit_paise').in('kind', ['invoice', 'opening', 'payment_in'])),
     getShops(),
     q<Summary>(supabase.rpc('dashboard_summary', { p_today: today })),
     q<Inv[]>(supabase.from('invoice').select('id, created_at, doc_no, date, total_paise, status, party:party_id(name)').gte('date', since).order('date', { ascending: false }).order('seq', { ascending: false })),
@@ -77,6 +83,11 @@ export default async function HomePage() {
   const partyById = new Map(parties.map((p) => [p.id, p]));
   const owes = balances.map((b) => ({ label: partyById.get(b.party_id)?.name ?? 'Party', value: Number(b.balance_paise), href: `/parties/${b.party_id}`, sub: partyById.get(b.party_id)?.phone ?? undefined }));
 
+  // Follow up: money due and no payment for 15 days or more.
+  const dueByParty = new Map<string, number>();
+  for (const d of shopDues) dueByParty.set(d.party_id, (dueByParty.get(d.party_id) ?? 0) + Number(d.balance_paise));
+  const chase = followUps(followLedger, dueByParty, today).filter((f) => partyById.has(f.party_id));
+
   const receivedMonth = received.reduce((s, p) => s + Number(p.amount_paise), 0);
   const firstName = (business.contact_person ?? '').trim().split(/\s+/)[0] || business.name;
   const needs = summary.low_stock.length;
@@ -119,6 +130,42 @@ export default async function HomePage() {
           { label: 'To receive', value: formatINR(Number(summary.to_receive_paise)), help: split('to_receive_paise'), href: '/reminders' },
           { label: 'To pay', value: formatINR(Number(summary.to_pay_paise)), help: split('to_pay_paise'), tone: 'loss', href: '/parties?kind=supplier' },
         ]} />
+        {chase.length > 0 && (
+          <section className="card space-y-3 border-warn/40">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="flex items-center gap-2 font-semibold"><BellRing className="size-4 text-warn" aria-hidden />Follow up: no payment for 15 days or more</h2>
+                <p className="text-sm text-muted-foreground">{chase.length} {chase.length === 1 ? 'party owes' : 'parties owe'} {formatINR(chase.reduce((t, f) => t + f.due, 0))} and {chase.length === 1 ? 'has' : 'have'} not paid lately.</p>
+              </div>
+              <Link href="/reminders" className="btn">See all</Link>
+            </div>
+            <div className="rows">
+              {chase.slice(0, 6).map((f) => {
+                const p = partyById.get(f.party_id)!;
+                const wa = waLink(p.phone, reminderMessage({
+                  party: p.name, duePaise: f.due, bills: 0, oldest: null, upiId: business.upi_id,
+                  business: { name: business.name, phone: business.phone ?? null },
+                }));
+                return (
+                  <div key={f.party_id} className="row">
+                    <Link href={`/parties/${f.party_id}`} className="min-w-0 flex-1">
+                      <span className="block truncate font-semibold">{p.name}</span>
+                      <span className="text-sm text-muted-foreground">
+                        {f.paidBefore ? `No payment for ${f.days} days (last on ${formatDate(f.since)})` : `Never paid. First bill ${f.days} days ago (${formatDate(f.since)})`}
+                      </span>
+                    </Link>
+                    <span className={`chip ${f.days > 60 ? 'bg-pay-soft text-pay' : f.days > 30 ? 'bg-warn-soft text-warn' : 'bg-hover-2 text-muted-foreground'}`}>{f.days} days</span>
+                    <span className="num font-semibold whitespace-nowrap text-receive">{formatINR(f.due)}</span>
+                    {wa ? (
+                      <a href={wa} target="_blank" rel="noopener" aria-label={`Send WhatsApp reminder to ${p.name}`}
+                        className="grid size-9 shrink-0 place-items-center rounded-full text-[#25D366] hover:bg-[#25D366]/15"><MessageCircle className="size-5" /></a>
+                    ) : <Link href={`/parties/${f.party_id}`} className="shrink-0 text-xs text-muted-foreground underline">Add mobile</Link>}
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        )}
         <div className="grid gap-4 xl:grid-cols-12">
           <Panel className="xl:col-span-7" title="Sales and purchases" sub={<>Last 6 months, with GST. Sales total <b className="text-foreground">{shortINR(sixMonthSales)}</b></>}
             action={<Legend items={[{ label: 'Sales', color: CHART_COLORS[0] }, { label: 'Purchases', color: CHART_COLORS[2] }]} />}>

@@ -43,3 +43,23 @@ test('the hash cannot be read and strangers cannot use the functions', async () 
   await expect(as(db, STRANGER, (tx) => tx.query(`select check_pin('4821')`))).rejects.toThrow(/not allowed/);
   await expect(as(db, STRANGER, (tx) => tx.query(`select set_pin(null, '1111')`))).rejects.toThrow(/not allowed/);
 });
+
+// Owner session with a password sign-in `ago` seconds back (the amr claim Supabase puts in the JWT).
+const withPasswordLogin = (ago: number, sql: string) => db.transaction(async (tx) => {
+  const amr = JSON.stringify([{ method: 'password', timestamp: Math.floor(Date.now() / 1000) - ago }]);
+  await tx.exec(`set local role authenticated; set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000aa","amr":${amr}}'`);
+  return tx.query(sql);
+});
+
+test('forgot PIN: a fresh password sign-in sets a new PIN without the old one', async () => {
+  await ownerQuery(db, `select set_pin(null, '4821')`);
+  await withPasswordLogin(10, `select reset_pin('2468')`);
+  expect(await check('2468')).toBe('ok');
+});
+
+test('forgot PIN: an old sign-in, or none, is refused', async () => {
+  await ownerQuery(db, `select set_pin(null, '4821')`);
+  await expect(withPasswordLogin(3600, `select reset_pin('2468')`)).rejects.toThrow(/password again/);
+  await expect(ownerQuery(db, `select reset_pin('2468')`)).rejects.toThrow(/password again/);
+  expect(await check('4821')).toBe('ok');
+});
