@@ -40,6 +40,9 @@ test('payment reminder', () => {
   const m = reminderMessage({ party: 'Ambika Traders', duePaise: 21017800, bills: 3, oldest: '2026-10-02', upiId: 'she@upi', business: base.business });
   expect(m).toBe('Dear Ambika Traders,\n\nThis is a friendly reminder that ₹2,10,178.00 is pending on your account with us (3 bills, oldest from 2 Oct 2026).\n\n'
     + 'Please arrange the payment at the earliest. You can pay by UPI to she@upi. Kindly ignore this if already paid.\n\nThank you.\n\nShree Hari Electronic\n+91 99794 64222');
+  const two = reminderMessage({ party: 'A', duePaise: 30000, bills: 2, oldest: '2026-10-02', business: base.business,
+    byShop: [{ name: 'Shree Hari Electronic', duePaise: 20000 }, { name: 'H&D SMPS', duePaise: 10000 }] });
+  expect(two).toContain('oldest from 2 Oct 2026).\n\nShree Hari Electronic: ₹200.00\nH&D SMPS: ₹100.00\n\nPlease arrange');
   const one = reminderMessage({ party: 'A', duePaise: 100, bills: 0, oldest: null, business: base.business });
   expect(one).toContain('pending on your account with us.');
   expect(one).not.toContain('UPI');

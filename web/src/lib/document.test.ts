@@ -77,3 +77,22 @@ describe('taxByRate', () => {
     expect([sum('taxable'), sum('cgst'), sum('sgst'), sum('igst')]).toEqual([header.taxable_paise, header.cgst_paise, header.sgst_paise, header.igst_paise]);
   });
 });
+
+describe('shops, prices on print, parcels', () => {
+  test('the shop without GSTIN bills every line at 0% and carries its shop id', () => {
+    const { header, lines } = buildDocPayload(parse(docInputSchema, { ...raw, shop_id: '2' }), '24', true);
+    expect(header).toMatchObject({ shop_id: 2, cgst_paise: 0, sgst_paise: 0, igst_paise: 0, total_paise: 260000 });
+    expect(lines[0].gst_rate).toBe(0);
+  });
+
+  test('defaults: shop 1, prices shown, no parcels', () => {
+    expect(buildDocPayload(parse(docInputSchema, raw), '24').header).toMatchObject({ shop_id: 1, show_amounts: true, parcels: null });
+  });
+
+  test('parcels must hold every piece', () => {
+    const two = [[{ line: 1, qty: 6 }], [{ line: 1, qty: 4 }]];
+    expect(buildDocPayload(parse(docInputSchema, { ...raw, parcels: two, show_amounts: false }), '24').header)
+      .toMatchObject({ parcels: two, show_amounts: false });
+    expect(() => parse(docInputSchema, { ...raw, parcels: [[{ line: 1, qty: 6 }]] })).toThrow('Parcels: Item 1: parcels hold 6 of 10');
+  });
+});

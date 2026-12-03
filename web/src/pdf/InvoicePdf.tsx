@@ -23,16 +23,21 @@ export function InvoicePdf({ doc, business: b, logo, signature, upiQr }: Invoice
   const taxRows = taxByRate(doc, doc.lines);
   const units = new Set(doc.lines.map((l) => l.unit));
   const totalQty = doc.lines.reduce((t, l) => t + n(l.qty), 0);
+  const gst = b.gst_registered !== false;
+  const money = doc.show_amounts !== false;
+  const title = `${gst ? 'TAX INVOICE' : 'INVOICE'}${cancelled ? ' (CANCELLED)' : ''}`;
+  // Without prices only #, description, HSN and qty print; a shop without GSTIN drops the tax columns.
+  const cols = COLS.filter((c) => (money || ['sn', 'desc', 'hsn', 'qty'].includes(c.key)) && (gst || !['taxable', 'gst'].includes(c.key)));
   const cell = (c: (typeof COLS)[number], v: string, bold = false) => (
-    <Text key={c.key} style={[{ width: c.w, textAlign: 'right' in c ? 'right' : 'left', paddingHorizontal: 3 }, bold ? s.semi : {}]}>{v}</Text>
+    <Text key={c.key} style={[c.key === 'desc' ? { flex: 1 } : { width: c.w }, { textAlign: 'right' in c ? 'right' : 'left', paddingHorizontal: 3 }, bold ? s.semi : {}]}>{v}</Text>
   );
 
   return (
-    <Document title={doc.doc_no} author={b.name} subject={`Tax invoice ${doc.doc_no}`}>
+    <Document title={doc.doc_no} author={b.name} subject={`${gst ? 'Tax invoice' : 'Invoice'} ${doc.doc_no}`}>
       <Page size="A4" style={s.page}>
         {cancelled && <Text style={s.watermark} fixed>CANCELLED</Text>}
         <View style={s.body}>
-        <Letterhead b={b} logo={logo} title={cancelled ? 'TAX INVOICE (CANCELLED)' : 'TAX INVOICE'} note="Original for recipient" />
+        <Letterhead b={b} logo={logo} title={title} note="Original for recipient" />
 
         {/* Bill to + invoice details */}
         <View style={[s.row, { gap: 14, marginTop: 12, marginBottom: 12 }]}>
@@ -48,25 +53,20 @@ export function InvoicePdf({ doc, business: b, logo, signature, upiQr }: Invoice
             <Field label="Invoice no." value={doc.doc_no ?? ''} strong />
             <Field label="Date" value={pdfDate(doc.date)} />
             <Field label="Place of supply" value={`${stateName(doc.place_of_supply ?? '')} (${doc.place_of_supply})`} />
-            <Field label="Tax" value={doc.inter_state ? 'IGST' : 'CGST + SGST'} />
+            {gst && money && <Field label="Tax" value={doc.inter_state ? 'IGST' : 'CGST + SGST'} />}
           </View>
         </View>
 
         {/* Lines */}
-        <View style={s.th} fixed>{COLS.map((c) => cell(c, c.label))}</View>
-        {doc.lines.map((l, i) => (
-          <View key={i} style={s.td} wrap={false}>
-            {cell(COLS[0], String(i + 1))}
-            {cell(COLS[1], l.description, true)}
-            {cell(COLS[2], l.hsn ?? '')}
-            {cell(COLS[3], `${n(l.qty)} ${l.unit}`)}
-            {cell(COLS[4], amt(n(l.rate_paise)))}
-            {cell(COLS[5], n(l.discount_pct) ? String(n(l.discount_pct)) : '')}
-            {cell(COLS[6], amt(n(l.taxable_paise)))}
-            {cell(COLS[7], `${l.gst_rate}%`)}
-            {cell(COLS[8], amt(n(l.taxable_paise) + n(l.cgst_paise) + n(l.sgst_paise) + n(l.igst_paise)), true)}
-          </View>
-        ))}
+        <View style={s.th} fixed>{cols.map((c) => cell(c, c.label))}</View>
+        {doc.lines.map((l, i) => {
+          const v: Record<string, string> = {
+            sn: String(i + 1), desc: l.description, hsn: l.hsn ?? '', qty: `${n(l.qty)} ${l.unit}`, rate: amt(n(l.rate_paise)),
+            disc: n(l.discount_pct) ? String(n(l.discount_pct)) : '', taxable: amt(n(l.taxable_paise)), gst: `${l.gst_rate}%`,
+            amount: amt(n(l.taxable_paise) + n(l.cgst_paise) + n(l.sgst_paise) + n(l.igst_paise)),
+          };
+          return <View key={i} style={s.td} wrap={false}>{cols.map((c) => cell(c, v[c.key], c.key === 'desc' || c.key === 'amount'))}</View>;
+        })}
         <View style={[s.row, { borderBottomWidth: 0.9, borderColor: C.ink, paddingVertical: 4 }]} wrap={false}>
           {cell(COLS[0], '')}
           {cell(COLS[1], `${doc.lines.length} ${doc.lines.length === 1 ? 'item' : 'items'}`, true)}
@@ -74,11 +74,25 @@ export function InvoicePdf({ doc, business: b, logo, signature, upiQr }: Invoice
           {cell(COLS[3], units.size === 1 ? `${totalQty} ${[...units][0]}` : '', true)}
         </View>
 
+        {doc.parcels && doc.parcels.length > 0 && (
+          <View style={{ marginTop: 10 }} wrap={false}>
+            <Text style={s.label}>PACKING: {doc.parcels.length} {doc.parcels.length === 1 ? 'PARCEL' : 'PARCELS'}</Text>
+            {doc.parcels.map((p, i) => (
+              <View key={i} style={[s.row, { paddingVertical: 2, borderBottomWidth: 0.4, borderColor: C.line }]}>
+                <Text style={[s.semi, { width: '14%' }]}>Parcel {i + 1}</Text>
+                <Text style={{ flex: 1 }}>{p.map((e) => { const l = doc.lines[e.line - 1]; return l ? `${l.description} × ${e.qty} ${l.unit}` : ''; }).filter(Boolean).join(',  ')}</Text>
+                <Text style={{ width: '14%', textAlign: 'right' }}>{p.reduce((t, e) => t + e.qty, 0)} pcs</Text>
+              </View>
+            ))}
+          </View>
+        )}
+
         {/* Words + tax summary | totals */}
-        <View style={[s.row, { marginTop: 10, gap: 16 }]} wrap={false}>
+        {money && <View style={[s.row, { marginTop: 10, gap: 16 }]} wrap={false}>
           <View style={{ flex: 1 }}>
             <Text style={s.label}>AMOUNT IN WORDS</Text>
             <Text style={[s.semi, { marginBottom: 8 }]}>{amountInWords(n(doc.total_paise))}</Text>
+            {gst && <>
             <Text style={s.label}>TAX SUMMARY</Text>
             <View style={[s.row, { borderBottomWidth: 0.6, borderColor: C.ink, paddingBottom: 2 }]}>
               {['Rate', 'Taxable', ...(doc.inter_state ? ['IGST'] : ['CGST', 'SGST']), 'Total tax'].map((h) => (
@@ -92,13 +106,14 @@ export function InvoicePdf({ doc, business: b, logo, signature, upiQr }: Invoice
                 ))}
               </View>
             ))}
+            </>}
           </View>
           <View style={{ width: 205 }}>
             {n(doc.freight_paise) > 0 && <Field label="Freight" value={amt(n(doc.freight_paise))} />}
             {n(doc.packing_paise) > 0 && <Field label="Packing" value={amt(n(doc.packing_paise))} />}
             {n(doc.bill_discount_paise) > 0 && <Field label="Discount" value={`-${amt(n(doc.bill_discount_paise))}`} />}
-            <Field label="Taxable value" value={amt(n(doc.taxable_paise))} />
-            {doc.inter_state
+            <Field label={gst ? 'Taxable value' : 'Sub total'} value={amt(n(doc.taxable_paise))} />
+            {!gst ? null : doc.inter_state
               ? <Field label="IGST" value={amt(n(doc.igst_paise))} />
               : <><Field label="CGST" value={amt(n(doc.cgst_paise))} /><Field label="SGST" value={amt(n(doc.sgst_paise))} /></>}
             {n(doc.round_off_paise) !== 0 && <Field label="Round off" value={amt(n(doc.round_off_paise))} />}
@@ -107,7 +122,7 @@ export function InvoicePdf({ doc, business: b, logo, signature, upiQr }: Invoice
               <Text style={[s.bold, { fontSize: 13 }]}>{formatINR(n(doc.total_paise))}</Text>
             </View>
           </View>
-        </View>
+        </View>}
 
         {doc.notes && (
           <View style={{ marginTop: 10 }} wrap={false}>
@@ -135,7 +150,7 @@ export function InvoicePdf({ doc, business: b, logo, signature, upiQr }: Invoice
               </View>
             )}
           </View>
-          {upiQr && (
+          {upiQr && money && (
             <View style={{ alignItems: 'center', width: 110 }}>
               <Image src={upiQr} style={{ width: 82, height: 82 }} />
               <Text style={[s.muted, { fontSize: 7.2, textAlign: 'center' }]}>Scan to pay {formatINR(n(doc.total_paise))} by UPI</Text>

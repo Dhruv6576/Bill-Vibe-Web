@@ -6,20 +6,26 @@ import { todayIST } from '@/lib/fy';
 import { formatINR } from '@/lib/gst';
 import { formatDate, monthRange, safeMonth } from '@/lib/month';
 import { createServerSupabase } from '@/lib/supabase/server';
+import { safeShop, ShopFilter, ShopTag } from '@/components/Shop';
+import { getShops } from '@/lib/queries';
 import { deleteExpense } from '../payments/actions';
 
-type Row = { id: string; date: string; category: string; amount_paise: number; mode: string; note: string | null };
+type Row = { id: string; shop_id: number; date: string; category: string; amount_paise: number; mode: string; note: string | null };
 
-export default async function ExpensesPage({ searchParams }: { searchParams: Promise<{ month?: string }> }) {
+export default async function ExpensesPage({ searchParams }: { searchParams: Promise<{ month?: string; shop?: string }> }) {
   const params = await searchParams;
   const month = safeMonth(params.month, todayIST().slice(0, 7));
   const { from, to } = monthRange(month);
+  const shop = safeShop(params.shop);
   const supabase = await createServerSupabase();
-  const [rows, all] = await Promise.all([
-    supabase.from('expense').select('id, date, category, amount_paise, mode, note').is('deleted_at', null)
-      .gte('date', from).lt('date', to).order('date', { ascending: false }).then((r) => must(r) as Row[]),
+  let query = supabase.from('expense').select('id, shop_id, date, category, amount_paise, mode, note').is('deleted_at', null).gte('date', from).lt('date', to);
+  if (shop) query = query.eq('shop_id', shop);
+  const [rows, all, shops] = await Promise.all([
+    query.order('date', { ascending: false }).then((r) => must(r) as Row[]),
     supabase.from('expense').select('category').is('deleted_at', null).then((r) => must(r) as { category: string }[]),
+    getShops(),
   ]);
+  const shopById = new Map(shops.map((s) => [s.id, s]));
   const categories = [...new Set(all.map((c) => c.category))].sort();
   const total = rows.reduce((s, r) => s + Number(r.amount_paise), 0);
   const byCategory = [...rows.reduce((m, r) => m.set(r.category, (m.get(r.category) ?? 0) + Number(r.amount_paise)), new Map<string, number>())]
@@ -31,10 +37,11 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
 
       <section className="space-y-3">
         <h2 className="section-title">Add an expense</h2>
-        <ExpenseForm categories={categories} />
+        <ExpenseForm categories={categories} shops={shops} />
       </section>
 
-      <MonthNav month={month} path="/expenses" />
+      <ShopFilter shops={shops} current={shop} href={(s) => `/expenses?month=${month}${s ? `&shop=${s}` : ''}`} />
+      <MonthNav month={month} path="/expenses" keep={{ shop: shop ? String(shop) : undefined }} />
 
       <div className="card space-y-3">
         <div className="flex items-baseline justify-between">
@@ -59,7 +66,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
             <div key={r.id} className="row flex-wrap">
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-semibold">{r.category}</span>
-                <Meta><span>{formatDate(r.date)}</span>{r.note && <span>{r.note}</span>}</Meta>
+                <Meta><ShopTag shop={shopById.get(r.shop_id)} /><span>{formatDate(r.date)}</span>{r.note && <span>{r.note}</span>}</Meta>
               </span>
               <span className="num font-semibold whitespace-nowrap">{formatINR(Number(r.amount_paise))}</span>
               <ActionButton action={deleteExpense} id={r.id} label="Delete" danger confirm="Delete this expense?" quiet />

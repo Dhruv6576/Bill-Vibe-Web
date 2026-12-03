@@ -7,8 +7,11 @@ import { saveExpense, savePayment, saveTransfer } from '@/app/(app)/payments/act
 import { formObject, TextField } from '@/components/fields';
 import { Picker } from '@/components/Picker';
 import { SaveStatus } from '@/components/SaveStatus';
+import { SHOP_TONE, shopLabel } from '@/components/Shop';
+import { autoSplit } from '@/lib/allocation';
 import { todayIST } from '@/lib/fy';
-import type { Party } from '@/lib/types';
+import { formatINR, rupeesToPaise } from '@/lib/gst';
+import type { Business, Party } from '@/lib/types';
 import { useSave } from '@/lib/useSave';
 
 const MODES = [['cash', 'Cash'], ['upi', 'UPI'], ['bank', 'Bank transfer'], ['cheque', 'Cheque']] as const;
@@ -22,21 +25,68 @@ function ModeSelect() {
   );
 }
 
-export function PaymentForm({ parties, defaults }: {
-  parties: Party[]; defaults: { party?: string; direction?: string; invoice?: string; purchase?: string };
+type Shop = Pick<Business, 'id' | 'name' | 'short_name'>;
+
+// Written out in full so Tailwind generates them (same colours as SHOP_TONE).
+const PICKED: Record<number, string> = {
+  1: 'has-checked:bg-gold/15 has-checked:text-gold',
+  2: 'has-checked:bg-sky-500/15 has-checked:text-sky-700 dark:has-checked:text-sky-300',
+};
+
+/** Shop pills for one-shop entries (expense, party transfer). Sends shop_id. */
+function ShopSelect({ shops, defaultShop = 1 }: { shops: Shop[]; defaultShop?: number }) {
+  return (
+    <fieldset>
+      <legend className="mb-1.5 text-[0.85rem] font-medium text-muted-foreground">Shop</legend>
+      <div className="flex gap-2">
+        {shops.map((s) => (
+          <label key={s.id} className={`flex min-h-11 cursor-pointer items-center rounded-full border border-border px-4 text-sm font-semibold text-muted-foreground has-checked:border-current ${PICKED[s.id] ?? PICKED[1]}`}>
+            <input type="radio" name="shop_id" value={s.id} defaultChecked={s.id === defaultShop} className="sr-only" />{shopLabel(s)}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+const toPaise = (v: string) => { const p = rupeesToPaise(v || '0'); return Number.isFinite(p) ? p : 0; };
+const toRs = (p: number) => (p ? (p / 100).toFixed(2).replace(/\.00$/, '') : '');
+
+/** What a party owes each shop (balance, positive = they owe us) and their oldest unpaid bill there. Key "partyId:shopId". */
+export type PartyDues = Record<string, { balance: number; oldest: string | null }>;
+
+export function PaymentForm({ parties, defaults, shops, dues }: {
+  parties: Party[]; defaults: { party?: string; direction?: string; invoice?: string; purchase?: string; shop?: string };
+  shops: Shop[]; dues: PartyDues;
 }) {
   const router = useRouter();
   const save = useSave(savePayment);
-  const [id] = useState(() => crypto.randomUUID()); // same id on retry = no duplicate payment
+  const [ids] = useState(() => [crypto.randomUUID(), crypto.randomUUID()]); // same ids on retry = no duplicate payment
   const [partyId, setPartyId] = useState(defaults.party ?? '');
+  const [direction, setDirection] = useState<'in' | 'out'>(defaults.direction === 'out' ? 'out' : 'in');
+  const [amounts, setAmounts] = useState<Record<number, string>>({});
+  const [total, setTotal] = useState('');
   const party = parties.find((p) => p.id === partyId);
+  // Against one bill: only that bill's shop. Otherwise both shops, each with what is owed there.
+  const fixedShop = (defaults.invoice || defaults.purchase) && defaults.shop ? Number(defaults.shop) : null;
+  const shown = fixedShop ? shops.filter((s) => s.id === fixedShop) : shops;
+  const owed = (shop: number) => {
+    const b = dues[`${partyId}:${shop}`]?.balance ?? 0;
+    return Math.max(0, direction === 'in' ? b : -b);
+  };
+  const split = (t: string) => {
+    setTotal(t);
+    const parts = autoSplit(toPaise(t), shown.map((s) => ({ shop: s.id, due: owed(s.id), oldest: dues[`${partyId}:${s.id}`]?.oldest ?? null })));
+    setAmounts(Object.fromEntries(shown.map((s) => [s.id, toRs(parts[s.id] ?? 0)])));
+  };
+  const sum = shown.reduce((t, s) => t + toPaise(amounts[s.id] ?? ''), 0);
   return (
     <form
       className="card grid gap-4 sm:grid-cols-3"
       onSubmit={async (e) => {
         e.preventDefault();
-        const r = await save.run({ ...formObject(e.currentTarget), id });
-        if (r.ok) router.replace(`/payments?receipt=${id}`);
+        const r = await save.run({ ...formObject(e.currentTarget), id: ids[0], id2: ids[1], amount_1: amounts[1] ?? '', amount_2: amounts[2] ?? '' });
+        if (r.ok) router.replace(`/payments?receipt=${r.data.ids.join(',')}`);
       }}
     >
       <fieldset className="sm:col-span-3">
@@ -45,7 +95,7 @@ export function PaymentForm({ parties, defaults }: {
           {([['in', 'Money received', 'from party', 'has-checked:border-receive has-checked:bg-receive-soft has-checked:text-receive'],
             ['out', 'Money paid', 'to party', 'has-checked:border-pay has-checked:bg-pay-soft has-checked:text-pay']] as const).map(([v, label, hint, on]) => (
             <label key={v} className={`flex min-h-14 cursor-pointer items-center gap-3 rounded-lg border border-border bg-card px-3 ${on}`}>
-              <input type="radio" name="direction" value={v} defaultChecked={(defaults.direction === 'out' ? 'out' : 'in') === v} className="size-5 accent-primary" />
+              <input type="radio" name="direction" value={v} checked={direction === v} onChange={() => { setDirection(v); setTotal(''); setAmounts({}); }} className="size-5 accent-primary" />
               <span><span className="block font-semibold">{label}</span><span className="text-sm opacity-80">{hint}</span></span>
             </label>
           ))}
@@ -59,17 +109,30 @@ export function PaymentForm({ parties, defaults }: {
             <button type="button" className="btn" onClick={() => setPartyId('')}>Change</button>
           </div>
         ) : (
-          <Picker label="Party" placeholder="Search party name" options={parties.map((p) => ({ id: p.id, label: p.name, sub: p.phone ?? undefined }))} onPick={setPartyId} />
+          <Picker label="Party" placeholder="Search party name" options={parties.map((p) => ({ id: p.id, label: p.name, sub: p.phone ?? undefined }))} onPick={(id) => { setPartyId(id); setTotal(''); setAmounts({}); }} />
         )}
       </div>
-      <TextField label="Amount ₹" name="amount" inputMode="decimal" required autoFocus={!!party} />
+      {shown.length > 1 && (
+        <label className="field">
+          <span>Total amount ₹</span>
+          <input inputMode="decimal" value={total} onChange={(e) => split(e.target.value)} autoFocus={!!party} placeholder="Splits by oldest bills" />
+        </label>
+      )}
+      {shown.map((s) => (
+        <label key={s.id} className="field">
+          <span className="flex items-center gap-1.5"><span className={`chip ${SHOP_TONE[s.id]}`}>{shopLabel(s)}</span>₹</span>
+          <input inputMode="decimal" value={amounts[s.id] ?? ''} required={shown.length === 1} autoFocus={shown.length === 1 && !!party}
+            onChange={(e) => { const next = { ...amounts, [s.id]: e.target.value }; setAmounts(next); setTotal(toRs(shown.reduce((t, x) => t + toPaise(next[x.id] ?? ''), 0))); }} />
+          {party && <span className="mt-1 text-xs text-muted-foreground">{owed(s.id) ? `${direction === 'in' ? 'Owes you' : 'You owe'} ${formatINR(owed(s.id))}` : 'Nothing due'}</span>}
+        </label>
+      ))}
       <ModeSelect />
       <TextField label="Date" name="date" type="date" defaultValue={todayIST()} required />
       <TextField label="Reference (UTR / cheque no.)" name="reference" placeholder="Optional" />
       <input type="hidden" name="invoice_id" value={defaults.invoice ?? ''} />
       <input type="hidden" name="purchase_id" value={defaults.purchase ?? ''} />
       <div className="flex flex-wrap items-center gap-3 sm:col-span-3">
-        <button className="btn btn-primary" disabled={save.state === 'saving' || !partyId}>Save payment</button>
+        <button className="btn btn-primary" disabled={save.state === 'saving' || !partyId || sum <= 0}>Save payment{sum > 0 ? ` of ${formatINR(sum)}` : ''}</button>
         <SaveStatus state={save.state} error={save.error} onRetry={save.retry} />
       </div>
     </form>
@@ -77,7 +140,7 @@ export function PaymentForm({ parties, defaults }: {
 }
 
 /** Party 1 pays Party 2 directly. Both balances go down; our cash and bank are not touched. */
-export function TransferForm({ parties, defaults }: { parties: Party[]; defaults: { from?: string } }) {
+export function TransferForm({ parties, defaults, shops }: { parties: Party[]; defaults: { from?: string }; shops: Shop[] }) {
   const router = useRouter();
   const save = useSave(saveTransfer);
   const [id] = useState(() => crypto.randomUUID());
@@ -113,6 +176,7 @@ export function TransferForm({ parties, defaults }: { parties: Party[]; defaults
         <ArrowRight className="mx-auto hidden size-5 text-gold sm:block" aria-hidden />
         {pick('Paid to (Party 2)', 'Who got the money, e.g. your supplier', to, setTo, from)}
       </div>
+      <div className="sm:col-span-3"><ShopSelect shops={shops} /></div>
       <TextField label="Amount ₹" name="amount" inputMode="decimal" required />
       <TextField label="Date" name="date" type="date" defaultValue={todayIST()} required />
       <TextField label="Reference (UTR / cheque no.)" name="reference" placeholder="Optional" />
@@ -129,7 +193,7 @@ export function TransferForm({ parties, defaults }: { parties: Party[]; defaults
   );
 }
 
-export function ExpenseForm({ categories }: { categories: string[] }) {
+export function ExpenseForm({ categories, shops }: { categories: string[]; shops: Shop[] }) {
   const router = useRouter();
   const save = useSave(saveExpense);
   const [id, setId] = useState(() => crypto.randomUUID()); // new id only after a successful save
@@ -152,6 +216,7 @@ export function ExpenseForm({ categories }: { categories: string[] }) {
       <TextField label="Date" name="date" type="date" defaultValue={todayIST()} required />
       <ModeSelect />
       <TextField label="Note" name="note" placeholder="Optional" />
+      <div className="sm:col-span-2"><ShopSelect shops={shops} /></div>
       <div className="flex flex-wrap items-center gap-3 sm:col-span-3">
         <button className="btn btn-primary" disabled={save.state === 'saving'}>Save expense</button>
         <SaveStatus state={save.state} error={save.error} onRetry={save.retry} />

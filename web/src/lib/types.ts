@@ -2,6 +2,7 @@
 import type { GstRate } from './gst';
 
 export type Business = {
+  id: number; short_name: string | null; gst_registered: boolean;
   name: string; tagline: string | null; contact_person: string | null; address: string | null; city: string | null; state_code: string; pincode: string | null;
   gstin: string | null; pan: string | null; phone: string | null; email: string | null;
   bank_name: string | null; account_name: string | null; account_number: string | null; ifsc: string | null;

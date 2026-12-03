@@ -26,3 +26,12 @@ test('amounts are rupees; dates are DD-MM-YYYY; negative stock is valued at 0', 
   const [stock] = reportSheets('stock', data);
   expect(stock.rows[0]).toMatchObject({ Stock: -2, 'Value at purchase rate': 0 });
 });
+
+test('the shop without GSTIN is in the sales register but not in GST returns', () => {
+  const shops = [{ id: 1, name: 'Shree Hari Electronic', gst_registered: true }, { id: 2, name: 'H&D SMPS', gst_registered: false }];
+  const hd = { ...invoice, shop_id: 2, doc_no: 'HD/2026-27/0001', cgst_paise: 0, sgst_paise: 0, total_paise: 100000 };
+  const two = { ...data, invoices: [{ ...invoice, shop_id: 1 }, hd], shops };
+  expect(reportSheets('sales', two)[0].rows.map((r) => [r.Shop, r['Invoice No']])).toEqual([['Shree Hari Electronic', 'INV/2026-27/0001'], ['H&D SMPS', 'HD/2026-27/0001']]);
+  expect(reportSheets('gstr3b', two)[0].rows[0]).toMatchObject({ 'Taxable value': 1000 });
+  expect(reportSheets('gstr1', two).find((s) => s.name === 'b2cs')!.rows).toHaveLength(1);
+});

@@ -7,9 +7,11 @@ import { todayIST } from '@/lib/fy';
 import { formatINR } from '@/lib/gst';
 import { formatDate, monthRange, safeMonth } from '@/lib/month';
 import { createServerSupabase } from '@/lib/supabase/server';
+import { safeShop, ShopFilter, ShopTag } from '@/components/Shop';
+import { getShops } from '@/lib/queries';
 
-type Search = Promise<{ month?: string; q?: string; status?: string; sort?: string; dir?: string }>;
-type Row = { id: string; doc_no: string; date: string; total_paise: number; status: string; party_id: string; party: { name: string; gstin: string | null; phone: string | null } };
+type Search = Promise<{ month?: string; q?: string; status?: string; sort?: string; dir?: string; shop?: string }>;
+type Row = { id: string; shop_id: number; doc_no: string; date: string; total_paise: number; status: string; party_id: string; party: { name: string; gstin: string | null; phone: string | null } };
 type Tab = 'all' | 'unpaid' | 'partial' | 'paid' | 'cancelled';
 
 const PILL: Record<string, string> = {
@@ -25,16 +27,20 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Sea
   const tab = (['unpaid', 'partial', 'paid', 'cancelled'].includes(p.status ?? '') ? p.status : 'all') as Tab;
   const sort = ['date', 'party', 'amount', 'due'].includes(p.sort ?? '') ? p.sort! : 'date';
   const dir = p.dir === 'asc' ? 1 : -1;
+  const shop = safeShop(p.shop);
+  const shops = await getShops();
+  const shopById = new Map(shops.map((s) => [s.id, s]));
 
   const supabase = await createServerSupabase();
-  let query = supabase.from('invoice').select('id, doc_no, date, total_paise, status, party_id, party:party_id!inner(name, gstin, phone)');
+  let query = supabase.from('invoice').select('id, shop_id, doc_no, date, total_paise, status, party_id, party:party_id!inner(name, gstin, phone)');
+  if (shop) query = query.eq('shop_id', shop);
   if (!all) { const { from, to } = monthRange(month); query = query.gte('date', from).lt('date', to); }
   const rows = must(await query.order('date', { ascending: false }).order('seq', { ascending: false })) as unknown as Row[];
 
   // Paid / partial / unpaid from each party's ledger (payments settle the oldest invoices first).
   const partyIds = [...new Set(rows.map((r) => r.party_id))];
   const ledger = partyIds.length
-    ? must(await supabase.from('party_ledger').select('party_id, kind, source_id, date, created_at, debit_paise, credit_paise').in('party_id', partyIds)) as Parameters<typeof allocateAll>[0]
+    ? must(await supabase.from('party_ledger').select('party_id, shop_id, kind, source_id, date, created_at, debit_paise, credit_paise').in('party_id', partyIds)) as Parameters<typeof allocateAll>[0]
     : [];
   const alloc = allocateAll(ledger);
   const statusOf = (r: Row): string => (r.status === 'cancelled' ? 'cancelled' : alloc.get(r.id)?.status ?? 'unpaid');
@@ -52,7 +58,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Sea
   const totalDue = activeRows.reduce((s, r) => s + dueOf(r), 0);
 
   const href = (patch: Record<string, string | undefined>) => {
-    const next = { month: all ? 'all' : month, q: q || undefined, status: tab === 'all' ? undefined : tab, sort, dir: dir === 1 ? 'asc' : undefined, ...patch };
+    const next = { month: all ? 'all' : month, q: q || undefined, status: tab === 'all' ? undefined : tab, sort, dir: dir === 1 ? 'asc' : undefined, shop: shop ? String(shop) : undefined, ...patch };
     const sp = new URLSearchParams(Object.entries(next).filter(([, v]) => v) as [string, string][]);
     return `/invoices?${sp}`;
   };
@@ -66,7 +72,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Sea
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Invoices" sub="Create, track and share your GST invoices">
+      <PageHeader title="Invoices" sub="Bills from both shops. The coloured tag shows which shop">
         <a href={`/api/export/sales?month=${month}`} className="btn"><Download />Export</a>
         <Link href="/invoices/new" className="btn btn-gold font-semibold"><Plus />New invoice</Link>
       </PageHeader>
@@ -78,6 +84,8 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Sea
         <Mini label="Due" value={formatINR(totalDue)} tone="text-pay" />
       </div>
 
+      <ShopFilter shops={shops} current={shop} href={(s) => href({ shop: s })} />
+
       <div className="flex flex-wrap items-center gap-2 border-b pb-3">
         {(['all', 'unpaid', 'partial', 'paid', 'cancelled'] as Tab[]).map((t) => (
           <Link key={t} href={href({ status: t === 'all' ? undefined : t })}
@@ -88,9 +96,9 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Sea
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        {all ? <Link href={href({ month: todayIST().slice(0, 7) })} className="btn">This month only</Link> : <MonthNav month={month} path="/invoices" keep={{ q, status: tab === 'all' ? undefined : tab }} />}
+        {all ? <Link href={href({ month: todayIST().slice(0, 7) })} className="btn">This month only</Link> : <MonthNav month={month} path="/invoices" keep={{ q, status: tab === 'all' ? undefined : tab, shop: shop ? String(shop) : undefined }} />}
         {!all && <Link href={href({ month: 'all' })} className="btn">All time</Link>}
-        <SearchBox q={q} placeholder="Search invoice no., party, phone, GSTIN" keep={{ month: all ? 'all' : month, status: tab === 'all' ? undefined : tab }} />
+        <SearchBox q={q} placeholder="Search invoice no., party, phone, GSTIN" keep={{ month: all ? 'all' : month, status: tab === 'all' ? undefined : tab, shop: shop ? String(shop) : undefined }} />
       </div>
 
       {shown.length === 0 ? (
@@ -118,7 +126,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Sea
                   <tr key={r.id}>
                     <td>
                       <Link href={`/invoices/${r.id}`} className="font-mono text-[0.82rem] font-semibold hover:text-gold">{r.doc_no}</Link>
-                      <div className="text-xs text-muted-foreground">{formatDate(r.date)}</div>
+                      <div className="flex items-center gap-1.5 text-xs text-muted-foreground"><ShopTag shop={shopById.get(r.shop_id)} className="!px-1.5 !py-0 text-[0.68rem]" />{formatDate(r.date)}</div>
                     </td>
                     <td className="max-w-[260px]">
                       <Link href={`/parties/${r.party_id}`} className="block truncate font-medium hover:text-gold">{r.party.name}</Link>
@@ -130,7 +138,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Sea
                     <td>
                       <div className="flex justify-end gap-1">
                         {due > 0 && (
-                          <Link href={`/payments?new=1&party=${r.party_id}&direction=in&invoice=${r.id}`} title="Receive payment" aria-label={`Receive payment for ${r.doc_no}`}
+                          <Link href={`/payments?new=1&party=${r.party_id}&direction=in&invoice=${r.id}&shop=${r.shop_id}`} title="Receive payment" aria-label={`Receive payment for ${r.doc_no}`}
                             className="grid size-8 place-items-center rounded-full text-receive hover:bg-receive-soft"><ArrowDownLeft className="size-4" /></Link>
                         )}
                         <a href={`/api/pdf/invoice/${r.id}`} target="_blank" rel="noopener" title="Open PDF" aria-label={`Open PDF of ${r.doc_no}`}

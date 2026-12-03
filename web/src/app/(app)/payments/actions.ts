@@ -2,17 +2,18 @@
 
 import { revalidatePath } from 'next/cache';
 import { attempt, isAlreadySaved, maybe } from '@/lib/action';
-import { expenseSchema, parse, paymentSchema, transferSchema, uuid } from '@/lib/schemas';
+import { expenseSchema, parse, paymentSplitSchema, transferSchema, uuid } from '@/lib/schemas';
 import { ownerSupabase } from '@/lib/supabase/server';
 
 export async function savePayment(input: Record<string, string>) {
   return attempt(async () => {
-    const values = parse(paymentSchema, input);
+    const rows = parse(paymentSplitSchema, input);
     const supabase = await ownerSupabase();
-    const { error } = await supabase.from('payment').insert(values);
+    // One insert: both shop rows land together or not at all.
+    const { error } = await supabase.from('payment').insert(rows);
     if (error && !isAlreadySaved(error)) throw new Error(error.message);
     revalidatePath('/', 'layout');
-    return { id: values.id };
+    return { id: rows[0].id, ids: rows.map((r) => r.id) };
   });
 }
 
@@ -21,7 +22,7 @@ export async function saveTransfer(input: Record<string, string>) {
     const t = parse(transferSchema, input);
     const supabase = await ownerSupabase();
     maybe(await supabase.rpc('save_transfer', {
-      p_id: t.id, p_date: t.date, p_from: t.from_party_id, p_to: t.to_party_id, p_amount_paise: t.amount_paise, p_reference: t.reference ?? '',
+      p_id: t.id, p_date: t.date, p_from: t.from_party_id, p_to: t.to_party_id, p_amount_paise: t.amount_paise, p_reference: t.reference ?? '', p_shop: t.shop_id,
     }));
     revalidatePath('/', 'layout');
     return { id: t.id };

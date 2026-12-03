@@ -1,16 +1,18 @@
 'use client';
 
-import { Columns2, Eye, PencilLine, TriangleAlert, X, ZoomIn, ZoomOut } from 'lucide-react';
+import { Columns2, Eye, Package, PencilLine, TriangleAlert, X, ZoomIn, ZoomOut } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { InvoicePaper, PaperFrame } from '@/components/InvoicePaper';
 import { Picker } from '@/components/Picker';
+import { SHOP_TONE, shopLabel } from '@/components/Shop';
 import { SaveStatus } from '@/components/SaveStatus';
 import { todayIST } from '@/lib/fy';
 import { calcDocument, formatINR, GST_RATES, type GstRate, rupeesToPaise } from '@/lib/gst';
 import type { DocRow, ItemWithStock, LastRates } from '@/lib/queries';
 import { formatDate } from '@/lib/month';
+import { parcelProblem, type Parcels, qtyIn, setQty, splitEvenly } from '@/lib/parcels';
 import type { SaveResult } from '@/lib/save';
 import { GST_STATES, stateName } from '@/lib/states';
 import type { Business, Party } from '@/lib/types';
@@ -23,9 +25,11 @@ type Line = {
 type Form = {
   id: string; date: string; party_id: string; place_of_supply: string; supplier_bill_no: string;
   freight: string; packing: string; bill_discount: string; notes: string; lines: Line[];
+  shop_id: number; show_amounts: boolean; parcels: Parcels | null;
 };
 
 const DRAFT_KEY = 'draft:invoice';
+const SHOP_KEY = 'last-shop';
 const rs = (p: number) => (p ? (p / 100).toFixed(2) : '');
 const paise = (s: string) => { const p = rupeesToPaise(s || '0'); return Number.isFinite(p) ? p : 0; };
 const num = (s: string) => { const n = Number(s); return Number.isFinite(n) ? n : 0; };
@@ -36,6 +40,7 @@ function fromDoc(doc: DocRow): Form {
     id: doc.id, date: doc.date, party_id: doc.party_id, place_of_supply: doc.place_of_supply ?? doc.party.state_code,
     supplier_bill_no: doc.supplier_bill_no ?? '', freight: rs(doc.freight_paise), packing: rs(doc.packing_paise),
     bill_discount: rs(doc.bill_discount_paise), notes: doc.notes ?? '',
+    shop_id: doc.shop_id ?? 1, show_amounts: doc.show_amounts ?? true, parcels: doc.parcels ?? null,
     lines: doc.lines.map((l) => ({
       key: newKey(), item_id: l.item_id, description: l.description, hsn: l.hsn ?? '', qty: String(Number(l.qty)), unit: l.unit,
       rate: rs(l.rate_paise), discount_pct: String(Number(l.discount_pct)), gst_rate: String(l.gst_rate), itc_eligible: l.itc_eligible ?? true,
@@ -46,6 +51,7 @@ function fromDoc(doc: DocRow): Form {
 const emptyForm = (party?: Party): Form => ({
   id: crypto.randomUUID(), date: todayIST(), party_id: party?.id ?? '', place_of_supply: party?.state_code ?? '',
   supplier_bill_no: '', freight: '', packing: '', bill_discount: '', notes: '', lines: [],
+  shop_id: 1, show_amounts: true, parcels: null,
 });
 
 function readDraft(): Form | null {
@@ -55,13 +61,12 @@ function writeDraft(f: Form | null) {
   try { if (f) localStorage.setItem(DRAFT_KEY, JSON.stringify(f)); else localStorage.removeItem(DRAFT_KEY); } catch { /* storage blocked: draft is a convenience only */ }
 }
 
-export function DocumentForm({ mode, parties, items, businessState, business, doc, copyFrom, defaultPartyId, lastRates = {}, save: action }: {
+export function DocumentForm({ mode, parties, items, shops, doc, copyFrom, defaultPartyId, lastRates = {}, save: action }: {
   mode: 'invoice' | 'purchase';
-  /** Shown in the live invoice preview. */
-  business?: Business;
+  /** Both shops; the bill is made under one of them. */
+  shops: Business[];
   parties: Party[];
   items: ItemWithStock[];
-  businessState: string;
   doc?: DocRow;
   /** Start a new document with this one's party and lines (repeat order). */
   copyFrom?: DocRow;
@@ -84,6 +89,19 @@ export function DocumentForm({ mode, parties, items, businessState, business, do
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { if (useDraft) setDraft(readDraft()); }, [useDraft]);
   useEffect(() => { if (useDraft && f.lines.length) writeDraft(f); }, [useDraft, f]);
+  // A new bill starts in the shop used last time (localStorage only exists after hydration).
+  useEffect(() => {
+    if (doc) return;
+    let last = 0;
+    try { last = Number(localStorage.getItem(SHOP_KEY)); } catch { /* storage blocked */ }
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (shops.some((s) => s.id === last)) setF((x) => ({ ...x, shop_id: last }));
+  }, [doc, shops]);
+  const business = shops.find((s) => s.id === f.shop_id) ?? shops[0];
+  const businessState = business?.state_code ?? '';
+  // Invoices from a shop without GSTIN carry no GST. Purchases keep the supplier's GST.
+  const noGst = mode === 'invoice' && !!business && !business.gst_registered;
+  const chooseShop = (id: number) => { set({ shop_id: id }); try { localStorage.setItem(SHOP_KEY, String(id)); } catch { /* storage blocked */ } };
 
   const itemById = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
   const party = parties.find((p) => p.id === f.party_id);
@@ -103,10 +121,11 @@ export function DocumentForm({ mode, parties, items, businessState, business, do
     const rate = mode === 'invoice' ? it.sale_rate_paise : it.purchase_rate_paise;
     setF((x) => {
       const last = lastRates[`${x.party_id}:${it.id}`];
-      return { ...x, lines: [...x.lines, {
+      const lines = [...x.lines, {
         key: newKey(), item_id: it.id, description: it.name, hsn: it.hsn ?? '', qty: '1', unit: it.unit,
         rate: rs(last ? last.rate_paise : Number(rate)), discount_pct: String(last?.discount_pct ?? 0), gst_rate: String(it.gst_rate), itc_eligible: true,
-      }] };
+      }];
+      return { ...x, lines, parcels: x.parcels && splitEvenly(lines.map((l) => num(l.qty)), x.parcels.length) };
     });
   };
 
@@ -115,18 +134,22 @@ export function DocumentForm({ mode, parties, items, businessState, business, do
   let totalsError = '';
   try {
     totals = calcDocument({
-      lines: f.lines.map((l) => ({ qty: num(l.qty), ratePaise: paise(l.rate), discountPct: num(l.discount_pct), gstRate: num(l.gst_rate) as GstRate })),
+      lines: f.lines.map((l) => ({ qty: num(l.qty), ratePaise: paise(l.rate), discountPct: num(l.discount_pct), gstRate: (noGst ? 0 : num(l.gst_rate)) as GstRate })),
       freightPaise: paise(f.freight), packingPaise: paise(f.packing), billDiscountPaise: paise(f.bill_discount), interState,
     });
   } catch (e) { totalsError = (e as Error).message; }
 
-  const missing = !f.party_id ? `Choose the ${mode === 'invoice' ? 'customer' : 'supplier'}` : f.lines.length === 0 ? 'Add at least one item' : '';
+  const qtys = f.lines.map((l) => num(l.qty));
+  const packing = f.parcels ? parcelProblem(qtys, f.parcels) : null;
+  const missing = !f.party_id ? `Choose the ${mode === 'invoice' ? 'customer' : 'supplier'}` : f.lines.length === 0 ? 'Add at least one item'
+    : packing ? `Parcels: ${packing}` : '';
 
   const submit = async () => {
     if (missing) return;
     const r = await save.run({
       ...f,
-      lines: f.lines.map((l) => ({ ...l, itc_eligible: mode === 'purchase' ? l.itc_eligible : undefined })),
+      lines: f.lines.map((l) => ({ ...l, gst_rate: noGst ? '0' : l.gst_rate, itc_eligible: mode === 'purchase' ? l.itc_eligible : undefined })),
+      parcels: mode === 'invoice' ? f.parcels : null,
     });
     if (!r.ok) return;
     if (useDraft) writeDraft(null);
@@ -145,10 +168,11 @@ export function DocumentForm({ mode, parties, items, businessState, business, do
     status: 'active', freight_paise: paise(f.freight), packing_paise: paise(f.packing), bill_discount_paise: paise(f.bill_discount),
     taxable_paise: totals?.taxablePaise ?? 0, cgst_paise: totals?.cgst ?? 0, sgst_paise: totals?.sgst ?? 0, igst_paise: totals?.igst ?? 0,
     round_off_paise: totals?.roundOffPaise ?? 0, total_paise: totals?.totalPaise ?? 0, notes: f.notes || null,
+    shop_id: f.shop_id, show_amounts: f.show_amounts, parcels: f.parcels,
     party: party as Party,
     lines: totals ? f.lines.map((l, i) => ({
       item_id: l.item_id, description: l.description, hsn: l.hsn || null, qty: num(l.qty), unit: l.unit, rate_paise: paise(l.rate),
-      discount_pct: num(l.discount_pct), gst_rate: num(l.gst_rate), taxable_paise: totals!.lines[i].taxablePaise,
+      discount_pct: num(l.discount_pct), gst_rate: noGst ? 0 : num(l.gst_rate), taxable_paise: totals!.lines[i].taxablePaise,
       cgst_paise: totals!.lines[i].cgst, sgst_paise: totals!.lines[i].sgst, igst_paise: totals!.lines[i].igst,
     })) : [],
   };
@@ -185,6 +209,32 @@ export function DocumentForm({ mode, parties, items, businessState, business, do
         </div>
       )}
 
+      {/* 0. Which shop, and prices on the printed bill */}
+      <section className="card flex flex-wrap items-end gap-x-6 gap-y-4">
+        <fieldset>
+          <legend className="mb-1.5 text-[0.85rem] font-medium text-muted-foreground">Shop</legend>
+          <div className="flex gap-2">
+            {shops.map((s) => (
+              <button key={s.id} type="button" disabled={!!doc && s.id !== f.shop_id} aria-pressed={f.shop_id === s.id} onClick={() => chooseShop(s.id)}
+                className={`min-h-11 rounded-full border px-4 text-sm font-semibold transition-colors disabled:opacity-40 ${f.shop_id === s.id ? `${SHOP_TONE[s.id]} border-current` : 'border-border text-muted-foreground hover:bg-hover-2'}`}>
+                {shopLabel(s)}<span className="ml-1.5 text-xs font-normal opacity-80">{s.gst_registered ? 'GST' : 'No GST'}</span>
+              </button>
+            ))}
+          </div>
+          {doc && <p className="mt-1 text-xs text-muted-foreground">A saved bill stays in its shop.</p>}
+        </fieldset>
+        {mode === 'invoice' && (
+          <fieldset>
+            <legend className="mb-1.5 text-[0.85rem] font-medium text-muted-foreground">Print prices on the invoice?</legend>
+            <div className="seg" role="group">
+              {([[true, 'Yes, with prices'], [false, 'No, quantities only']] as const).map(([v, label]) => (
+                <a key={label} href="#" aria-current={f.show_amounts === v ? 'true' : undefined} onClick={(e) => { e.preventDefault(); set({ show_amounts: v }); }}>{label}</a>
+              ))}
+            </div>
+          </fieldset>
+        )}
+      </section>
+
       {/* 1. Who and when */}
       <section className="card space-y-4">
         {party ? (
@@ -219,6 +269,8 @@ export function DocumentForm({ mode, parties, items, businessState, business, do
               <span>Supplier bill no.</span>
               <input value={f.supplier_bill_no} onChange={(e) => set({ supplier_bill_no: e.target.value })} />
             </label>
+          ) : noGst ? (
+            <div className="flex items-end text-muted-foreground sm:pb-3">No GST on this shop&apos;s bills</div>
           ) : f.place_of_supply ? (
             <div className="flex items-end text-muted-foreground sm:pb-3">{interState ? 'IGST: other state' : 'CGST + SGST: same state'}</div>
           ) : null}
@@ -241,7 +293,10 @@ export function DocumentForm({ mode, parties, items, businessState, business, do
                   <input value={l.description} onChange={(e) => setLine(l.key, { description: e.target.value })} required />
                 </label>
                 <button type="button" aria-label={`Remove item ${idx + 1}`} className="mt-7 grid size-12 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-pay-soft hover:text-pay"
-                  onClick={() => setF((x) => ({ ...x, lines: x.lines.filter((y) => y.key !== l.key) }))}>
+                  onClick={() => setF((x) => {
+                    const lines = x.lines.filter((y) => y.key !== l.key);
+                    return { ...x, lines, parcels: x.parcels && lines.length ? splitEvenly(lines.map((y) => num(y.qty)), x.parcels.length) : null };
+                  })}>
                   <X className="size-5" aria-hidden />
                 </button>
               </div>
@@ -261,10 +316,11 @@ export function DocumentForm({ mode, parties, items, businessState, business, do
                       </button>
                     );
                   })()}</label>
+                {noGst ? <div className="field"><span>GST %</span><div className="flex min-h-11 items-center text-muted-foreground">No GST</div></div> : (
                 <label className="field"><span>GST %</span>
                   <select value={l.gst_rate} onChange={(e) => setLine(l.key, { gst_rate: e.target.value })}>
                     {GST_RATES.map((r) => <option key={r} value={r}>{r}%</option>)}
-                  </select></label>
+                  </select></label>)}
                 <label className="field"><span>Disc %</span>
                   <input inputMode="decimal" value={l.discount_pct} onChange={(e) => setLine(l.key, { discount_pct: e.target.value })} /></label>
                 <label className="field col-span-2 sm:col-span-1"><span>HSN</span>
@@ -281,7 +337,7 @@ export function DocumentForm({ mode, parties, items, businessState, business, do
                     <TriangleAlert className="size-4" aria-hidden />Only {available} in stock. You can still save.
                   </span>
                 ) : <span />}
-                <span className="num"><span className="text-muted-foreground">Amount </span><strong>{totals ? formatINR(totals.lines[idx].taxablePaise) : ''}</strong><span className="text-muted-foreground"> + GST</span></span>
+                <span className="num"><span className="text-muted-foreground">Amount </span><strong>{totals ? formatINR(totals.lines[idx].taxablePaise) : ''}</strong>{!noGst && <span className="text-muted-foreground"> + GST</span>}</span>
               </div>
             </div>
           );
@@ -293,6 +349,58 @@ export function DocumentForm({ mode, parties, items, businessState, business, do
             empty={<>No match. <Link href="/items/new" className="font-medium text-primary underline">Add a new item</Link></>} />
         </div>
       </section>
+
+      {/* 2b. Parcels (invoice only) */}
+      {mode === 'invoice' && f.lines.length > 0 && (
+        <section className="space-y-3">
+          <h2 className="section-title">Parcels</h2>
+          <div className="card space-y-3">
+            <div className="flex flex-wrap items-end gap-3">
+              <label className="field w-40">
+                <span>How many parcels?</span>
+                <input inputMode="numeric" value={f.parcels?.length ?? ''} placeholder="None"
+                  onChange={(e) => {
+                    const n = Math.min(50, Math.floor(num(e.target.value.replace(/\D/g, ''))));
+                    set({ parcels: n > 0 ? splitEvenly(qtys, n) : null });
+                  }} />
+              </label>
+              {f.parcels && packing && (
+                <button type="button" className="btn" onClick={() => set({ parcels: splitEvenly(qtys, f.parcels!.length) })}>Split evenly again</button>
+              )}
+              <p className="min-w-0 flex-1 pb-2 text-sm text-muted-foreground">
+                {f.parcels ? 'Pieces are split evenly. Change any box; every piece must be in a parcel.' : 'Leave empty if you do not want parcel details printed.'}
+              </p>
+            </div>
+            {f.parcels && (
+              <div className="overflow-x-auto">
+                <table className="table min-w-max text-sm">
+                  <thead><tr><th>Item</th>{f.parcels.map((_, p) => <th key={p} className="text-right"><Package className="mr-1 inline size-3.5" aria-hidden />Parcel {p + 1}</th>)}<th className="text-right">Packed</th></tr></thead>
+                  <tbody>
+                    {f.lines.map((l, i) => {
+                      const packed = f.parcels!.reduce((s, p) => s + qtyIn(p, i + 1), 0);
+                      const ok = Math.abs(packed - num(l.qty)) < 0.0005;
+                      return (
+                        <tr key={l.key}>
+                          <td className="max-w-[200px] truncate font-medium">{i + 1}. {l.description}</td>
+                          {f.parcels!.map((p, pi) => (
+                            <td key={pi} className="text-right">
+                              <input aria-label={`${l.description} in parcel ${pi + 1}`} inputMode="decimal" className="input h-9 w-20 text-right"
+                                value={qtyIn(p, i + 1) || ''} placeholder="0"
+                                onChange={(e) => set({ parcels: setQty(f.parcels!, pi, i + 1, num(e.target.value)) })} />
+                            </td>
+                          ))}
+                          <td className={`num text-right font-semibold ${ok ? 'text-receive' : 'text-pay'}`}>{+packed.toFixed(3)} / {num(l.qty)} {l.unit}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            {packing && <p role="alert" className="text-sm text-pay">{packing}</p>}
+          </div>
+        </section>
+      )}
 
       {/* 3. Charges */}
       <section className="space-y-3">
@@ -314,7 +422,7 @@ export function DocumentForm({ mode, parties, items, businessState, business, do
         {totalsError ? <p className="text-pay">{totalsError}</p> : totals && (
           <>
             <Row label="Taxable value" value={totals.taxablePaise} />
-            {interState ? <Row label="IGST" value={totals.igst} /> : <><Row label="CGST" value={totals.cgst} /><Row label="SGST" value={totals.sgst} /></>}
+            {noGst ? null : interState ? <Row label="IGST" value={totals.igst} /> : <><Row label="CGST" value={totals.cgst} /><Row label="SGST" value={totals.sgst} /></>}
             <Row label="Round off" value={totals.roundOffPaise} />
             <div className="flex justify-between border-t border-border pt-2 text-xl font-semibold"><span>Total</span><span>{formatINR(totals.totalPaise)}</span></div>
           </>

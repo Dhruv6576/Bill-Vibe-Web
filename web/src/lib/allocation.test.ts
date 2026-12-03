@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { allocateParty, type LedgerLite, unpaidByParty } from './allocation';
+import { allocateAll, allocateParty, autoSplit, type LedgerLite, oldestUnpaid, unpaidByParty } from './allocation';
 
 const inv = (id: string, date: string, amt: number): LedgerLite => ({ kind: 'invoice', source_id: id, date, debit_paise: amt, credit_paise: 0, created_at: `${date}T10:00:00Z` });
 const pay = (date: string, amt: number): LedgerLite => ({ kind: 'payment_in', source_id: `p-${date}-${amt}`, date, debit_paise: 0, credit_paise: amt, created_at: `${date}T11:00:00Z` });
@@ -40,5 +40,32 @@ describe('unpaidByParty', () => {
     ]);
     expect(m.get('x')).toEqual({ bills: 2, oldest: '2026-10-05' });
     expect(m.has('y')).toBe(false);
+  });
+});
+
+describe('two shops', () => {
+  it('a payment to one shop never settles the other shop\'s bill', () => {
+    const at = (shop_id: number, r: LedgerLite) => ({ ...r, party_id: 'x', shop_id });
+    const s = allocateAll([at(1, inv('a', '2026-10-01', 1000)), at(2, inv('b', '2026-09-01', 500)), at(1, pay('2026-11-01', 1000))]);
+    expect(s.get('a')?.status).toBe('paid');
+    expect(s.get('b')?.status).toBe('unpaid');
+  });
+});
+
+describe('autoSplit', () => {
+  const dues = [{ shop: 1, due: 1000, oldest: '2026-11-01' }, { shop: 2, due: 500, oldest: '2026-10-01' }];
+  it('pays the shop with the older bill first', () => {
+    expect(autoSplit(700, dues)).toEqual({ 1: 200, 2: 500 });
+    expect(autoSplit(300, dues)).toEqual({ 1: 0, 2: 300 });
+  });
+  it('extra money becomes an advance with the first shop owed', () => {
+    expect(autoSplit(2000, dues)).toEqual({ 1: 1000, 2: 500 + 500 });
+    expect(autoSplit(100, [{ shop: 1, due: 0, oldest: null }, { shop: 2, due: 0, oldest: null }])).toEqual({ 1: 100, 2: 0 });
+  });
+  it('finds the oldest unpaid bill per party and shop', () => {
+    const at = (shop_id: number, r: LedgerLite) => ({ ...r, party_id: 'x', shop_id });
+    const m = oldestUnpaid([at(1, inv('a', '2026-10-01', 100)), at(1, pay('2026-10-02', 100)), at(1, inv('b', '2026-11-01', 100)), at(2, inv('c', '2026-09-01', 50))]);
+    expect(m.get('x:1')).toBe('2026-11-01');
+    expect(m.get('x:2')).toBe('2026-09-01');
   });
 });

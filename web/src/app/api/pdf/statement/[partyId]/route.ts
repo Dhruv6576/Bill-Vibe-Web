@@ -2,7 +2,7 @@ import { renderToBuffer } from '@react-pdf/renderer';
 import { createElement } from 'react';
 import { maybe, must } from '@/lib/action';
 import { fyLabel, todayIST } from '@/lib/fy';
-import { getBusiness } from '@/lib/queries';
+import { getShop, getShops } from '@/lib/queries';
 import { statementFor } from '@/lib/statement';
 import { createServerSupabase } from '@/lib/supabase/server';
 import type { Party } from '@/lib/types';
@@ -23,19 +23,25 @@ export async function GET(req: Request, { params }: { params: Promise<{ partyId:
   const from = isDate(url.searchParams.get('from')) ? url.searchParams.get('from')! : `${fyLabel(today).slice(0, 4)}-04-01`;
   const to = isDate(url.searchParams.get('to')) ? url.searchParams.get('to')! : today;
 
-  const [business, party, ledger] = await Promise.all([
-    getBusiness(),
+  // ?shop=1|2: one shop's book on that shop's letterhead. Without it: both shops, each line tagged.
+  const shop = ['1', '2'].includes(url.searchParams.get('shop') ?? '') ? Number(url.searchParams.get('shop')) : null;
+  let ledgerQuery = supabase.from('party_ledger').select('*').eq('party_id', partyId).neq('kind', 'opening');
+  if (shop) ledgerQuery = ledgerQuery.eq('shop_id', shop);
+  const [business, shops, party, ledger] = await Promise.all([
+    getShop(shop ?? 1),
+    getShops(),
     supabase.from('party').select('*').eq('id', partyId).maybeSingle().then((r) => maybe(r) as Party | null),
-    supabase.from('party_ledger').select('*').eq('party_id', partyId).neq('kind', 'opening').then((r) => must(r)),
+    ledgerQuery.then((r) => must(r)),
   ]);
   if (!business || !party) return new Response('Not found', { status: 404 });
+  const tag = new Map(shops.map((s) => [s.id, s.short_name || s.name]));
 
-  const st = statementFor(ledger as { date: string; created_at: string; debit_paise: number; credit_paise: number; kind: string; ref: string }[],
-    Number(party.opening_balance_paise), from, to);
+  const st = statementFor(ledger as { date: string; created_at: string; debit_paise: number; credit_paise: number; kind: string; ref: string; shop_id: number }[],
+    shop && shop !== 1 ? 0 : Number(party.opening_balance_paise), from, to);
   const rows = st.rows.map((r) => ({
-    date: r.date, particulars: `${LABEL[r.kind] ?? r.kind} ${r.ref}`, debit: Number(r.debit_paise), credit: Number(r.credit_paise), balance: r.balance,
+    date: r.date, particulars: `${shop ? '' : `[${tag.get(r.shop_id)}] `}${LABEL[r.kind] ?? r.kind} ${r.ref}`, debit: Number(r.debit_paise), credit: Number(r.credit_paise), balance: r.balance,
   }));
   const logo = await assetDataUri(business.logo_path);
   const buf = await renderToBuffer(createElement(StatementPdf, { business, party, from, to, opening: st.opening, rows, closing: st.closing, logo }) as Parameters<typeof renderToBuffer>[0]);
-  return pdfResponse(buf, `Statement-${party.name.replace(/[^\w-]+/g, '_')}-${to}.pdf`);
+  return pdfResponse(buf, `Statement-${party.name.replace(/[^\w-]+/g, '_')}${shop ? `-${tag.get(shop)?.replace(/[^\w-]+/g, '')}` : ''}-${to}.pdf`);
 }

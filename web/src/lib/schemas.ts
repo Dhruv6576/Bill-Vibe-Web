@@ -24,6 +24,7 @@ export function parse<S extends z.ZodType>(schema: S, input: unknown): z.output<
 
 export const businessSchema = z.object({
   name: z.string().trim().min(1, 'Business name is required'),
+  short_name: optText,
   tagline: optText,
   contact_person: optText,
   address: optText,
@@ -114,6 +115,8 @@ export const partySchema = z
 const amount = rupees.refine((p) => p > 0, 'Amount must be more than 0');
 const mode = z.enum(['cash', 'bank', 'upi', 'cheque'], { error: 'Choose how it was paid' });
 const optUuid = z.string().optional().transform((v) => v || null).pipe(z.uuid().nullable());
+/** 1 = Shree Hari (GST), 2 = H&D SMPS (no GST). */
+export const shopId = z.coerce.number().int().refine((n) => n === 1 || n === 2, 'Choose a shop').default(1);
 
 export const paymentSchema = z
   .object({
@@ -130,9 +133,24 @@ export const paymentSchema = z
   .refine((p) => !(p.invoice_id && p.purchase_id), 'A payment can be against either an invoice or a purchase, not both')
   .transform(({ amount, ...p }) => ({ ...p, amount_paise: amount }));
 
+/**
+ * One payment, split between the two shops' books (amount_1 for shop 1, amount_2 for shop 2).
+ * Gives one row per shop with money; the second row uses id2 so a retried save never doubles it.
+ */
+export const paymentSplitSchema = z
+  .object({
+    id: uuid, id2: uuid, party_id: uuid, date: isoDate, direction: z.enum(['in', 'out']), mode, reference: optText,
+    invoice_id: optUuid, purchase_id: optUuid, amount_1: rupees, amount_2: rupees,
+  })
+  .refine((p) => p.amount_1 + p.amount_2 > 0, 'Amount must be more than 0')
+  .refine((p) => !(p.invoice_id && p.purchase_id), 'A payment can be against either an invoice or a purchase, not both')
+  .transform(({ id, id2, amount_1, amount_2, ...p }) => ([[1, amount_1], [2, amount_2]] as const)
+    .filter(([, a]) => a > 0)
+    .map(([shop_id, amount_paise], i) => ({ ...p, id: i === 0 ? id : id2, shop_id, amount_paise })));
+
 /** Party 1 pays Party 2 directly (for example a customer pays our supplier). */
 export const transferSchema = z
-  .object({ id: uuid, date: isoDate, from_party_id: z.uuid({ error: 'Choose who paid' }), to_party_id: z.uuid({ error: 'Choose who got the money' }), amount, reference: optText })
+  .object({ id: uuid, date: isoDate, from_party_id: z.uuid({ error: 'Choose who paid' }), to_party_id: z.uuid({ error: 'Choose who got the money' }), amount, reference: optText, shop_id: shopId })
   .refine((t) => t.from_party_id !== t.to_party_id, { message: 'Choose two different parties', path: ['to_party_id'] })
   .transform(({ amount, ...t }) => ({ ...t, amount_paise: amount }));
 
@@ -144,5 +162,6 @@ export const expenseSchema = z
     amount,
     mode,
     note: optText,
+    shop_id: shopId,
   })
   .transform(({ amount, ...e }) => ({ ...e, amount_paise: amount }));

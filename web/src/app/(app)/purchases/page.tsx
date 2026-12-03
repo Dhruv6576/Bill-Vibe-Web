@@ -6,17 +6,25 @@ import { todayIST } from '@/lib/fy';
 import { formatINR } from '@/lib/gst';
 import { formatDate, monthRange, safeMonth } from '@/lib/month';
 import { createServerSupabase } from '@/lib/supabase/server';
+import { safeShop, ShopFilter, ShopTag } from '@/components/Shop';
+import { getShops } from '@/lib/queries';
 
-type Row = { id: string; supplier_bill_no: string | null; date: string; total_paise: number; party: { name: string } };
+type Row = { id: string; shop_id: number; supplier_bill_no: string | null; date: string; total_paise: number; party: { name: string } };
 
-export default async function PurchasesPage({ searchParams }: { searchParams: Promise<{ month?: string; q?: string }> }) {
+export default async function PurchasesPage({ searchParams }: { searchParams: Promise<{ month?: string; q?: string; shop?: string }> }) {
   const params = await searchParams;
   const q = params.q ?? '';
   const month = safeMonth(params.month, todayIST().slice(0, 7));
   const { from, to } = monthRange(month);
+  const shop = safeShop(params.shop);
   const supabase = await createServerSupabase();
-  const rows = must(await supabase.from('purchase').select('id, supplier_bill_no, date, total_paise, party:party_id!inner(name)')
-    .is('deleted_at', null).gte('date', from).lt('date', to).order('date', { ascending: false })) as unknown as Row[];
+  let query = supabase.from('purchase').select('id, shop_id, supplier_bill_no, date, total_paise, party:party_id!inner(name)')
+    .is('deleted_at', null).gte('date', from).lt('date', to);
+  if (shop) query = query.eq('shop_id', shop);
+  const [rows, shops] = await Promise.all([query.order('date', { ascending: false }).then((r) => must(r) as unknown as Row[]), getShops()]);
+  const shopById = new Map(shops.map((s) => [s.id, s]));
+  const sp = (patch: Record<string, string | undefined>) =>
+    `/purchases?${new URLSearchParams(Object.entries({ month, q: q || undefined, shop: shop ? String(shop) : undefined, ...patch }).filter(([, v]) => v) as [string, string][])}`;
   const needle = q.toLowerCase();
   const filtered = q ? rows.filter((r) => r.party.name.toLowerCase().includes(needle) || (r.supplier_bill_no ?? '').toLowerCase().includes(needle)) : rows;
   const total = filtered.reduce((s, r) => s + Number(r.total_paise), 0);
@@ -27,9 +35,10 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
         <Link href="/purchases/new" className="btn btn-primary"><Plus aria-hidden />New purchase</Link>
       </PageHeader>
 
+      <ShopFilter shops={shops} current={shop} href={(s) => sp({ shop: s })} />
       <div className="flex flex-wrap items-center gap-3">
-        <MonthNav month={month} path="/purchases" keep={{ q }} />
-        <SearchBox q={q} placeholder="Search supplier or bill no." keep={{ month }} />
+        <MonthNav month={month} path="/purchases" keep={{ q, shop: shop ? String(shop) : undefined }} />
+        <SearchBox q={q} placeholder="Search supplier or bill no." keep={{ month, shop: shop ? String(shop) : undefined }} />
       </div>
 
       <div className="card flex items-baseline justify-between py-3 sm:py-4">
@@ -47,7 +56,7 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
             <Link key={r.id} href={`/purchases/${r.id}`} className="row">
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-semibold">{r.party.name}</span>
-                <Meta><span>{formatDate(r.date)}</span>{r.supplier_bill_no && <span>Bill {r.supplier_bill_no}</span>}</Meta>
+                <Meta><ShopTag shop={shopById.get(r.shop_id)} /><span>{formatDate(r.date)}</span>{r.supplier_bill_no && <span>Bill {r.supplier_bill_no}</span>}</Meta>
               </span>
               <span className="num font-semibold whitespace-nowrap">{formatINR(Number(r.total_paise))}</span>
               <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden />

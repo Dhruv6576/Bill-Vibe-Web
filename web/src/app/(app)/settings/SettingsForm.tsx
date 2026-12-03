@@ -8,7 +8,7 @@ import type { Business } from '@/lib/types';
 import { useSave } from '@/lib/useSave';
 import { saveBusiness, uploadAsset } from './actions';
 
-export function SettingsForm({ initial, logoUrl, signatureUrl }: { initial: Business | null; logoUrl?: string; signatureUrl?: string }) {
+export function SettingsForm({ shop, initial, logoUrl, signatureUrl }: { shop: number; initial: Business | null; logoUrl?: string; signatureUrl?: string }) {
   const save = useSave(saveBusiness);
   const [stateCode, setStateCode] = useState(initial?.state_code ?? '');
   const b = initial;
@@ -17,11 +17,15 @@ export function SettingsForm({ initial, logoUrl, signatureUrl }: { initial: Busi
     <div className="space-y-4">
       {!b && <p className="rounded-xl border border-primary/30 bg-primary/5 p-4 font-medium text-primary">Fill in your business details to start billing.</p>}
       <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); save.run(formObject(e.currentTarget)); }}>
+        <input type="hidden" name="shop" value={shop} />
         <Group title="Business" hint="Printed at the top of every invoice.">
           <TextField label="Business name" name="name" defaultValue={b?.name} required />
+          <TextField label="Short name (on tags)" name="short_name" defaultValue={b?.short_name ?? ''} placeholder="e.g. Shree Hari" />
           <TextField label="Tagline" name="tagline" defaultValue={b?.tagline ?? ''} placeholder="e.g. All Type SMPS Manufacturer" />
-          <TextField label="GSTIN" name="gstin" defaultValue={b?.gstin ?? ''} maxLength={15}
-            onBlur={(e) => { const s = stateFromGstin(e.target.value); if (s) setStateCode(s); }} />
+          {b?.gst_registered === false
+            ? <><input type="hidden" name="gstin" value="" /><p className="self-end pb-3 text-sm text-muted-foreground">No GSTIN: this shop&apos;s bills carry no GST.</p></>
+            : <TextField label="GSTIN" name="gstin" defaultValue={b?.gstin ?? ''} maxLength={15}
+                onBlur={(e) => { const s = stateFromGstin(e.target.value); if (s) setStateCode(s); }} />}
           <TextField label="PAN" name="pan" defaultValue={b?.pan ?? ''} />
           <TextField label="Contact person" name="contact_person" defaultValue={b?.contact_person ?? ''} />
           <TextField label="Phone" name="phone" defaultValue={b?.phone ?? ''} inputMode="tel" />
@@ -60,8 +64,8 @@ export function SettingsForm({ initial, logoUrl, signatureUrl }: { initial: Busi
 
       {b && (
         <div className="grid gap-4 sm:grid-cols-2">
-          <ImageUpload kind="logo" label="Logo" url={logoUrl} />
-          <ImageUpload kind="signature" label="Signature" url={signatureUrl} />
+          <ImageUpload shop={shop} kind="logo" label="Logo" url={logoUrl} />
+          <ImageUpload shop={shop} kind="signature" label="Signature" url={signatureUrl} />
         </div>
       )}
     </div>
@@ -81,7 +85,7 @@ function Group({ title, hint, children }: { title: string; hint?: string; childr
   );
 }
 
-function ImageUpload({ kind, label, url }: { kind: 'logo' | 'signature'; label: string; url?: string }) {
+function ImageUpload({ shop, kind, label, url }: { shop: number; kind: 'logo' | 'signature'; label: string; url?: string }) {
   const upload = useSave(uploadAsset);
   return (
     <form className="card space-y-3" onSubmit={(e) => { e.preventDefault(); upload.run(new FormData(e.currentTarget)); }}>
@@ -91,6 +95,7 @@ function ImageUpload({ kind, label, url }: { kind: 'logo' | 'signature'; label: 
         {url ? <img src={url} alt={label} className="max-h-24 object-contain" /> : <span className="text-sm text-muted-foreground">No {label.toLowerCase()} yet</span>}
       </div>
       <input type="hidden" name="kind" value={kind} />
+      <input type="hidden" name="shop" value={shop} />
       <input type="file" name="file" accept="image/png,image/jpeg" required className="block w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-primary/10 file:px-3 file:py-2 file:font-semibold file:text-primary" />
       <p className="text-sm text-muted-foreground">PNG or JPG, under 1 MB.{kind === 'signature' ? ' Sign on white paper and take a clear photo.' : ''}</p>
       <div className="flex flex-wrap items-center gap-3">

@@ -1,0 +1,86 @@
+import { randomUUID } from 'node:crypto';
+import { afterEach, beforeEach, expect, test } from 'vitest';
+import { type DB, newDb, ownerQuery } from './db';
+
+let db: DB;
+let party: string;
+let item: string;
+
+beforeEach(async () => {
+  db = await newDb();
+  await db.query(`insert into business_settings (id, name, state_code, invoice_prefix) values (1, 'Shree Hari', '24', 'SHE')`);
+  await db.query(`insert into business_settings (id, name, state_code, invoice_prefix, gst_registered) values (2, 'H&D SMPS', '24', 'HD', false)`);
+  party = (await db.query<{ id: string }>(`insert into party (name, state_code, opening_balance_paise) values ('Patel', '24', 5000) returning id`)).rows[0].id;
+  item = (await db.query<{ id: string }>(`insert into item (name, kind, gst_rate) values ('SMPS 12V', 'product', 18) returning id`)).rows[0].id;
+});
+afterEach(async () => { await db.close(); });
+
+const line = (gst: number) => ({
+  item_id: item, description: 'SMPS 12V', hsn: '8504', qty: 1, unit: 'pcs', rate_paise: 10000, discount_pct: 0, gst_rate: gst,
+  taxable_paise: 10000, cgst_paise: gst ? 900 : 0, sgst_paise: gst ? 900 : 0, igst_paise: 0,
+});
+const save = async (shop: number, gst: number, id = randomUUID()) => {
+  const tax = gst ? 900 : 0;
+  const header = {
+    shop_id: shop, date: '2026-12-03', party_id: party, place_of_supply: '24', inter_state: false, freight_paise: 0, packing_paise: 0,
+    bill_discount_paise: 0, taxable_paise: 10000, cgst_paise: tax, sgst_paise: tax, igst_paise: 0, round_off_paise: 0,
+    total_paise: 10000 + 2 * tax, notes: null,
+  };
+  return (await ownerQuery<{ id: string; doc_no: string }>(db, 'select * from save_invoice($1, $2, $3)', [id, header, JSON.stringify([line(gst)])]))[0];
+};
+const shopBalances = async () =>
+  Object.fromEntries((await ownerQuery<{ shop_id: number; b: string }>(db, 'select shop_id, balance_paise b from party_shop_balance where party_id = $1', [party]))
+    .map((r) => [r.shop_id, Number(r.b)]));
+
+test('each shop numbers its own invoices', async () => {
+  expect((await save(1, 18)).doc_no).toBe('SHE/2026-27/0001');
+  expect((await save(2, 0)).doc_no).toBe('HD/2026-27/0001');
+  expect((await save(1, 18)).doc_no).toBe('SHE/2026-27/0002');
+  expect((await save(2, 0)).doc_no).toBe('HD/2026-27/0002');
+});
+
+test('the shop without GSTIN cannot bill GST', async () => {
+  await expect(save(2, 18)).rejects.toThrow(/no GSTIN/);
+});
+
+test('an invoice cannot move to the other shop', async () => {
+  const id = randomUUID();
+  await save(1, 0, id);
+  await expect(save(2, 0, id)).rejects.toThrow(/other shop/);
+});
+
+test('balances are kept per shop; the opening balance sits with shop 1; the total still adds up', async () => {
+  await save(1, 18); // 11,800
+  await save(2, 0); // 10,000
+  await ownerQuery(db, `insert into payment (party_id, shop_id, date, direction, mode, amount_paise) values ($1, 2, '2026-12-03', 'in', 'cash', 4000)`, [party]);
+  expect(await shopBalances()).toEqual({ 1: 5000 + 11800, 2: 6000 });
+  const [total] = await ownerQuery<{ b: string }>(db, 'select balance_paise b from party_balance where party_id = $1', [party]);
+  expect(Number(total.b)).toBe(5000 + 11800 + 6000);
+});
+
+test('dashboard splits sales and dues by shop', async () => {
+  await save(1, 18);
+  await save(2, 0);
+  const [{ s }] = await ownerQuery<{ s: { month_sales_paise: number; by_shop: { shop_id: number; month_sales_paise: number; to_receive_paise: number }[] } }>(
+    db, `select dashboard_summary('2026-12-03') s`);
+  expect(s.month_sales_paise).toBe(21800);
+  expect(s.by_shop.map((b) => [b.shop_id, b.month_sales_paise, b.to_receive_paise])).toEqual([[1, 11800, 16800], [2, 10000, 10000]]);
+});
+
+test('a party transfer belongs to the chosen shop', async () => {
+  const other = (await db.query<{ id: string }>(`insert into party (name, kind, state_code) values ('Navkar', 'supplier', '24') returning id`)).rows[0].id;
+  await ownerQuery(db, 'select save_transfer($1, $2, $3, $4, $5, $6, $7)', [randomUUID(), '2026-12-03', party, other, 1000, '', 2]);
+  expect(await shopBalances()).toEqual({ 1: 5000, 2: -1000 });
+});
+
+test('an invoice keeps its "print prices" choice and its parcels', async () => {
+  const id = randomUUID();
+  const header = {
+    shop_id: 1, date: '2026-12-03', party_id: party, place_of_supply: '24', inter_state: false, freight_paise: 0, packing_paise: 0,
+    bill_discount_paise: 0, taxable_paise: 10000, cgst_paise: 0, sgst_paise: 0, igst_paise: 0, round_off_paise: 0, total_paise: 10000,
+    notes: null, show_amounts: false, parcels: [[{ line: 1, qty: 1 }]],
+  };
+  await ownerQuery(db, 'select * from save_invoice($1, $2, $3)', [id, header, JSON.stringify([line(0)])]);
+  const [row] = await ownerQuery<{ show_amounts: boolean; parcels: unknown }>(db, 'select show_amounts, parcels from invoice where id = $1', [id]);
+  expect(row).toEqual({ show_amounts: false, parcels: [[{ line: 1, qty: 1 }]] });
+});

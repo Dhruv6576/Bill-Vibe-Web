@@ -6,13 +6,18 @@ import { monthEnd } from '@/lib/month';
 import { businessSchema, parse, uuid } from '@/lib/schemas';
 import { ownerSupabase } from '@/lib/supabase/server';
 
+const shopOf = (v: unknown) => (String(v) === '2' ? 2 : 1);
+
+/** Saves one shop's details (shop 1 = Shree Hari, 2 = H&D SMPS). */
 export async function saveBusiness(input: Record<string, string>) {
   return attempt(async () => {
+    const shop = shopOf(input.shop);
     const values = parse(businessSchema, input);
     const supabase = await ownerSupabase();
-    maybe(await supabase.from('business_settings').upsert({ id: 1, ...values }));
+    const { error } = await supabase.from('business_settings').upsert({ id: shop, ...values });
+    if (error) throw new Error(/prefix_uq/.test(error.message) ? 'The two shops need different invoice prefixes' : error.message);
     revalidatePath('/', 'layout');
-    return { id: '1' };
+    return { id: String(shop) };
   });
 }
 
@@ -23,18 +28,19 @@ export async function uploadAsset(form: FormData) {
   return attempt(async () => {
     const kind = form.get('kind');
     const file = form.get('file');
+    const shop = shopOf(form.get('shop'));
     if (kind !== 'logo' && kind !== 'signature') throw new Error('Unknown image type');
     if (!(file instanceof File) || file.size === 0) throw new Error('Choose an image');
     if (!TYPES[file.type]) throw new Error('Use a PNG or JPG image');
     if (file.size > MAX_BYTES) throw new Error('Image must be under 1 MB');
 
     const supabase = await ownerSupabase();
-    const exists = maybe(await supabase.from('business_settings').select('id').maybeSingle());
+    const exists = maybe(await supabase.from('business_settings').select('id').eq('id', shop).maybeSingle());
     if (!exists) throw new Error('Save business details first');
 
-    const path = `${kind}.${TYPES[file.type]}`;
+    const path = `${kind}${shop === 1 ? '' : `-${shop}`}.${TYPES[file.type]}`;
     must(await supabase.storage.from('assets').upload(path, file, { upsert: true, contentType: file.type }));
-    maybe(await supabase.from('business_settings').update({ [`${kind}_path`]: path }).eq('id', 1));
+    maybe(await supabase.from('business_settings').update({ [`${kind}_path`]: path }).eq('id', shop));
     revalidatePath('/settings');
     return { path };
   });

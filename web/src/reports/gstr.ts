@@ -4,11 +4,11 @@ import { stateName } from '@/lib/states';
 
 type Tax = { cgst_paise: number; sgst_paise: number; igst_paise: number };
 export type InvoiceRow = Tax & {
-  doc_no: string; date: string; party_name: string; party_gstin: string | null; place_of_supply: string; inter_state: boolean;
+  shop_id?: number; doc_no: string; date: string; party_name: string; party_gstin: string | null; place_of_supply: string; inter_state: boolean;
   status: 'active' | 'cancelled'; freight_paise: number; packing_paise: number; taxable_paise: number; total_paise: number;
   lines: (Tax & { hsn: string | null; description: string; unit: string; qty: number; gst_rate: number; taxable_paise: number })[];
 };
-export type PurchaseRow = Tax & { deleted: boolean; taxable_paise: number; lines: (Tax & { itc_eligible: boolean })[] };
+export type PurchaseRow = Tax & { shop_id?: number; deleted: boolean; taxable_paise: number; lines: (Tax & { itc_eligible: boolean })[] };
 export type Totals = { taxable: number; cgst: number; sgst: number; igst: number };
 
 const B2CL_LIMIT_PAISE = 1_00_000 * 100; // inter-state sale to unregistered buyer above Rs 1 lakh

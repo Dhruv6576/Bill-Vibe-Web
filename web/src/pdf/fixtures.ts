@@ -3,6 +3,7 @@ import type { Business } from '@/lib/types';
 
 // Sample data for PDF render tests.
 export const business: Business = {
+  id: 1, short_name: 'Test', gst_registered: true,
   name: 'Test Electronics', tagline: 'All Type SMPS Manufacturer', contact_person: 'Owner Name', address: 'Plot 1, GIDC', city: 'Rajkot', state_code: '24', pincode: '360001',
   gstin: '24AAPFU0939F1Z1', pan: null, phone: '9999999999', email: null, bank_name: 'SBI', account_name: 'Test Electronics',
   account_number: '123', ifsc: 'SBIN0000001', upi_id: 'test@sbi', logo_path: null, signature_path: null,

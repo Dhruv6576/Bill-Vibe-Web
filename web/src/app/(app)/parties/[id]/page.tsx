@@ -8,7 +8,8 @@ import { PageHeader } from '@/components/kit';
 import { maybe } from '@/lib/action';
 import { formatINR } from '@/lib/gst';
 import { formatDate } from '@/lib/month';
-import { getPartyLedger, type LedgerRow } from '@/lib/queries';
+import { getPartyLedger, getShops, type LedgerRow } from '@/lib/queries';
+import { ShopTag } from '@/components/Shop';
 import { stateName } from '@/lib/states';
 import { createServerSupabase } from '@/lib/supabase/server';
 import type { Party } from '@/lib/types';
@@ -45,7 +46,13 @@ export default async function PartyPage({ params, searchParams }: { params: Prom
   const party = maybe(await supabase.from('party').select('*').eq('id', id).maybeSingle()) as Party | null;
   if (!party) notFound();
   const opening = Number(party.opening_balance_paise);
-  const rows = await getPartyLedger(id, opening);
+  const [rows, shops, shopBal] = await Promise.all([
+    getPartyLedger(id, opening),
+    getShops(),
+    supabase.from('party_shop_balance').select('shop_id, balance_paise').eq('party_id', id).then((r) => (r.data ?? []) as { shop_id: number; balance_paise: number }[]),
+  ]);
+  const shopById = new Map(shops.map((s) => [s.id, s]));
+  const balanceIn = (shop: number) => Number(shopBal.find((b) => b.shop_id === shop)?.balance_paise ?? 0);
   const balance = rows.at(-1)?.balance ?? opening;
   const totalDebit = rows.reduce((s, r) => s + Number(r.debit_paise), 0);
   const totalCredit = rows.reduce((s, r) => s + Number(r.credit_paise), 0);
@@ -70,8 +77,17 @@ export default async function PartyPage({ params, searchParams }: { params: Prom
         </span>} />
 
       <section className={`rounded-2xl p-5 ${balance > 0 ? 'bg-receive-soft' : balance < 0 ? 'bg-pay-soft' : 'bg-card border border-border'}`}>
-        <div className="text-muted-foreground">Balance</div>
+        <div className="text-muted-foreground">Total balance, both shops</div>
         <p className="num mt-1 text-[1.9rem] leading-tight"><Balance paise={balance} /></p>
+        <div className="mt-3 grid gap-2 sm:grid-cols-2">
+          {shops.map((s) => (
+            <div key={s.id} className="flex items-center justify-between gap-2 rounded-xl bg-card/70 px-3 py-2">
+              <ShopTag shop={s} />
+              <span className="num font-semibold"><Balance paise={balanceIn(s.id)} /></span>
+            </div>
+          ))}
+        </div>
+        <p className="mt-2 text-xs text-muted-foreground">The opening balance counts under {shops[0]?.short_name || shops[0]?.name}.</p>
       </section>
 
       <div className="flex flex-wrap gap-2">
@@ -80,6 +96,10 @@ export default async function PartyPage({ params, searchParams }: { params: Prom
         <Link href={`/invoices/new?party=${id}`} className="btn"><ReceiptText aria-hidden />New invoice</Link>
         <SharePdfButton url={`/api/pdf/statement/${id}`} filename={`Statement-${party.name.replace(/[^\w-]+/g, '_')}.pdf`} label="Share statement" />
       </div>
+      <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+        The statement shows both shops. One shop only:
+        {shops.map((s) => <a key={s.id} href={`/api/pdf/statement/${id}?shop=${s.id}`} target="_blank" rel="noopener" className="hover:underline"><ShopTag shop={s} /></a>)}
+      </p>
 
       <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -120,6 +140,7 @@ export default async function PartyPage({ params, searchParams }: { params: Prom
                     <td className="whitespace-nowrap text-muted-foreground">{formatDate(r.date)}</td>
                     <td>
                       <Link href={look.href(r.source_id)} className="inline-flex items-center gap-2 hover:underline">
+                        <ShopTag shop={shopById.get(r.shop_id)} className="text-[0.68rem]" />
                         <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap ${look.tone}`}><Icon className="size-3.5" aria-hidden />{look.label}</span>
                         <span className="text-muted-foreground">{refOf(r)}</span>
                       </Link>

@@ -7,12 +7,14 @@ import { lastMonths, shortINR, sumByMonth, topWithOthers } from '@/lib/dashboard
 import { todayIST } from '@/lib/fy';
 import { formatINR } from '@/lib/gst';
 import { formatDate, monthRange } from '@/lib/month';
-import { getBusiness } from '@/lib/queries';
+import { getShops } from '@/lib/queries';
+import { shopLabel } from '@/components/Shop';
 import { createServerSupabase } from '@/lib/supabase/server';
 
 type Summary = {
   today_sales_paise: number; month_sales_paise: number; to_receive_paise: number; to_pay_paise: number;
   low_stock: { item_id: string; name: string; qty: number; unit: string }[];
+  by_shop: { shop_id: number; today_sales_paise: number; month_sales_paise: number; to_receive_paise: number; to_pay_paise: number }[];
 };
 type Inv = { id: string; doc_no: string; date: string; total_paise: number; status: string; party: { name: string } };
 
@@ -29,21 +31,25 @@ export default async function HomePage() {
   const { from: monthFrom, to: monthTo } = monthRange(today.slice(0, 7));
   const q = <T,>(p: PromiseLike<{ data: unknown; error: { message: string } | null }>) => Promise.resolve(p).then((r) => must(r as never) as T);
 
-  const [business, summary, invoices, purchases, lines, received, stock, items, balances, parties] = await Promise.all([
-    getBusiness(),
+  const [shops, summary, invoices, purchases, lines, received, stock, items, balances, parties] = await Promise.all([
+    getShops(),
     q<Summary>(supabase.rpc('dashboard_summary', { p_today: today })),
     q<Inv[]>(supabase.from('invoice').select('id, doc_no, date, total_paise, status, party:party_id(name)').gte('date', since).order('date', { ascending: false }).order('seq', { ascending: false })),
     q<{ date: string; total_paise: number }[]>(supabase.from('purchase').select('date, total_paise').is('deleted_at', null).gte('date', since)),
     q<{ item_id: string; description: string; taxable_paise: number }[]>(supabase.from('invoice_line')
       .select('item_id, description, taxable_paise, invoice:invoice_id!inner(date, status)')
       .gte('invoice.date', monthFrom).lt('invoice.date', monthTo).eq('invoice.status', 'active')),
-    q<{ amount_paise: number }[]>(supabase.from('payment').select('amount_paise').eq('direction', 'in').neq('mode', 'transfer').is('deleted_at', null).gte('date', monthFrom).lt('date', monthTo)),
+    q<{ amount_paise: number; shop_id: number }[]>(supabase.from('payment').select('amount_paise, shop_id').eq('direction', 'in').neq('mode', 'transfer').is('deleted_at', null).gte('date', monthFrom).lt('date', monthTo)),
     q<{ item_id: string; qty: number }[]>(supabase.from('item_stock').select('item_id, qty')),
     q<{ id: string; low_stock_qty: number }[]>(supabase.from('item').select('id, low_stock_qty').is('deleted_at', null)),
     q<{ party_id: string; balance_paise: number }[]>(supabase.from('party_balance').select('party_id, balance_paise').gt('balance_paise', 0).order('balance_paise', { ascending: false }).limit(5)),
     q<{ id: string; name: string; phone: string | null }[]>(supabase.from('party').select('id, name, phone').is('deleted_at', null)),
   ]);
+  const business = shops.find((s) => s.id === 1);
   if (!business) redirect('/settings');
+  // "Shree Hari ₹X, H&D ₹Y" under each money figure.
+  const split = (k: keyof Summary['by_shop'][number]) =>
+    shops.map((s) => `${shopLabel(s)} ${formatINR(Number(summary.by_shop.find((b) => b.shop_id === s.id)?.[k] ?? 0))}`).join(', ');
 
   // Sales vs purchases, last 6 months
   const active = invoices.filter((i) => i.status === 'active');
@@ -108,10 +114,10 @@ export default async function HomePage() {
       <section className="space-y-3">
         <SectionTitle title="Your money" sub="This month, and what is still open" />
         <KpiStrip items={[
-          { label: 'Sales this month', value: formatINR(Number(summary.month_sales_paise)), help: `Today ${formatINR(Number(summary.today_sales_paise))}`, tone: 'gold', href: '/invoices' },
-          { label: 'Received this month', value: formatINR(receivedMonth), help: 'Money that came in', tone: 'gain', href: '/payments' },
-          { label: 'To receive', value: formatINR(Number(summary.to_receive_paise)), help: 'Customers owe you', href: '/parties?kind=customer' },
-          { label: 'To pay', value: formatINR(Number(summary.to_pay_paise)), help: 'You owe suppliers', tone: 'loss', href: '/parties?kind=supplier' },
+          { label: 'Sales this month', value: formatINR(Number(summary.month_sales_paise)), help: `${split('month_sales_paise')}. Today ${formatINR(Number(summary.today_sales_paise))}`, tone: 'gold', href: '/invoices' },
+          { label: 'Received this month', value: formatINR(receivedMonth), help: shops.map((s) => `${shopLabel(s)} ${formatINR(received.filter((p) => p.shop_id === s.id).reduce((t, p) => t + Number(p.amount_paise), 0))}`).join(', '), tone: 'gain', href: '/payments' },
+          { label: 'To receive', value: formatINR(Number(summary.to_receive_paise)), help: split('to_receive_paise'), href: '/reminders' },
+          { label: 'To pay', value: formatINR(Number(summary.to_pay_paise)), help: split('to_pay_paise'), tone: 'loss', href: '/parties?kind=supplier' },
         ]} />
         <div className="grid gap-4 xl:grid-cols-12">
           <Panel className="xl:col-span-7" title="Sales and purchases" sub={<>Last 6 months, with GST. Sales total <b className="text-foreground">{shortINR(sixMonthSales)}</b></>}

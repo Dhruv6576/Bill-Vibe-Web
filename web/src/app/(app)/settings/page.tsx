@@ -1,22 +1,40 @@
 import { Archive, Download, History } from 'lucide-react';
 import Link from 'next/link';
 import { PageHeader } from '@/components/kit';
-import { getBusiness, signedAssetUrl } from '@/lib/queries';
+import { getShops, signedAssetUrl } from '@/lib/queries';
+import { ShopTag } from '@/components/Shop';
 import { createServerSupabase } from '@/lib/supabase/server';
 import { MonthLock } from './MonthLock';
 import { PinLock } from './PinLock';
 import { SettingsForm } from './SettingsForm';
 
 export default async function SettingsPage() {
-  const business = await getBusiness();
+  const shops = await getShops();
+  const business = shops.find((s) => s.id === 1) ?? null;
   const supabase = await createServerSupabase();
-  const [logoUrl, signatureUrl, { data: hasPin }] = await Promise.all([
-    signedAssetUrl(business?.logo_path), signedAssetUrl(business?.signature_path), supabase.rpc('has_pin'),
+  const [images, { data: hasPin }] = await Promise.all([
+    Promise.all([1, 2].map(async (id) => {
+      const s = shops.find((x) => x.id === id);
+      return { logo: await signedAssetUrl(s?.logo_path), signature: await signedAssetUrl(s?.signature_path) };
+    })),
+    supabase.rpc('has_pin'),
   ]);
   return (
     <div className="space-y-4">
       <PageHeader title="Settings" />
-      <SettingsForm initial={business} logoUrl={logoUrl} signatureUrl={signatureUrl} />
+      {[1, 2].map((id) => {
+        const s = shops.find((x) => x.id === id) ?? null;
+        return (
+          <details key={id} open={id === 1} className="group space-y-4">
+            <summary className="card flex cursor-pointer list-none items-center gap-3">
+              <ShopTag shop={s ?? undefined} />
+              <span className="min-w-0 flex-1 font-semibold">{s?.name ?? (id === 1 ? 'Main shop' : 'Second shop')}</span>
+              <span className="text-sm text-muted-foreground">{s?.gst_registered === false ? 'No GST' : 'GST'}, prefix {s?.invoice_prefix}</span>
+            </summary>
+            <div className="mt-4"><SettingsForm shop={id} initial={s} logoUrl={images[id - 1].logo} signatureUrl={images[id - 1].signature} /></div>
+          </details>
+        );
+      })}
       <PinLock hasPin={!!hasPin} />
       {business && <MonthLock lockedUntil={business.locked_until} />}
       <section className="card space-y-3">

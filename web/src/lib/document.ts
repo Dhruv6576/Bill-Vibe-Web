@@ -2,6 +2,7 @@
 // totals from the browser are never trusted.
 import { z } from 'zod';
 import { calcDocument, GST_RATES, type GstRate } from './gst';
+import { parcelProblem } from './parcels';
 import { isoDate, optText, quantity, rupees, stateCode } from './schemas';
 
 const gstRate = z.coerce.number().refine((n): n is GstRate => (GST_RATES as number[]).includes(n), 'Choose a GST rate');
@@ -29,10 +30,20 @@ export const docInputSchema = z.object({
   bill_discount: rupees,
   notes: optText,
   supplier_bill_no: optText,
+  /** 1 = Shree Hari (GST), 2 = H&D SMPS (no GST). */
+  shop_id: z.coerce.number().int().refine((n) => n === 1 || n === 2, 'Choose a shop').default(1),
+  /** false = print the invoice without rates and amounts. */
+  show_amounts: z.boolean().default(true),
+  parcels: z.array(z.array(z.object({ line: z.number().int().min(1), qty: z.number().positive() }))).nullish().transform((v) => (v?.length ? v : null)),
+}).refine((d) => !d.parcels || !parcelProblem(d.lines.map((l) => l.qty), d.parcels), {
+  error: (iss) => { const d = iss.input as DocInputRaw; return `Parcels: ${parcelProblem(d.lines.map((l) => Number(l.qty)), d.parcels!)}`; },
 });
+type DocInputRaw = { lines: { qty: unknown }[]; parcels: { line: number; qty: number }[][] };
 export type DocInput = z.output<typeof docInputSchema>;
 
-export function buildDocPayload(input: DocInput, businessStateCode: string) {
+/** `noGst`: the shop has no GSTIN, so every line is billed at 0% whatever the item says. */
+export function buildDocPayload(input: DocInput, businessStateCode: string, noGst = false) {
+  if (noGst) input = { ...input, lines: input.lines.map((l) => ({ ...l, gst_rate: 0 })) };
   const interState = input.place_of_supply !== businessStateCode;
   const calc = calcDocument({
     lines: input.lines.map((l) => ({ qty: l.qty, ratePaise: l.rate, discountPct: l.discount_pct, gstRate: l.gst_rate as GstRate })),
@@ -58,6 +69,9 @@ export function buildDocPayload(input: DocInput, businessStateCode: string) {
     round_off_paise: calc.roundOffPaise,
     total_paise: calc.totalPaise,
     notes: input.notes,
+    shop_id: input.shop_id,
+    show_amounts: input.show_amounts,
+    parcels: input.parcels,
   };
   const lines = input.lines.map((l, i) => ({
     item_id: l.item_id,

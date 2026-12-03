@@ -6,7 +6,8 @@ import { type LedgerLite, unpaidByParty } from '@/lib/allocation';
 import { formatINR } from '@/lib/gst';
 import { todayIST } from '@/lib/fy';
 import { formatDate } from '@/lib/month';
-import { getBusiness } from '@/lib/queries';
+import { getBusiness, getShops } from '@/lib/queries';
+import { ShopTag } from '@/components/Shop';
 import { reminderMessage, waLink } from '@/lib/receipt';
 import { createServerSupabase } from '@/lib/supabase/server';
 
@@ -15,12 +16,18 @@ const DAY = 86_400_000;
 /** Everyone who owes money, biggest first, with a one-tap WhatsApp reminder. */
 export default async function RemindersPage() {
   const supabase = await createServerSupabase();
-  const [business, balances, parties, ledger] = await Promise.all([
+  const [business, shops, shopBalances, parties, ledger] = await Promise.all([
     getBusiness(),
-    supabase.from('party_balance').select('party_id, balance_paise').gt('balance_paise', 0).then((r) => must(r) as { party_id: string; balance_paise: number }[]),
+    getShops(),
+    // Each shop's book on its own: an advance with one shop does not hide what is owed to the other.
+    supabase.from('party_shop_balance').select('party_id, shop_id, balance_paise').gt('balance_paise', 0).then((r) => must(r) as { party_id: string; shop_id: number; balance_paise: number }[]),
     supabase.from('party').select('id, name, phone').is('deleted_at', null).then((r) => must(r) as { id: string; name: string; phone: string | null }[]),
-    supabase.from('party_ledger').select('party_id, kind, source_id, date, created_at, debit_paise, credit_paise').then((r) => must(r) as (LedgerLite & { party_id: string })[]),
+    supabase.from('party_ledger').select('party_id, shop_id, kind, source_id, date, created_at, debit_paise, credit_paise').then((r) => must(r) as (LedgerLite & { party_id: string })[]),
   ]);
+  const shopById = new Map(shops.map((s) => [s.id, s]));
+  const perParty = new Map<string, { shop_id: number; due: number }[]>();
+  for (const b of shopBalances) perParty.set(b.party_id, [...(perParty.get(b.party_id) ?? []), { shop_id: b.shop_id, due: Number(b.balance_paise) }].sort((x, y) => x.shop_id - y.shop_id));
+  const balances = [...perParty].map(([party_id, list]) => ({ party_id, balance_paise: list.reduce((t, x) => t + x.due, 0), list }));
   const byId = new Map(parties.map((p) => [p.id, p]));
   const unpaid = unpaidByParty(ledger);
   const today = Date.parse(todayIST());
@@ -34,8 +41,9 @@ export default async function RemindersPage() {
       const wa = waLink(p.phone, reminderMessage({
         party: p.name, duePaise: due, bills: u?.bills ?? 0, oldest: u?.oldest ?? null, upiId: business?.upi_id,
         business: { name: business?.name ?? '', phone: business?.phone ?? null },
+        byShop: b.list.map((x) => ({ name: shopById.get(x.shop_id)?.name ?? '', duePaise: x.due })),
       }));
-      return { p, due, u, days, wa };
+      return { p, due, u, days, wa, list: b.list };
     })
     .sort((a, b) => b.due - a.due);
   const total = rows.reduce((s, r) => s + r.due, 0);
@@ -53,7 +61,7 @@ export default async function RemindersPage() {
         <Empty>Nobody owes you money right now.</Empty>
       ) : (
         <div className="rows">
-          {rows.map(({ p, due, u, days, wa }) => (
+          {rows.map(({ p, due, u, days, wa, list }) => (
             <div key={p.id} className="row">
               <Link href={`/parties/${p.id}`} className="flex min-w-0 flex-1 items-center gap-3">
                 <span className="min-w-0 flex-1">
@@ -65,7 +73,12 @@ export default async function RemindersPage() {
                     )}
                   </Meta>
                 </span>
-                <span className="num font-semibold whitespace-nowrap text-receive">{formatINR(due)}</span>
+                <span className="text-right">
+                  <span className="num block font-semibold whitespace-nowrap text-receive">{formatINR(due)}</span>
+                  <span className="flex flex-wrap justify-end gap-1">
+                    {list.map((x) => <span key={x.shop_id} className="inline-flex items-center gap-1 text-xs text-muted-foreground"><ShopTag shop={shopById.get(x.shop_id)} className="!px-1.5 !py-0 text-[0.68rem]" /><span className="num">{formatINR(x.due)}</span></span>)}
+                  </span>
+                </span>
                 <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden />
               </Link>
               {wa ? (

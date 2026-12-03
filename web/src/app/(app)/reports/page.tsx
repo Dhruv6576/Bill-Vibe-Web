@@ -5,6 +5,7 @@ import { formatINR } from '@/lib/gst';
 import { monthLabel, safeMonth } from '@/lib/month';
 import { loadReportData } from '@/reports/data';
 import { gstr3b } from '@/reports/gstr';
+import { gstOnly } from '@/reports/sheets';
 
 const DOWNLOADS = [
   ['all', 'CA pack (everything, one file)'],
@@ -19,8 +20,11 @@ const DOWNLOADS = [
 export default async function ReportsPage({ searchParams }: { searchParams: Promise<{ month?: string }> }) {
   const month = safeMonth((await searchParams).month, todayIST().slice(0, 7));
   const data = await loadReportData(month);
-  const g = gstr3b(data.invoices, data.purchases);
+  const gd = gstOnly(data);
+  const g = gstr3b(gd.invoices, gd.purchases);
   const sales = data.invoices.filter((i) => i.status === 'active').reduce((s, i) => s + Number(i.total_paise), 0);
+  const salesBy = (data.shops ?? []).map((s) => ({ ...s, total: data.invoices.filter((i) => i.status === 'active' && (i.shop_id ?? 1) === s.id).reduce((t, i) => t + Number(i.total_paise), 0) }));
+  const gstNames = (data.shops ?? []).filter((s) => s.gst_registered).map((s) => s.name).join(', ');
   const purchases = data.purchases.filter((p) => !p.deleted).reduce((s, p) => s + Number(p.total_paise), 0);
   const expenses = data.expenses.reduce((s, e) => s + Number(e.amount_paise), 0);
   const tax = (t: typeof g.net) => t.cgst + t.sgst + t.igst;
@@ -31,13 +35,17 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       <MonthNav month={month} path="/reports" />
 
       <section className="grid gap-3 sm:grid-cols-3">
-        <Stat label="Sales (with GST)">{formatINR(sales)}</Stat>
+        <Stat label="Sales, both shops">
+          {formatINR(sales)}
+          <span className="mt-1 block text-xs font-normal text-muted-foreground">{salesBy.map((s) => `${s.name} ${formatINR(s.total)}`).join(', ')}</span>
+        </Stat>
         <Stat label="Purchases (with GST)">{formatINR(purchases)}</Stat>
         <Stat label="Expenses">{formatINR(expenses)}</Stat>
       </section>
 
       <section className="space-y-3">
         <h2 className="section-title">GST for {monthLabel(month)}</h2>
+        <p className="text-sm text-muted-foreground">Only {gstNames || 'the GST shop'}. The shop without GSTIN is left out of GST returns.</p>
         <div className="grid gap-3 sm:grid-cols-3">
           <Stat label="GST on sales">{formatINR(tax(g.outward))}</Stat>
           <Stat label="GST credit (ITC)">{formatINR(tax(g.itc))}</Stat>

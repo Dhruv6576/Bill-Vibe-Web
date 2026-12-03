@@ -19,9 +19,13 @@ export function InvoicePaper({ doc, business: b, logoUrl, signatureUrl, upiQr, d
   const n = (v: number) => Number(v);
   const cancelled = doc.status === 'cancelled';
   const rows = taxByRate(doc, doc.lines);
+  const cols = 4 + (doc.show_amounts !== false ? (b.gst_registered !== false ? 5 : 3) : 0);
   const units = new Set(doc.lines.map((l) => l.unit));
   const totalQty = doc.lines.reduce((t, l) => t + n(l.qty), 0);
   const place = [b.city, b.pincode && `- ${b.pincode}`].filter(Boolean).join(' ');
+  const gst = b.gst_registered !== false;
+  const money = doc.show_amounts !== false;
+  const title = `${gst ? 'TAX INVOICE' : 'INVOICE'}${cancelled ? ' (CANCELLED)' : ''}`;
 
   return (
     <div className="relative mx-auto w-[794px] min-h-[1123px] bg-white px-[42px] pt-[40px] pb-[60px] text-[11.5px] leading-[1.45] text-[#1f1b16] shadow-[0_30px_70px_-30px_rgba(0,0,0,.6)]"
@@ -38,7 +42,7 @@ export function InvoicePaper({ doc, business: b, logoUrl, signatureUrl, upiQr, d
           <div className="text-[#6b645a]">{[place, `${stateName(b.state_code)} (${b.state_code})`].filter(Boolean).join(', ')}</div>
         </div>
         <div className="w-[270px]">
-          <div className="text-right text-[19px] font-bold tracking-[0.12em]">{cancelled ? 'TAX INVOICE (CANCELLED)' : 'TAX INVOICE'}</div>
+          <div className="text-right text-[19px] font-bold tracking-[0.12em]">{title}</div>
           <div className="mt-0.5 text-right text-[10px] text-[#6b645a]">Original for recipient</div>
           <div className="mt-2 border-l-[3px] border-[#b8862b] pl-3">
             {b.gstin && <Field label="GSTIN" value={b.gstin} strong />}
@@ -70,7 +74,7 @@ export function InvoicePaper({ doc, business: b, logoUrl, signatureUrl, upiQr, d
           <Field label="Invoice no." value={doc.doc_no || (draft ? 'Given on save' : '')} strong />
           <Field label="Date" value={pdfDate(doc.date)} />
           <Field label="Place of supply" value={doc.place_of_supply ? `${stateName(doc.place_of_supply)} (${doc.place_of_supply})` : '—'} />
-          <Field label="Tax" value={doc.inter_state ? 'IGST' : 'CGST + SGST'} />
+          {gst && money && <Field label="Tax" value={doc.inter_state ? 'IGST' : 'CGST + SGST'} />}
         </div>
       </div>
 
@@ -78,14 +82,16 @@ export function InvoicePaper({ doc, business: b, logoUrl, signatureUrl, upiQr, d
       <table className="w-full border-collapse">
         <thead>
           <tr className="border-y-[1.2px] border-[#1f1b16] bg-[#f7efdf] text-left font-semibold">
-            <th className="w-[4%] px-1 py-1.5">#</th><th className="w-[29%] px-1">Description of goods</th><th className="w-[9%] px-1">HSN</th>
-            <th className="w-[9%] px-1 text-right">Qty</th><th className="w-[11%] px-1 text-right">Rate</th><th className="w-[6%] px-1 text-right">Disc%</th>
-            <th className="w-[13%] px-1 text-right">Taxable value</th><th className="w-[6%] px-1 text-right">GST</th><th className="w-[13%] px-1 text-right">Amount</th>
+            <th className="w-[4%] px-1 py-1.5">#</th><th className="px-1">Description of goods</th><th className="w-[9%] px-1">HSN</th>
+            <th className="w-[9%] px-1 text-right">Qty</th>
+            {money && <><th className="w-[11%] px-1 text-right">Rate</th><th className="w-[6%] px-1 text-right">Disc%</th></>}
+            {money && gst && <><th className="w-[13%] px-1 text-right">Taxable value</th><th className="w-[6%] px-1 text-right">GST</th></>}
+            {money && <th className="w-[13%] px-1 text-right">Amount</th>}
           </tr>
         </thead>
         <tbody>
           {doc.lines.length === 0 && (
-            <tr><td colSpan={9} className="py-6 text-center text-[#9a9387] italic">Add items to see them here</td></tr>
+            <tr><td colSpan={cols} className="py-6 text-center text-[#9a9387] italic">Add items to see them here</td></tr>
           )}
           {doc.lines.map((l, i) => (
             <tr key={i} className="border-b border-[#d9d2c5]">
@@ -93,25 +99,43 @@ export function InvoicePaper({ doc, business: b, logoUrl, signatureUrl, upiQr, d
               <td className="px-1 font-semibold">{l.description}</td>
               <td className="px-1">{l.hsn ?? ''}</td>
               <td className="px-1 text-right">{n(l.qty)} {l.unit}</td>
-              <td className="px-1 text-right">{amt(n(l.rate_paise))}</td>
-              <td className="px-1 text-right">{n(l.discount_pct) ? n(l.discount_pct) : ''}</td>
-              <td className="px-1 text-right">{amt(n(l.taxable_paise))}</td>
-              <td className="px-1 text-right">{l.gst_rate}%</td>
-              <td className="px-1 text-right font-semibold">{amt(n(l.taxable_paise) + n(l.cgst_paise) + n(l.sgst_paise) + n(l.igst_paise))}</td>
+              {money && <><td className="px-1 text-right">{amt(n(l.rate_paise))}</td>
+              <td className="px-1 text-right">{n(l.discount_pct) ? n(l.discount_pct) : ''}</td></>}
+              {money && gst && <><td className="px-1 text-right">{amt(n(l.taxable_paise))}</td>
+              <td className="px-1 text-right">{l.gst_rate}%</td></>}
+              {money && <td className="px-1 text-right font-semibold">{amt(n(l.taxable_paise) + n(l.cgst_paise) + n(l.sgst_paise) + n(l.igst_paise))}</td>}
             </tr>
           ))}
           <tr className="border-b-[1.2px] border-[#1f1b16] font-semibold">
             <td /><td className="px-1 py-1.5">{doc.lines.length} {doc.lines.length === 1 ? 'item' : 'items'}</td><td />
-            <td className="px-1 text-right">{units.size === 1 ? `${totalQty} ${[...units][0]}` : ''}</td><td colSpan={5} />
+            <td className="px-1 text-right">{units.size === 1 ? `${totalQty} ${[...units][0]}` : ''}</td>{cols > 4 && <td colSpan={cols - 4} />}
           </tr>
         </tbody>
       </table>
 
+      {doc.parcels && doc.parcels.length > 0 && (
+        <div className="mt-3">
+          <div className="text-[9.5px] tracking-wide text-[#6b645a]">PACKING: {doc.parcels.length} {doc.parcels.length === 1 ? 'PARCEL' : 'PARCELS'}</div>
+          <table className="w-full">
+            <tbody>
+              {doc.parcels.map((p, i) => (
+                <tr key={i} className="border-b border-[#d9d2c5] align-top">
+                  <td className="w-[14%] py-0.5 font-semibold">Parcel {i + 1}</td>
+                  <td>{p.map((e) => { const l = doc.lines[e.line - 1]; return l ? `${l.description} × ${e.qty} ${l.unit}` : ''; }).filter(Boolean).join(',  ')}</td>
+                  <td className="w-[14%] text-right">{p.reduce((s, e) => s + e.qty, 0)} pcs</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
       {/* Words + tax summary | totals */}
-      <div className="mt-3 flex gap-5">
+      {money && <div className="mt-3 flex gap-5">
         <div className="min-w-0 flex-1">
           <div className="text-[9.5px] tracking-wide text-[#6b645a]">AMOUNT IN WORDS</div>
           <div className="mb-3 font-semibold">{amountInWords(n(doc.total_paise))}</div>
+          {gst && <>
           <div className="text-[9.5px] tracking-wide text-[#6b645a]">TAX SUMMARY</div>
           <table className="w-full">
             <thead><tr className="border-b border-[#1f1b16] font-semibold">
@@ -129,20 +153,21 @@ export function InvoicePaper({ doc, business: b, logoUrl, signatureUrl, upiQr, d
               ))}
             </tbody>
           </table>
+          </>}
         </div>
         <div className="w-[270px]">
           {n(doc.freight_paise) > 0 && <Field label="Freight" value={amt(n(doc.freight_paise))} />}
           {n(doc.packing_paise) > 0 && <Field label="Packing" value={amt(n(doc.packing_paise))} />}
           {n(doc.bill_discount_paise) > 0 && <Field label="Discount" value={`-${amt(n(doc.bill_discount_paise))}`} />}
-          <Field label="Taxable value" value={amt(n(doc.taxable_paise))} />
-          {doc.inter_state ? <Field label="IGST" value={amt(n(doc.igst_paise))} />
+          <Field label={gst ? 'Taxable value' : 'Sub total'} value={amt(n(doc.taxable_paise))} />
+          {!gst ? null : doc.inter_state ? <Field label="IGST" value={amt(n(doc.igst_paise))} />
             : <><Field label="CGST" value={amt(n(doc.cgst_paise))} /><Field label="SGST" value={amt(n(doc.sgst_paise))} /></>}
           {n(doc.round_off_paise) !== 0 && <Field label="Round off" value={amt(n(doc.round_off_paise))} />}
           <div className="mt-1.5 flex items-center justify-between bg-[#1f1b16] px-3 py-2 text-white">
             <span className="text-[14px] font-bold">Total</span><span className="text-[17px] font-bold">{formatINR(n(doc.total_paise))}</span>
           </div>
         </div>
-      </div>
+      </div>}
 
       {doc.notes && <div className="mt-3"><div className="text-[9.5px] tracking-wide text-[#6b645a]">NOTE</div><div>{doc.notes}</div></div>}
 
@@ -165,7 +190,7 @@ export function InvoicePaper({ doc, business: b, logoUrl, signatureUrl, upiQr, d
             </div>
           )}
         </div>
-        {upiQr && (
+        {upiQr && money && (
           <div className="w-[120px] text-center">
             <img src={upiQr} alt="UPI payment QR code" className="mx-auto size-[104px]" />
             <div className="text-[9.5px] text-[#6b645a]">Scan to pay {formatINR(n(doc.total_paise))} by UPI</div>

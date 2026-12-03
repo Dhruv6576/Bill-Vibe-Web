@@ -1,12 +1,24 @@
 // Read helpers for server components. RLS decides what the user may see.
+import { cache } from 'react';
 import { maybe, must } from './action';
 import { withRunningBalance } from './register';
 import { createServerSupabase } from './supabase/server';
+import type { Parcels } from './parcels';
 import type { Business, Item, Party } from './types';
 
+/** Shop 1 (Shree Hari, GST). Holds the month lock. */
 export async function getBusiness(): Promise<Business | null> {
+  return (await getShops()).find((s) => s.id === 1) ?? null;
+}
+
+/** Both shops: 1 = Shree Hari (GST), 2 = H&D SMPS (no GST). Cached for one request. */
+export const getShops = cache(async (): Promise<Business[]> => {
   const supabase = await createServerSupabase();
-  return maybe(await supabase.from('business_settings').select('*').maybeSingle()) as Business | null;
+  return must(await supabase.from('business_settings').select('*').order('id')) as Business[];
+});
+
+export async function getShop(id: number | null | undefined): Promise<Business | null> {
+  return (await getShops()).find((s) => s.id === (id ?? 1)) ?? null;
 }
 
 export async function signedAssetUrl(path: string | null | undefined): Promise<string | undefined> {
@@ -17,7 +29,7 @@ export async function signedAssetUrl(path: string | null | undefined): Promise<s
 }
 
 export type LedgerRow = {
-  date: string; kind: 'invoice' | 'purchase' | 'payment_in' | 'payment_out'; source_id: string; ref: string;
+  date: string; kind: 'invoice' | 'purchase' | 'payment_in' | 'payment_out'; source_id: string; ref: string; shop_id: number;
   debit_paise: number; credit_paise: number; created_at: string; balance: number;
 };
 
@@ -35,15 +47,15 @@ export type ItemWithStock = Item & { stock: number };
 /** Everything the invoice/purchase form needs. */
 export async function getDocFormData(mode: 'invoice' | 'purchase') {
   const supabase = await createServerSupabase();
-  const [business, parties, items, stock] = await Promise.all([
-    getBusiness(),
+  const [shops, parties, items, stock] = await Promise.all([
+    getShops(),
     supabase.from('party').select('*').is('deleted_at', null).in('kind', [mode === 'invoice' ? 'customer' : 'supplier', 'both']).order('name')
       .then((r) => must(r) as Party[]),
     supabase.from('item').select('*').is('deleted_at', null).order('name').then((r) => must(r) as Item[]),
     supabase.from('item_stock').select('item_id, qty').then((r) => must(r) as { item_id: string; qty: number }[]),
   ]);
   const qty = new Map(stock.map((s) => [s.item_id, Number(s.qty)]));
-  return { business, parties, items: items.map((i): ItemWithStock => ({ ...i, stock: qty.get(i.id) ?? 0 })), lastRates: await getLastRates(mode) };
+  return { business: shops.find((s) => s.id === 1) ?? null, shops, parties, items: items.map((i): ItemWithStock => ({ ...i, stock: qty.get(i.id) ?? 0 })), lastRates: await getLastRates(mode) };
 }
 
 /** Last rate given to each party for each item, keyed "partyId:itemId" (party price list). */
@@ -69,10 +81,11 @@ export type DocLineRow = {
   itc_eligible?: boolean;
 };
 export type DocRow = {
-  id: string; date: string; party_id: string; inter_state: boolean; place_of_supply?: string; doc_no?: string;
+  id: string; shop_id?: number; date: string; party_id: string; inter_state: boolean; place_of_supply?: string; doc_no?: string;
   supplier_bill_no?: string | null; status?: 'active' | 'cancelled'; deleted_at?: string | null;
   freight_paise: number; packing_paise: number; bill_discount_paise: number; taxable_paise: number;
   cgst_paise: number; sgst_paise: number; igst_paise: number; round_off_paise: number; total_paise: number; notes: string | null;
+  show_amounts?: boolean; parcels?: Parcels | null;
   party: Party; lines: DocLineRow[];
 };
 

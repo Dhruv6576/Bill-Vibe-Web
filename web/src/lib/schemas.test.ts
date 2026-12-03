@@ -76,7 +76,7 @@ describe('partySchema', () => {
   });
 });
 
-import { expenseSchema, paymentSchema } from './schemas';
+import { expenseSchema, paymentSchema, paymentSplitSchema } from './schemas';
 
 describe('paymentSchema', () => {
   const pay = { id: '1c6f7a2e-3b4d-4e5f-8a9b-0c1d2e3f4a5b', party_id: '9b0f6a8e-2c1d-4c55-9a51-6f4f0a1b2c3d', date: '2026-11-30', direction: 'in', mode: 'upi', amount: '2,000', reference: '' };
@@ -98,5 +98,19 @@ describe('expenseSchema', () => {
     expect(parse(expenseSchema, e).amount_paise).toBe(150000);
     expect(() => parse(expenseSchema, { ...e, category: ' ' })).toThrow('Category is required');
     expect(() => parse(expenseSchema, { ...e, amount: '' })).toThrow('Amount must be more than 0');
+  });
+});
+
+describe('paymentSplitSchema', () => {
+  const base = { id: '1c6f7a2e-3b4d-4e5f-8a9b-0c1d2e3f4a5b', id2: '3e8b9c4a-5d6f-4a7b-8c9d-0e1f2a3b4c5d', party_id: '2d7a8b3f-4c5e-4f6a-9b0c-1d2e3f4a5b6c',
+    date: '2026-12-03', direction: 'in', mode: 'cash', reference: '', invoice_id: '', purchase_id: '' };
+  test('one row per shop with money; the second row gets id2', () => {
+    const rows = parse(paymentSplitSchema, { ...base, amount_1: '800', amount_2: '200' });
+    expect(rows.map((r) => [r.id, r.shop_id, r.amount_paise])).toEqual([[base.id, 1, 80000], [base.id2, 2, 20000]]);
+    const one = parse(paymentSplitSchema, { ...base, amount_1: '', amount_2: '500' });
+    expect(one.map((r) => [r.id, r.shop_id, r.amount_paise])).toEqual([[base.id, 2, 50000]]);
+  });
+  test('nothing entered is refused', () => {
+    expect(() => parse(paymentSplitSchema, { ...base, amount_1: '', amount_2: '0' })).toThrow('Amount must be more than 0');
   });
 });

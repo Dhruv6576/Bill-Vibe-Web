@@ -11,7 +11,8 @@ import { must } from '@/lib/action';
 import { allocateParty, type LedgerLite } from '@/lib/allocation';
 import { formatINR } from '@/lib/gst';
 import { formatDate } from '@/lib/month';
-import { getBusiness, getDocument, signedAssetUrl } from '@/lib/queries';
+import { getDocument, getShop, signedAssetUrl } from '@/lib/queries';
+import { ShopTag } from '@/components/Shop';
 import { createServerSupabase } from '@/lib/supabase/server';
 import { invoiceMessage, waLink } from '@/lib/receipt';
 import { upiUri } from '@/lib/upi';
@@ -25,12 +26,14 @@ const PILL: Record<string, [string, string]> = {
 export default async function InvoicePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const supabase = await createServerSupabase();
-  const [doc, business] = await Promise.all([getDocument('invoice', id), getBusiness()]);
+  const doc = await getDocument('invoice', id);
+  const business = doc && await getShop(doc.shop_id);
   if (!doc || !business) notFound();
 
+  // This shop's book only: payments to the other shop do not settle this invoice.
   const [ledger, balance, logoUrl, signatureUrl] = await Promise.all([
-    supabase.from('party_ledger').select('kind, source_id, date, created_at, debit_paise, credit_paise').eq('party_id', doc.party_id).then((r) => must(r) as LedgerLite[]),
-    supabase.from('party_balance').select('balance_paise').eq('party_id', doc.party_id).maybeSingle().then((r) => r.data as { balance_paise: number } | null),
+    supabase.from('party_ledger').select('kind, source_id, date, created_at, debit_paise, credit_paise').eq('party_id', doc.party_id).eq('shop_id', business.id).then((r) => must(r) as LedgerLite[]),
+    supabase.from('party_shop_balance').select('balance_paise').eq('party_id', doc.party_id).eq('shop_id', business.id).maybeSingle().then((r) => r.data as { balance_paise: number } | null),
     signedAssetUrl(business.logo_path),
     signedAssetUrl(business.signature_path),
   ]);
@@ -38,7 +41,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
   const alloc = allocateParty(ledger).get(id) ?? { paid: 0, due: Number(doc.total_paise), status: 'unpaid' as const };
   const status = cancelled ? 'cancelled' : alloc.status;
   const total = Number(doc.total_paise);
-  const upiQr = business.upi_id && !cancelled && alloc.due > 0
+  const upiQr = business.upi_id && !cancelled && alloc.due > 0 && doc.show_amounts !== false
     ? await QRCode.toDataURL(upiUri({ upiId: business.upi_id, payeeName: business.name, amountPaise: total, note: doc.doc_no }), { margin: 1 })
     : undefined;
   const pdf = `/api/pdf/invoice/${id}`;
@@ -48,7 +51,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
   return (
     <div className="space-y-4">
       <PageHeader back={{ href: '/invoices', label: 'Invoices' }} title={<>Invoice <span className="font-mono">{doc.doc_no}</span></>}
-        sub={<span className="flex flex-wrap items-center gap-2">{formatDate(doc.date)}<span className={`chip ${PILL[status][1]}`}>{PILL[status][0]}</span></span>} />
+        sub={<span className="flex flex-wrap items-center gap-2"><ShopTag shop={business} />{formatDate(doc.date)}{doc.show_amounts === false && <span className="chip bg-hover-2 text-muted-foreground">Printed without prices</span>}<span className={`chip ${PILL[status][1]}`}>{PILL[status][0]}</span></span>} />
 
       <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
         {/* The invoice paper */}
@@ -79,7 +82,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
                 <a href={pdf} target="_blank" rel="noopener" className="btn"><Printer />Print</a>
               </div>
               {!cancelled && alloc.due > 0 && (
-                <Link href={`/payments?new=1&party=${doc.party_id}&direction=in&invoice=${id}`} className="btn btn-gold font-semibold"><ArrowDownLeft />Receive payment</Link>
+                <Link href={`/payments?new=1&party=${doc.party_id}&direction=in&invoice=${id}&shop=${business.id}`} className="btn btn-gold font-semibold"><ArrowDownLeft />Receive payment</Link>
               )}
               <div className="grid grid-cols-2 gap-2">
                 {!cancelled && <Link href={`/invoices/${id}/edit`} className="btn"><Pencil />Edit</Link>}
@@ -89,7 +92,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
           </section>
 
           <Link href={`/parties/${doc.party_id}`} className="card block hover:border-gold-2/40">
-            <div className="text-xs text-muted-foreground">{doc.party.name}: overall balance</div>
+            <div className="text-xs text-muted-foreground">{doc.party.name}: balance with {business.short_name || business.name}</div>
             <div className="num mt-0.5"><Balance paise={Number(balance?.balance_paise ?? 0)} /></div>
             {doc.party.phone && <div className="mt-1 text-xs text-muted-foreground">Phone {doc.party.phone}</div>}
           </Link>

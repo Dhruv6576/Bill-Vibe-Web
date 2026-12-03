@@ -7,15 +7,18 @@ import { must } from '@/lib/action';
 import { todayIST } from '@/lib/fy';
 import { formatINR } from '@/lib/gst';
 import { formatDate, monthRange, safeMonth } from '@/lib/month';
-import { getBusiness } from '@/lib/queries';
+import { getShops } from '@/lib/queries';
+import { safeShop, ShopFilter, ShopTag } from '@/components/Shop';
+import { type LedgerLite, oldestUnpaid } from '@/lib/allocation';
+import type { PartyDues } from '@/components/MoneyForms';
 import { paymentMessage, waLink } from '@/lib/receipt';
 import { createServerSupabase } from '@/lib/supabase/server';
 import type { Party } from '@/lib/types';
 import { deletePayment } from './actions';
 
-type Search = Promise<{ receipt?: string; month?: string; new?: string; transfer?: string; from?: string; party?: string; direction?: string; invoice?: string; purchase?: string }>;
-type Row = { id: string; date: string; direction: 'in' | 'out'; mode: string; amount_paise: number; reference: string | null; transfer_id: string | null; party: { id: string; name: string; phone: string | null } };
-const COLS = 'id, date, direction, mode, amount_paise, reference, transfer_id, party:party_id!inner(id, name, phone)';
+type Search = Promise<{ receipt?: string; month?: string; new?: string; transfer?: string; from?: string; party?: string; direction?: string; invoice?: string; purchase?: string; shop?: string }>;
+type Row = { id: string; shop_id: number; date: string; direction: 'in' | 'out'; mode: string; amount_paise: number; reference: string | null; transfer_id: string | null; party: { id: string; name: string; phone: string | null } };
+const COLS = 'id, shop_id, date, direction, mode, amount_paise, reference, transfer_id, party:party_id!inner(id, name, phone)';
 
 const MODE: Record<string, string> = { cash: 'Cash', upi: 'UPI', bank: 'Bank', cheque: 'Cheque', transfer: 'Party transfer' };
 
@@ -23,13 +26,17 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
   const params = await searchParams;
   const month = safeMonth(params.month, todayIST().slice(0, 7));
   const { from, to } = monthRange(month);
+  const shop = safeShop(params.shop && !params.new ? params.shop : undefined);
   const supabase = await createServerSupabase();
-  const [rows, parties] = await Promise.all([
-    supabase.from('payment').select(COLS)
-      .is('deleted_at', null).gte('date', from).lt('date', to).order('date', { ascending: false }).order('created_at', { ascending: false })
-      .then((r) => must(r) as unknown as Row[]),
+  let query = supabase.from('payment').select(COLS).is('deleted_at', null).gte('date', from).lt('date', to);
+  if (shop) query = query.eq('shop_id', shop);
+  const [rows, parties, shops, dues] = await Promise.all([
+    query.order('date', { ascending: false }).order('created_at', { ascending: false }).then((r) => must(r) as unknown as Row[]),
     params.new || params.transfer ? supabase.from('party').select('*').is('deleted_at', null).order('name').then((r) => must(r) as Party[]) : Promise.resolve([] as Party[]),
+    getShops(),
+    params.new ? partyDues(supabase) : Promise.resolve({} as PartyDues),
   ]);
+  const shopById = new Map(shops.map((s) => [s.id, s]));
   // Cash and bank only: a party transfer never touches our money.
   const sum = (d: 'in' | 'out') => rows.filter((r) => r.direction === d && !r.transfer_id).reduce((s, r) => s + Number(r.amount_paise), 0);
   const transfers = rows.filter((r) => r.transfer_id && r.direction === 'out').reduce((s, r) => s + Number(r.amount_paise), 0);
@@ -39,20 +46,28 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
   const adding = params.new || params.transfer;
 
   // WhatsApp message per payment: opens the owner's WhatsApp with the text ready; they tap Send.
-  const saved = params.receipt
-    ? (await supabase.from('payment').select(COLS).eq('id', params.receipt).is('deleted_at', null).maybeSingle()).data as unknown as Row | null
-    : null;
+  // A payment split between both shops is two rows; the receipt shows them as one.
+  const savedRows = params.receipt
+    ? must(await supabase.from('payment').select(COLS).in('id', params.receipt.split(',').slice(0, 2)).is('deleted_at', null).order('shop_id')) as unknown as Row[]
+    : [];
+  const saved = savedRows[0] ? { ...savedRows[0], amount_paise: savedRows.reduce((t, r) => t + Number(r.amount_paise), 0) } : null;
   const partyIds = [...new Set([...list, ...(saved ? [saved] : [])].filter((r) => !r.transfer_id).map((r) => r.party.id))];
-  const [business, balances] = await Promise.all([
-    getBusiness(),
+  const [balances, shopBalances] = await Promise.all([
     partyIds.length ? supabase.from('party_balance').select('party_id, balance_paise').in('party_id', partyIds).then((r) => must(r)) : Promise.resolve([]),
+    partyIds.length ? supabase.from('party_shop_balance').select('party_id, shop_id, balance_paise').in('party_id', partyIds).then((r) => must(r)) : Promise.resolve([]),
   ]);
   const balanceOf = new Map(balances.map((b) => [b.party_id as string, Number(b.balance_paise)]));
-  const waFor = (r: Row) => waLink(r.party.phone, paymentMessage({
-    party: r.party.name, direction: r.direction, amountPaise: Number(r.amount_paise), date: r.date, mode: r.mode, reference: r.reference,
-    balancePaise: balanceOf.get(r.party.id) ?? 0, business: { name: business?.name ?? '', phone: business?.phone ?? null },
-  }));
-  const savedWa = saved && !saved.transfer_id ? waFor(saved) : null;
+  const shopBalanceOf = new Map(shopBalances.map((b) => [`${b.party_id}:${b.shop_id}`, Number(b.balance_paise)]));
+  // One shop's payment: that shop's name and balance. A payment split over both shops: shop 1's name and the total balance.
+  const waFor = (r: Row, both = false) => {
+    const from = shopById.get(both ? 1 : r.shop_id);
+    return waLink(r.party.phone, paymentMessage({
+      party: r.party.name, direction: r.direction, amountPaise: Number(r.amount_paise), date: r.date, mode: r.mode, reference: r.reference,
+      balancePaise: (both ? balanceOf.get(r.party.id) : shopBalanceOf.get(`${r.party.id}:${r.shop_id}`)) ?? 0,
+      business: { name: from?.name ?? '', phone: from?.phone ?? null },
+    }));
+  };
+  const savedWa = saved && !saved.transfer_id ? waFor(saved, savedRows.length > 1) : null;
 
   return (
     <div className="space-y-4">
@@ -66,6 +81,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
           <CircleCheck className="size-6 shrink-0 text-receive" aria-hidden />
           <div className="min-w-0 flex-1">
             <div className="font-semibold">{saved.direction === 'in' ? 'Payment received' : 'Payment made'}: {formatINR(Number(saved.amount_paise))} {saved.direction === 'in' ? 'from' : 'to'} {saved.party.name}</div>
+            <div className="mt-1 flex flex-wrap gap-1.5">{savedRows.map((r) => <span key={r.id} className="inline-flex items-center gap-1 text-sm"><ShopTag shop={shopById.get(r.shop_id)} />{formatINR(Number(r.amount_paise))}</span>)}</div>
             <div className="text-sm text-muted-foreground">
               {savedWa ? 'Send them a WhatsApp message about it.' : <>No mobile number for this party. <Link href={`/parties/${saved.party.id}`} className="font-medium text-foreground underline">Add one</Link> to send WhatsApp messages.</>}
             </div>
@@ -82,18 +98,19 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
       {params.new && (
         <section className="space-y-3">
           <h2 className="section-title">New payment</h2>
-          <PaymentForm parties={parties} defaults={params} />
+          <PaymentForm parties={parties} defaults={params} shops={shops} dues={dues} />
         </section>
       )}
 
       {params.transfer && (
         <section className="space-y-3">
           <h2 className="section-title">Party to party transfer</h2>
-          <TransferForm parties={parties} defaults={{ from: params.from }} />
+          <TransferForm parties={parties} defaults={{ from: params.from }} shops={shops} />
         </section>
       )}
 
-      <MonthNav month={month} path="/payments" />
+      <ShopFilter shops={shops} current={shop} href={(s) => `/payments?month=${month}${s ? `&shop=${s}` : ''}`} />
+      <MonthNav month={month} path="/payments" keep={{ shop: shop ? String(shop) : undefined }} />
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <div className="card py-3 sm:py-4">
@@ -127,7 +144,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
                       <span className="text-gold" aria-label="paid">→</span>
                       <Link href={`/parties/${r.party.id}`} className="truncate hover:underline">{r.party.name}</Link>
                     </span>
-                    <Meta><span>{formatDate(r.date)}</span><span>Party transfer</span>{r.reference?.includes(', ') && <span>Ref {r.reference.split(', ').slice(1).join(', ')}</span>}</Meta>
+                    <Meta><ShopTag shop={shopById.get(r.shop_id)} /><span>{formatDate(r.date)}</span><span>Party transfer</span>{r.reference?.includes(', ') && <span>Ref {r.reference.split(', ').slice(1).join(', ')}</span>}</Meta>
                   </span>
                   <span className="num font-semibold whitespace-nowrap text-gold">{formatINR(Number(r.amount_paise))}</span>
                   <ActionButton action={deletePayment} id={r.id} label="Delete" danger confirm="Delete this transfer? Both parties' balances go back." quiet />
@@ -143,7 +160,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
                 </span>
                 <span className="min-w-0 flex-1">
                   <Link href={`/parties/${r.party.id}`} className="block truncate font-semibold hover:underline">{r.party.name}</Link>
-                  <Meta><span>{formatDate(r.date)}</span><span>{MODE[r.mode] ?? r.mode}</span>{r.reference && <span>Ref {r.reference}</span>}</Meta>
+                  <Meta><ShopTag shop={shopById.get(r.shop_id)} /><span>{formatDate(r.date)}</span><span>{MODE[r.mode] ?? r.mode}</span>{r.reference && <span>Ref {r.reference}</span>}</Meta>
                 </span>
                 <span className={`num font-semibold whitespace-nowrap ${inward ? 'text-receive' : 'text-pay'}`}>
                   {inward ? '+' : '−'}{formatINR(Number(r.amount_paise))}
@@ -163,4 +180,17 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
       )}
     </div>
   );
+}
+
+/** What every party owes each shop, and the oldest unpaid bill there (for splitting a payment). */
+async function partyDues(supabase: Awaited<ReturnType<typeof createServerSupabase>>): Promise<PartyDues> {
+  const [balances, ledger] = await Promise.all([
+    supabase.from('party_shop_balance').select('party_id, shop_id, balance_paise').then((r) => must(r) as { party_id: string; shop_id: number; balance_paise: number }[]),
+    supabase.from('party_ledger').select('party_id, shop_id, kind, source_id, date, created_at, debit_paise, credit_paise').then((r) => must(r) as (LedgerLite & { party_id: string })[]),
+  ]);
+  const oldest = oldestUnpaid(ledger);
+  return Object.fromEntries(balances.map((b) => {
+    const k = `${b.party_id}:${b.shop_id}`;
+    return [k, { balance: Number(b.balance_paise), oldest: oldest.get(k) ?? null }];
+  }));
 }

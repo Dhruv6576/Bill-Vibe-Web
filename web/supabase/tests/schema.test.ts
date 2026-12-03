@@ -95,6 +95,7 @@ describe('views and functions', () => {
   });
 
   test('party_balance: opening + payments', async () => {
+    await db.query(`insert into business_settings (name, state_code) values ('Test', '24')`); // payments belong to a shop
     const party = await addParty('Shah Traders', 100000);
     await ownerQuery(db, `insert into payment (party_id, date, direction, mode, amount_paise) values ($1, '2026-11-30', 'in', 'cash', 20000)`, [party]);
     await ownerQuery(db, `insert into payment (party_id, date, direction, mode, amount_paise) values ($1, '2026-11-30', 'out', 'upi', 5000)`, [party]);

@@ -15,3 +15,16 @@ test('renders a PDF (15 lines, with UPI QR, and cancelled variant)', async () =>
     if (process.env.PDF_OUT) (await import('node:fs')).writeFileSync(`${process.env.PDF_OUT}/invoice-${d.status}.pdf`, buf);
   }
 });
+
+test('renders the no-GST shop, the no-prices copy and parcels', async () => {
+  const parcels = [[{ line: 1, qty: 6 }], [{ line: 1, qty: 4 }]];
+  const variants = [
+    { name: 'nogst', b: { ...business, id: 2, gst_registered: false, gstin: null }, d: { ...doc, status: 'active' as const } },
+    { name: 'noprices', b: business, d: { ...doc, show_amounts: false, parcels } },
+  ];
+  for (const v of variants) {
+    const buf = await renderToBuffer(<InvoicePdf doc={v.d} business={v.b} />);
+    expect(buf.subarray(0, 4).toString()).toBe('%PDF');
+    if (process.env.PDF_OUT) (await import('node:fs')).writeFileSync(`${process.env.PDF_OUT}/invoice-${v.name}.pdf`, buf);
+  }
+});
