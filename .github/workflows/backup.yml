@@ -1,7 +1,9 @@
-# Nightly encrypted backup of the BillVibe database.
+# Nightly encrypted backup of the BillVibe database, saved to Google Drive.
 # Secrets (repo Settings -> Secrets and variables -> Actions):
 #   SUPABASE_DB_URL  Supabase "Session pooler" connection string (port 5432), with the database password
 #   AGE_PUBLIC_KEY   public key from `age-keygen` (the private key stays offline with the owner)
+#   RCLONE_CONFIG    contents of rclone.conf with a remote named [gdrive] (Google Drive, scope drive.file)
+# Drive layout: "Munim backups/daily" keeps 31 days; "Munim backups/monthly" keeps the 1st of every month forever.
 # GitHub emails you when a scheduled run fails. See docs/RESTORE.md to restore.
 name: Nightly database backup
 
@@ -21,7 +23,7 @@ jobs:
       - name: Install pg_dump 17 and age
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq postgresql-common age
+          sudo apt-get install -y -qq postgresql-common age rclone
           sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
           sudo apt-get install -y -qq postgresql-client-17
 
@@ -42,9 +44,23 @@ jobs:
           echo "public dump: $size bytes"
           if [ "$size" -lt 10240 ]; then echo "::error::Backup is suspiciously small ($size bytes)"; exit 1; fi
 
+      - name: Save to Google Drive
+        env:
+          RCLONE_CONFIG_TEXT: ${{ secrets.RCLONE_CONFIG }}
+        run: |
+          set -euo pipefail
+          test -n "$RCLONE_CONFIG_TEXT"
+          mkdir -p ~/.config/rclone && printf '%s\n' "$RCLONE_CONFIG_TEXT" > ~/.config/rclone/rclone.conf
+          rclone copy . "gdrive:Munim backups/daily" --include "billvibe-*.dump.age"
+          if [ "$(date -u +%d)" = "01" ]; then rclone copy . "gdrive:Munim backups/monthly" --include "billvibe-*.dump.age"; fi
+          rclone delete "gdrive:Munim backups/daily" --min-age 31d
+          # Check it really arrived.
+          rclone lsf "gdrive:Munim backups/daily" | grep -q "billvibe-public-$(date -u +%F)" || { echo "::error::Backup not found in Drive"; exit 1; }
+
+      # A second copy for 7 days (encrypted; nobody can open it without the private key).
       - uses: actions/upload-artifact@v4
         with:
           name: billvibe-backup-${{ github.run_id }}
           path: billvibe-*.dump.age
-          retention-days: 30
+          retention-days: 7
           if-no-files-found: error
