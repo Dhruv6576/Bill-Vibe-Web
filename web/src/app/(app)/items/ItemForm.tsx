@@ -15,6 +15,21 @@ export function ItemForm({ item }: { item?: Item }) {
   const router = useRouter();
   const save = useSave(saveItem);
   const [id] = useState(() => item?.id ?? crypto.randomUUID());
+  // A product is mainly sold, a component mainly bought: that rate comes first and stands out.
+  const [kind, setKind] = useState<Item['kind']>(item?.kind ?? 'product');
+  const rate = (name: 'sale_rate' | 'purchase_rate', main: boolean) => {
+    const label = name === 'sale_rate' ? 'Sale rate' : 'Purchase rate';
+    const value = rupeeText(name === 'sale_rate' ? item?.sale_rate_paise : item?.purchase_rate_paise);
+    return (
+      <label key={name} className={`field ${main ? 'rounded-xl border-2 border-gold/60 bg-gold/10 p-3' : 'p-3 opacity-80'}`}>
+        <span className={main ? 'font-semibold text-gold' : ''}>{label} ₹ (before GST){main ? '' : ', optional'}</span>
+        <input name={name} defaultValue={value} inputMode="decimal" />
+        <span className="mt-1 text-xs text-muted-foreground">
+          {name === 'sale_rate' ? 'Filled in when you make an invoice.' : 'Filled in when you enter a purchase.'}
+        </span>
+      </label>
+    );
+  };
 
   return (
     <form
@@ -28,7 +43,7 @@ export function ItemForm({ item }: { item?: Item }) {
       <TextField label="Item name" name="name" defaultValue={item?.name} required autoFocus={!item} />
       <label className="field">
         <span>Type</span>
-        <select name="kind" defaultValue={item?.kind ?? 'product'}>
+        <select name="kind" value={kind} onChange={(e) => setKind(e.target.value as Item['kind'])}>
           <option value="product">Finished product (we sell)</option>
           <option value="component">Component (we buy and use)</option>
         </select>
@@ -41,8 +56,7 @@ export function ItemForm({ item }: { item?: Item }) {
           {GST_RATES.map((r) => <option key={r} value={r}>{r}%</option>)}
         </select>
       </label>
-      <TextField label="Sale rate ₹ (before GST)" name="sale_rate" defaultValue={rupeeText(item?.sale_rate_paise)} inputMode="decimal" />
-      <TextField label="Purchase rate ₹ (before GST)" name="purchase_rate" defaultValue={rupeeText(item?.purchase_rate_paise)} inputMode="decimal" />
+      {kind === 'product' ? [rate('sale_rate', true), rate('purchase_rate', false)] : [rate('purchase_rate', true), rate('sale_rate', false)]}
       <TextField label="Warn when stock is at or below" name="low_stock_qty" defaultValue={item?.low_stock_qty ? String(item.low_stock_qty) : ''} inputMode="decimal" />
       <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
         <button className="btn btn-primary" disabled={save.state === 'saving'}>{item ? 'Save changes' : 'Add item'}</button>

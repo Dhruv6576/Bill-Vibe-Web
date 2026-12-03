@@ -2,6 +2,7 @@ import { ChevronRight, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { Empty, Meta, PageHeader, SearchBox, Seg } from '@/components/kit';
 import { must } from '@/lib/action';
+import { formatINR } from '@/lib/gst';
 import { createServerSupabase } from '@/lib/supabase/server';
 import type { Item } from '@/lib/types';
 
@@ -51,7 +52,13 @@ export default async function ItemsPage({ searchParams }: { searchParams: Search
               <Link key={i.id} href={`/items/${i.id}`} className="row">
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-semibold">{i.name}</span>
-                  <Meta><span>{i.kind === 'product' ? 'Product' : 'Component'}</span>{i.hsn && <span>HSN {i.hsn}</span>}</Meta>
+                  <Meta>
+                    <span>{i.kind === 'product' ? 'Product' : 'Component'}</span>
+                    {i.kind === 'product'
+                      ? Number(i.sale_rate_paise) > 0 && <span className="font-medium text-gold">Sells at {formatINR(Number(i.sale_rate_paise))}</span>
+                      : Number(i.purchase_rate_paise) > 0 && <span className="font-medium text-gold">Buys at {formatINR(Number(i.purchase_rate_paise))}</span>}
+                    {i.hsn && <span>HSN {i.hsn}</span>}
+                  </Meta>
                 </span>
                 <span className="text-right">
                   <span className={`num block font-semibold whitespace-nowrap ${tone}`}>{n} {i.unit}</span>

@@ -58,8 +58,16 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
           {low && <span className="chip bg-warn-soft text-warn">At or below warning level ({Number(item.low_stock_qty)})</span>}
         </p>
         <dl className="grid grid-cols-2 gap-3 sm:justify-self-end sm:text-right">
-          <div><dt className="text-sm text-muted-foreground">Sale rate</dt><dd className="num font-semibold">{item.sale_rate_paise ? formatINR(Number(item.sale_rate_paise)) : '—'}</dd></div>
-          <div><dt className="text-sm text-muted-foreground">Purchase rate</dt><dd className="num font-semibold">{item.purchase_rate_paise ? formatINR(Number(item.purchase_rate_paise)) : '—'}</dd></div>
+          {/* Product: sale rate is the one that matters. Component: purchase rate. */}
+          {(item.kind === 'product' ? ['sale', 'purchase'] as const : ['purchase', 'sale'] as const).map((k, i) => {
+            const p = Number(k === 'sale' ? item.sale_rate_paise : item.purchase_rate_paise);
+            return (
+              <div key={k} className={i === 0 ? 'rounded-xl bg-gold/10 px-3 py-2' : 'px-3 py-2 opacity-70'}>
+                <dt className={`text-sm ${i === 0 ? 'font-semibold text-gold' : 'text-muted-foreground'}`}>{k === 'sale' ? 'Sale rate' : 'Purchase rate'}</dt>
+                <dd className={`num font-semibold ${i === 0 ? 'text-xl' : ''}`}>{p ? formatINR(p) : '—'}</dd>
+              </div>
+            );
+          })}
         </dl>
       </section>
 
