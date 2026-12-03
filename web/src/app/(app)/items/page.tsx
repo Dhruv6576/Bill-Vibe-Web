@@ -5,10 +5,10 @@ import { must } from '@/lib/action';
 import { createServerSupabase } from '@/lib/supabase/server';
 import type { Item } from '@/lib/types';
 
-type Search = Promise<{ q?: string; kind?: string }>;
+type Search = Promise<{ q?: string; kind?: string; sort?: string }>;
 
 export default async function ItemsPage({ searchParams }: { searchParams: Search }) {
-  const { q = '', kind = '' } = await searchParams;
+  const { q = '', kind = '', sort = '' } = await searchParams;
   const supabase = await createServerSupabase();
   let query = supabase.from('item').select('*').is('deleted_at', null).order('name');
   if (q) query = query.ilike('name', `%${q}%`);
@@ -18,7 +18,12 @@ export default async function ItemsPage({ searchParams }: { searchParams: Search
     supabase.from('item_stock').select('item_id, qty').then((r) => must(r) as { item_id: string; qty: number }[]),
   ]);
   const qty = new Map(stock.map((s) => [s.item_id, Number(s.qty)]));
-  const tab = (k: string, label: string) => ({ label, active: kind === k, href: `/items?kind=${k}${q ? `&q=${encodeURIComponent(q)}` : ''}` });
+  const n = (id: string) => qty.get(id) ?? 0;
+  if (sort === 'low') items.sort((x, y) => n(x.id) - n(y.id));
+  if (sort === 'high') items.sort((x, y) => n(y.id) - n(x.id));
+  const href = (o: { kind?: string; sort?: string }) => `/items?${new URLSearchParams({ kind: o.kind ?? kind, sort: o.sort ?? sort, ...(q ? { q } : {}) })}`;
+  const tab = (k: string, label: string) => ({ label, active: kind === k, href: href({ kind: k }) });
+  const by = (s: string, label: string) => ({ label, active: sort === s, href: href({ sort: s }) });
 
   return (
     <div className="space-y-4">
@@ -28,7 +33,8 @@ export default async function ItemsPage({ searchParams }: { searchParams: Search
 
       <div className="flex flex-wrap items-center gap-3">
         <Seg items={[tab('', 'All'), tab('product', 'Products'), tab('component', 'Components')]} />
-        <SearchBox q={q} placeholder="Search items" keep={{ kind }} />
+        <SearchBox q={q} placeholder="Search items" keep={{ kind, sort }} />
+        <Seg items={[by('', 'A to Z'), by('low', 'Lowest stock'), by('high', 'Most stock')]} />
       </div>
 
       {items.length === 0 ? (

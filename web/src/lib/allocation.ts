@@ -34,3 +34,15 @@ export function allocateAll(rows: (LedgerLite & { party_id: string })[]): Map<st
   for (const list of byParty.values()) for (const [k, v] of allocateParty(list)) out.set(k, v);
   return out;
 }
+
+/** Per party: how many invoices are not fully paid, and the date of the oldest one. */
+export function unpaidByParty(rows: (LedgerLite & { party_id: string })[]): Map<string, { bills: number; oldest: string }> {
+  const status = allocateAll(rows);
+  const out = new Map<string, { bills: number; oldest: string }>();
+  for (const r of rows) {
+    if (r.kind !== 'invoice' || !r.source_id || !(status.get(r.source_id)?.due ?? 0)) continue;
+    const cur = out.get(r.party_id);
+    out.set(r.party_id, { bills: (cur?.bills ?? 0) + 1, oldest: cur && cur.oldest < r.date ? cur.oldest : r.date });
+  }
+  return out;
+}

@@ -1,13 +1,29 @@
 'use client';
 
 import { LoaderCircle } from 'lucide-react';
-import { useActionState, useRef, useState } from 'react';
+import { useActionState, useEffect, useRef, useState } from 'react';
 import { lockedLogout, unlockWithPassword, unlockWithPin } from './actions';
 
 export function LockForm({ next, mode }: { next: string; mode: 'pin' | 'password' }) {
   const [error, action, pending] = useActionState(mode === 'pin' ? unlockWithPin : unlockWithPassword, null);
   const [pin, setPin] = useState('');
   const form = useRef<HTMLFormElement>(null);
+  const box = useRef<HTMLInputElement>(null);
+
+  // PIN screen: typing or clicking anywhere goes to the PIN box, so there is no need to aim at it.
+  // It also takes focus back after a wrong PIN (the box is disabled while checking, which drops focus).
+  useEffect(() => {
+    if (mode !== 'pin') return;
+    const grab = (e: Event) => {
+      if (e instanceof KeyboardEvent && (e.ctrlKey || e.metaKey || e.altKey || e.key === 'Tab')) return;
+      if ((e.target as HTMLElement | null)?.closest('button, a')) return;
+      box.current?.focus();
+    };
+    window.addEventListener('keydown', grab);
+    window.addEventListener('click', grab);
+    return () => { window.removeEventListener('keydown', grab); window.removeEventListener('click', grab); };
+  }, [mode]);
+  useEffect(() => { if (!pending) box.current?.focus(); }, [pending]);
 
   return (
     <div className="mt-5 space-y-4">
@@ -16,7 +32,7 @@ export function LockForm({ next, mode }: { next: string; mode: 'pin' | 'password
         {mode === 'pin' ? (
           <label className="relative block">
             <span className="sr-only">4-digit PIN</span>
-            <input name="pin" value={pin} autoFocus required inputMode="numeric" pattern="[0-9]{4}" maxLength={4} autoComplete="off" type="password"
+            <input ref={box} name="pin" value={pin} autoFocus required inputMode="numeric" pattern="[0-9]{4}" maxLength={4} autoComplete="off" type="password"
               aria-invalid={!!error} disabled={pending}
               onChange={(e) => {
                 const v = e.target.value.replace(/\D/g, '').slice(0, 4);

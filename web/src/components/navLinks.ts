@@ -1,4 +1,4 @@
-import { Boxes, FileSpreadsheet, History, House, IndianRupee, ReceiptText, Settings, Truck, Users, Wallet } from 'lucide-react';
+import { BellRing, Boxes, FileSpreadsheet, History, House, IndianRupee, ReceiptText, Settings, Truck, Users, Wallet } from 'lucide-react';
 
 // Plain module (not 'use client') so server pages like /more can read the list too.
 export const ALL = [
@@ -8,6 +8,7 @@ export const ALL = [
   { href: '/items', label: 'Items & Stock', icon: Boxes },
   { href: '/parties', label: 'Parties', icon: Users },
   { href: '/payments', label: 'Payments', icon: IndianRupee },
+  { href: '/reminders', label: 'Collect money', icon: BellRing },
   { href: '/expenses', label: 'Expenses', icon: Wallet },
   { href: '/reports', label: 'Reports', icon: FileSpreadsheet },
   { href: '/audit', label: 'Change history', icon: History },

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { invoiceMessage, paymentMessage, waLink, waNumber } from './receipt';
+import { invoiceMessage, paymentMessage, reminderMessage, waLink, waNumber } from './receipt';
 
 const base = {
   party: 'Patel Electronics', direction: 'in' as const, amountPaise: 2500000, date: '2026-12-02', mode: 'upi', reference: 'UPI 4821',
@@ -34,4 +34,13 @@ test('invoice message', () => {
   expect(m).toBe('Dear Ambika Traders,\n\nPlease find attached invoice SHE/2026-27/0068 dated 2 Dec 2026 for ₹1,08,908.00.\n\n'
     + 'Amount due: ₹1,08,908.00.\n\nThank you.\n\nShree Hari Electronic\n+91 99794 64222');
   expect(invoiceMessage({ party: 'A', docNo: 'X', date: '2026-12-02', totalPaise: 100, duePaise: 0, business: base.business })).toContain('fully paid');
+});
+
+test('payment reminder', () => {
+  const m = reminderMessage({ party: 'Ambika Traders', duePaise: 21017800, bills: 3, oldest: '2026-10-02', upiId: 'she@upi', business: base.business });
+  expect(m).toBe('Dear Ambika Traders,\n\nThis is a friendly reminder that ₹2,10,178.00 is pending on your account with us (3 bills, oldest from 2 Oct 2026).\n\n'
+    + 'Please arrange the payment at the earliest. You can pay by UPI to she@upi. Kindly ignore this if already paid.\n\nThank you.\n\nShree Hari Electronic\n+91 99794 64222');
+  const one = reminderMessage({ party: 'A', duePaise: 100, bills: 0, oldest: null, business: base.business });
+  expect(one).toContain('pending on your account with us.');
+  expect(one).not.toContain('UPI');
 });

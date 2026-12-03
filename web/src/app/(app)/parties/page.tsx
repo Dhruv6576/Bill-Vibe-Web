@@ -7,10 +7,10 @@ import { formatINR } from '@/lib/gst';
 import { createServerSupabase } from '@/lib/supabase/server';
 import type { Party } from '@/lib/types';
 
-type Search = Promise<{ q?: string; kind?: string }>;
+type Search = Promise<{ q?: string; kind?: string; sort?: string }>;
 
 export default async function PartiesPage({ searchParams }: { searchParams: Search }) {
-  const { q = '', kind = '' } = await searchParams;
+  const { q = '', kind = '', sort = '' } = await searchParams;
   const supabase = await createServerSupabase();
   let query = supabase.from('party').select('*').is('deleted_at', null).order('name');
   if (q) query = query.ilike('name', `%${q}%`);
@@ -20,10 +20,15 @@ export default async function PartiesPage({ searchParams }: { searchParams: Sear
     supabase.from('party_balance').select('party_id, balance_paise').then((r) => must(r) as { party_id: string; balance_paise: number }[]),
   ]);
   const bal = new Map(balances.map((b) => [b.party_id, Number(b.balance_paise)]));
-  const shown = parties.map((p) => bal.get(p.id) ?? 0);
+  const b = (id: string) => bal.get(id) ?? 0;
+  if (sort === 'receive') parties.sort((x, y) => b(y.id) - b(x.id));
+  if (sort === 'pay') parties.sort((x, y) => b(x.id) - b(y.id));
+  const shown = parties.map((p) => b(p.id));
   const receive = shown.filter((b) => b > 0).reduce((s, b) => s + b, 0);
   const pay = -shown.filter((b) => b < 0).reduce((s, b) => s + b, 0);
-  const tab = (k: string, label: string) => ({ label, active: kind === k, href: `/parties?kind=${k}${q ? `&q=${encodeURIComponent(q)}` : ''}` });
+  const href = (o: { kind?: string; sort?: string }) => `/parties?${new URLSearchParams({ kind: o.kind ?? kind, sort: o.sort ?? sort, ...(q ? { q } : {}) })}`;
+  const tab = (k: string, label: string) => ({ label, active: kind === k, href: href({ kind: k }) });
+  const by = (s: string, label: string) => ({ label, active: sort === s, href: href({ sort: s }) });
 
   return (
     <div className="space-y-4">
@@ -33,7 +38,8 @@ export default async function PartiesPage({ searchParams }: { searchParams: Sear
 
       <div className="flex flex-wrap items-center gap-3">
         <Seg items={[tab('', 'All'), tab('customer', 'Customers'), tab('supplier', 'Suppliers')]} />
-        <SearchBox q={q} placeholder="Search parties" keep={{ kind }} />
+        <SearchBox q={q} placeholder="Search parties" keep={{ kind, sort }} />
+        <Seg items={[by('', 'A to Z'), by('receive', 'Owes you most'), by('pay', 'You owe most')]} />
       </div>
 
       <div className="grid grid-cols-2 gap-3">

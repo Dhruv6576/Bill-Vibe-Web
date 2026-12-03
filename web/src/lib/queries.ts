@@ -43,7 +43,24 @@ export async function getDocFormData(mode: 'invoice' | 'purchase') {
     supabase.from('item_stock').select('item_id, qty').then((r) => must(r) as { item_id: string; qty: number }[]),
   ]);
   const qty = new Map(stock.map((s) => [s.item_id, Number(s.qty)]));
-  return { business, parties, items: items.map((i): ItemWithStock => ({ ...i, stock: qty.get(i.id) ?? 0 })) };
+  return { business, parties, items: items.map((i): ItemWithStock => ({ ...i, stock: qty.get(i.id) ?? 0 })), lastRates: await getLastRates(mode) };
+}
+
+/** Last rate given to each party for each item, keyed "partyId:itemId" (party price list). */
+export type LastRates = Record<string, { rate_paise: number; discount_pct: number; date: string }>;
+
+// ponytail: reads every line once per form open; fine for a few thousand lines a year, move to a SQL view if it gets slow.
+export async function getLastRates(mode: 'invoice' | 'purchase'): Promise<LastRates> {
+  const supabase = await createServerSupabase();
+  const rows = mode === 'invoice'
+    ? must(await supabase.from('invoice_line').select('item_id, rate_paise, discount_pct, doc:invoice_id!inner(party_id, date, status)').eq('doc.status', 'active'))
+    : must(await supabase.from('purchase_line').select('item_id, rate_paise, discount_pct, doc:purchase_id!inner(party_id, date, deleted_at)').is('doc.deleted_at', null));
+  const out: LastRates = {};
+  for (const r of rows as unknown as { item_id: string; rate_paise: number; discount_pct: number; doc: { party_id: string; date: string } }[]) {
+    const k = `${r.doc.party_id}:${r.item_id}`;
+    if (!out[k] || out[k].date < r.doc.date) out[k] = { rate_paise: Number(r.rate_paise), discount_pct: Number(r.discount_pct), date: r.doc.date };
+  }
+  return out;
 }
 
 export type DocLineRow = {

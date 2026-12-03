@@ -9,7 +9,8 @@ import { Picker } from '@/components/Picker';
 import { SaveStatus } from '@/components/SaveStatus';
 import { todayIST } from '@/lib/fy';
 import { calcDocument, formatINR, GST_RATES, type GstRate, rupeesToPaise } from '@/lib/gst';
-import type { DocRow, ItemWithStock } from '@/lib/queries';
+import type { DocRow, ItemWithStock, LastRates } from '@/lib/queries';
+import { formatDate } from '@/lib/month';
 import type { SaveResult } from '@/lib/save';
 import { GST_STATES, stateName } from '@/lib/states';
 import type { Business, Party } from '@/lib/types';
@@ -54,7 +55,7 @@ function writeDraft(f: Form | null) {
   try { if (f) localStorage.setItem(DRAFT_KEY, JSON.stringify(f)); else localStorage.removeItem(DRAFT_KEY); } catch { /* storage blocked: draft is a convenience only */ }
 }
 
-export function DocumentForm({ mode, parties, items, businessState, business, doc, copyFrom, defaultPartyId, save: action }: {
+export function DocumentForm({ mode, parties, items, businessState, business, doc, copyFrom, defaultPartyId, lastRates = {}, save: action }: {
   mode: 'invoice' | 'purchase';
   /** Shown in the live invoice preview. */
   business?: Business;
@@ -65,6 +66,8 @@ export function DocumentForm({ mode, parties, items, businessState, business, do
   /** Start a new document with this one's party and lines (repeat order). */
   copyFrom?: DocRow;
   defaultPartyId?: string;
+  /** Party price list: the last rate this party got for each item. */
+  lastRates?: LastRates;
   save: (raw: unknown) => Promise<SaveResult<{ id: string }>>;
 }) {
   const router = useRouter();
@@ -98,10 +101,13 @@ export function DocumentForm({ mode, parties, items, businessState, business, do
     const it = itemById.get(itemId);
     if (!it) return;
     const rate = mode === 'invoice' ? it.sale_rate_paise : it.purchase_rate_paise;
-    setF((x) => ({ ...x, lines: [...x.lines, {
-      key: newKey(), item_id: it.id, description: it.name, hsn: it.hsn ?? '', qty: '1', unit: it.unit,
-      rate: rs(Number(rate)), discount_pct: '0', gst_rate: String(it.gst_rate), itc_eligible: true,
-    }] }));
+    setF((x) => {
+      const last = lastRates[`${x.party_id}:${it.id}`];
+      return { ...x, lines: [...x.lines, {
+        key: newKey(), item_id: it.id, description: it.name, hsn: it.hsn ?? '', qty: '1', unit: it.unit,
+        rate: rs(last ? last.rate_paise : Number(rate)), discount_pct: String(last?.discount_pct ?? 0), gst_rate: String(it.gst_rate), itc_eligible: true,
+      }] };
+    });
   };
 
   const interState = !!f.place_of_supply && f.place_of_supply !== businessState;
@@ -243,7 +249,18 @@ export function DocumentForm({ mode, parties, items, businessState, business, do
                 <label className="field"><span>Qty ({l.unit})</span>
                   <input inputMode="decimal" value={l.qty} onChange={(e) => setLine(l.key, { qty: e.target.value })} required /></label>
                 <label className="field"><span>Rate ₹</span>
-                  <input inputMode="decimal" value={l.rate} onChange={(e) => setLine(l.key, { rate: e.target.value })} required /></label>
+                  <input inputMode="decimal" value={l.rate} onChange={(e) => setLine(l.key, { rate: e.target.value })} required />
+                  {(() => {
+                    const last = lastRates[`${f.party_id}:${l.item_id}`];
+                    if (!last) return null;
+                    const same = paise(l.rate) === last.rate_paise;
+                    return (
+                      <button type="button" disabled={same} onClick={() => setLine(l.key, { rate: rs(last.rate_paise), discount_pct: String(last.discount_pct) })}
+                        className={`mt-1 text-left text-xs ${same ? 'text-muted-foreground' : 'text-gold underline'}`}>
+                        Last time {formatINR(last.rate_paise)}{last.discount_pct ? `, ${last.discount_pct}% off` : ''} on {formatDate(last.date)}
+                      </button>
+                    );
+                  })()}</label>
                 <label className="field"><span>GST %</span>
                   <select value={l.gst_rate} onChange={(e) => setLine(l.key, { gst_rate: e.target.value })}>
                     {GST_RATES.map((r) => <option key={r} value={r}>{r}%</option>)}

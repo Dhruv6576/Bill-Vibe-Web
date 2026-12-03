@@ -40,3 +40,15 @@ export function invoiceMessage(p: { party: string; docNo: string; date: string; 
   return [`Dear ${p.party},`, `Please find attached invoice ${p.docNo} dated ${formatDate(p.date)} for ${formatINR(p.totalPaise)}.`, due, 'Thank you.',
     [p.business.name, p.business.phone].filter(Boolean).join('\n')].join('\n\n');
 }
+
+/** Polite payment reminder for a party that owes money. */
+export function reminderMessage(p: { party: string; duePaise: number; bills: number; oldest: string | null; upiId?: string | null; business: { name: string; phone: string | null } }): string {
+  const detail = p.bills > 0 && p.oldest ? ` (${p.bills} ${p.bills === 1 ? 'bill' : 'bills'}, oldest from ${formatDate(p.oldest)})` : '';
+  return [
+    `Dear ${p.party},`,
+    `This is a friendly reminder that ${formatINR(p.duePaise)} is pending on your account with us${detail}.`,
+    `Please arrange the payment at the earliest.${p.upiId ? ` You can pay by UPI to ${p.upiId}.` : ''} Kindly ignore this if already paid.`,
+    'Thank you.',
+    [p.business.name, p.business.phone].filter(Boolean).join('\n'),
+  ].join('\n\n');
+}

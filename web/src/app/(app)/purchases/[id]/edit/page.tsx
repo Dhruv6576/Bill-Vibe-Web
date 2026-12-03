@@ -6,7 +6,7 @@ import { savePurchase } from '../../actions';
 
 export default async function EditPurchasePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const [doc, { business, parties, items }] = await Promise.all([getDocument('purchase', id), getDocFormData('purchase')]);
+  const [doc, { business, parties, items, lastRates }] = await Promise.all([getDocument('purchase', id), getDocFormData('purchase')]);
   if (!doc) notFound();
   if (!business) redirect('/settings');
   if (doc.deleted_at) redirect(`/purchases/${id}`);
@@ -16,7 +16,7 @@ export default async function EditPurchasePage({ params }: { params: Promise<{ i
   return (
     <div className="space-y-4">
       <PageHeader title="Edit purchase" back={{ href: `/purchases/${id}`, label: 'Back to purchase' }} />
-      <DocumentForm mode="purchase" parties={allParties} items={items} businessState={business.state_code} doc={withState} save={savePurchase} />
+      <DocumentForm lastRates={lastRates} mode="purchase" parties={allParties} items={items} businessState={business.state_code} doc={withState} save={savePurchase} />
     </div>
   );
 }
