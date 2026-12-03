@@ -252,7 +252,7 @@ export function DocumentForm({ mode, parties, items, shops, doc, copyFrom, defau
           <Picker label={who} placeholder={mode === 'invoice' ? t('Search customer name') : t('Search supplier name')} autoFocus={!doc}
             options={parties.map((p) => ({ id: p.id, label: p.name, sub: [p.gstin ?? t('No GSTIN'), p.phone].filter(Boolean).join(', ') }))}
             onPick={(id) => { const p = parties.find((x) => x.id === id); set({ party_id: id, place_of_supply: p?.state_code ?? f.place_of_supply }); }}
-            empty={<>{t('No match.')} <Link href="/parties/new" className="font-medium text-primary underline">{t('Add a new party')}</Link></>} />
+            empty={<>{t('No match.')} <Link href="/parties/new" className="font-medium text-primary underline">{t('Add a new party')}</Link></>} add={<Link href="/parties/new" className="font-medium text-primary underline">{t('Add a new party')}</Link>} />
         )}
         <div className="grid gap-4 sm:grid-cols-3">
           <label className="field">
@@ -348,7 +348,7 @@ export function DocumentForm({ mode, parties, items, shops, doc, copyFrom, defau
           <Picker label={t('Add item')} placeholder={t('Search item name')} autoFocus={!!party && f.lines.length === 0 && !doc}
             options={items.map((i) => ({ id: i.id, label: i.name, sub: `${i.stock} ${i.unit} in stock` }))}
             onPick={addItem}
-            empty={<>{t('No match.')} <Link href="/items/new" className="font-medium text-primary underline">{t('Add a new item')}</Link></>} />
+            empty={<>{t('No match.')} <Link href="/items/new" className="font-medium text-primary underline">{t('Add a new item')}</Link></>} add={<Link href="/items/new" className="font-medium text-primary underline">{t('Add a new item')}</Link>} />
         </div>
       </section>
 

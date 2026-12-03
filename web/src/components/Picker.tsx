@@ -9,8 +9,10 @@ export type PickerOption = { id: string; label: string; sub?: string };
 const initials = (s: string) => s.trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? '').join('');
 
 /** Type-to-search list. Tap, or arrow keys and Enter, picks. Works the same on phone and PC. */
-export function Picker({ label, placeholder, options, onPick, autoFocus, empty }: {
+export function Picker({ label, placeholder, options, onPick, autoFocus, empty, add }: {
   label: string; placeholder: string; options: PickerOption[]; onPick: (id: string) => void; autoFocus?: boolean; empty?: React.ReactNode;
+  /** Shown under the matches, e.g. a link to add a new one. */
+  add?: React.ReactNode;
 }) {
   const t = useT();
   const [q, setQ] = useState('');
@@ -61,7 +63,7 @@ export function Picker({ label, placeholder, options, onPick, autoFocus, empty }
               </li>
             ))}
           </ul>
-          {matches.length > 0 && empty && <div className="border-t px-3.5 py-2 text-xs text-muted-foreground">{empty}</div>}
+          {matches.length > 0 && add && <div className="border-t px-3.5 py-2 text-xs text-muted-foreground">{add}</div>}
         </div>
       )}
     </div>
