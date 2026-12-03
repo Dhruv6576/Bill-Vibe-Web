@@ -8,8 +8,19 @@ $ErrorActionPreference = 'Stop'
 Write-Host ''
 Write-Host 'Step 1 of 3: connect the Google Drive' -ForegroundColor Yellow
 Write-Host 'A browser will open. Sign in as bharatbhalala59@gmail.com and press Allow.'
+# Own Google client (docs/RESTORE.md, "Own Google sign-in key"): rclone's shared one is being retired.
+$clientId = Read-Host 'Google client ID (leave empty to use the shared one)'
+if ($clientId) {
+  $sec = Read-Host 'Google client secret (stays hidden)' -AsSecureString
+  $clientSecret = [Runtime.InteropServices.Marshal]::PtrToStringBSTR([Runtime.InteropServices.Marshal]::SecureStringToBSTR($sec))
+}
 Read-Host 'Press Enter to open the browser'
-rclone config create gdrive drive scope=drive.file
+if ($clientId) {
+  rclone config create gdrive drive scope=drive.file client_id=$clientId client_secret=$clientSecret
+  $clientSecret = $null
+} else {
+  rclone config create gdrive drive scope=drive.file
+}
 Get-Content "$env:APPDATA\rclone\rclone.conf" -Raw | gh secret set RCLONE_CONFIG --repo $repo
 Write-Host 'Drive connected.' -ForegroundColor Green
 

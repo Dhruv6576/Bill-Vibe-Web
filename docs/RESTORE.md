@@ -28,6 +28,20 @@ The data is kept safe three ways:
    For the second command, paste the **Session pooler** connection string, with the database password filled in. Find it in Supabase dashboard → Connect.
 3. **Test it.** Go to GitHub → Actions → "Nightly database backup" → Run workflow. It should finish green, and Drive should show **Munim backups/daily** with the three files. Open the Excel file and check the numbers match the app.
 
+## Own Google sign-in key (do this once)
+
+rclone's shared Google sign-in is being retired, and the nightly upload stops working when it goes. Give the backup its own key. It's free and takes about 10 minutes:
+
+1. Open https://console.cloud.google.com, signed in as bharatbhalala59@gmail.com. Create a project named **Munim Backup**.
+2. Go to APIs & Services → Library → **Google Drive API** → Enable.
+3. Go to Google Auth Platform (OAuth consent screen) → Get started:
+   - App name: **Munim Backup**. Support email: his Gmail.
+   - Audience: **External**.
+   - Contact email: his Gmail. Agree and create.
+4. Go to Audience → press **Publish app** (In production). Without this, Google stops the backup every 7 days. The app only asks for the `drive.file` scope, so Google does not need to review it.
+5. Go to Clients → **Create client** → type **Desktop app** → name it "Munim Backup" → Create. Keep the **Client ID** and **Client secret** window open.
+6. On the computer, run `powershell -ExecutionPolicy Bypass -File .\setup-backup.ps1`. Paste the Client ID, then the secret (it stays hidden), then sign in and press Allow. The database password step can be skipped if nothing changed: press Ctrl+C after "Drive connected."
+
 ## Restore (into a new Supabase project)
 
 1. Create a new Supabase project in the Mumbai region, and copy its Session pooler connection string as `$TARGET`.
