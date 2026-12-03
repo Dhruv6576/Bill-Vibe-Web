@@ -1,5 +1,5 @@
 import { describe, expect, it, test } from 'vitest';
-import { formatDate, monthLabel, monthRange, shiftMonth } from './month';
+import { formatDate, formatDateTime, formatTime, monthLabel, monthRange, shiftMonth } from './month';
 
 test('monthRange', () => {
   expect(monthRange('2026-11')).toEqual({ from: '2026-11-01', to: '2026-12-01' });
@@ -37,4 +37,10 @@ describe('shiftMonth / monthLabel / formatDate', () => {
     expect(formatDate('2026-12-02')).toBe('2 Dec 2026');
     expect(formatDate('')).toBe('');
   });
+});
+
+test('times are shown in India time whatever the server clock', () => {
+  expect(formatTime('2026-12-03T16:12:00Z')).toBe('9:42 pm');
+  expect(formatDateTime('2026-12-03T19:00:00Z')).toBe('4 Dec 2026, 12:30 am');
+  expect(formatTime(null)).toBe('');
 });

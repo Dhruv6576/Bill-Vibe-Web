@@ -6,6 +6,7 @@ import type { DocRow } from '@/lib/queries';
 import { stateName } from '@/lib/states';
 import type { Business } from '@/lib/types';
 import { amountInWords } from '@/lib/words';
+import { formatTime } from '@/lib/month';
 import { base as s, C, Field, Footer, Letterhead, pdfDate } from './theme';
 
 const COLS = [
@@ -52,6 +53,7 @@ export function InvoicePdf({ doc, business: b, logo, signature, upiQr }: Invoice
           <View style={{ width: 205, borderLeftWidth: 2.5, borderColor: C.gold, paddingLeft: 10 }}>
             <Field label="Invoice no." value={doc.doc_no ?? ''} strong />
             <Field label="Date" value={pdfDate(doc.date)} />
+            {doc.created_at && <Field label="Time" value={formatTime(doc.created_at)} />}
             <Field label="Place of supply" value={`${stateName(doc.place_of_supply ?? '')} (${doc.place_of_supply})`} />
             {gst && money && <Field label="Tax" value={doc.inter_state ? 'IGST' : 'CGST + SGST'} />}
           </View>

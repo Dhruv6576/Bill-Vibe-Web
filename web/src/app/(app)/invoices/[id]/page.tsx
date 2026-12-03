@@ -10,7 +10,7 @@ import { SharePdfButton } from '@/components/SharePdfButton';
 import { must } from '@/lib/action';
 import { allocateParty, type LedgerLite } from '@/lib/allocation';
 import { formatINR } from '@/lib/gst';
-import { formatDate } from '@/lib/month';
+import { formatDate, formatDateTime } from '@/lib/month';
 import { getDocument, getShop, signedAssetUrl } from '@/lib/queries';
 import { ShopTag } from '@/components/Shop';
 import { createServerSupabase } from '@/lib/supabase/server';
@@ -51,7 +51,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
   return (
     <div className="space-y-4">
       <PageHeader back={{ href: '/invoices', label: 'Invoices' }} title={<>Invoice <span className="font-mono">{doc.doc_no}</span></>}
-        sub={<span className="flex flex-wrap items-center gap-2"><ShopTag shop={business} />{formatDate(doc.date)}{doc.show_amounts === false && <span className="chip bg-hover-2 text-muted-foreground">Printed without prices</span>}<span className={`chip ${PILL[status][1]}`}>{PILL[status][0]}</span></span>} />
+        sub={<span className="flex flex-wrap items-center gap-2"><ShopTag shop={business} />{formatDate(doc.date)}{doc.created_at && <span className="text-xs">Made {formatDateTime(doc.created_at)}</span>}{doc.show_amounts === false && <span className="chip bg-hover-2 text-muted-foreground">Printed without prices</span>}<span className={`chip ${PILL[status][1]}`}>{PILL[status][0]}</span></span>} />
 
       <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
         {/* The invoice paper */}

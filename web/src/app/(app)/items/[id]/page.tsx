@@ -5,7 +5,7 @@ import { StockEntryForm } from '@/components/StockEntryForm';
 import { Empty, PageHeader } from '@/components/kit';
 import { maybe, must } from '@/lib/action';
 import { formatINR } from '@/lib/gst';
-import { formatDate } from '@/lib/month';
+import { formatDate, formatTime } from '@/lib/month';
 import { withRunningBalance } from '@/lib/register';
 import { createServerSupabase } from '@/lib/supabase/server';
 import type { Item, Movement } from '@/lib/types';
@@ -81,7 +81,7 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
                   const r = m.source_id ? ref.get(m.source_id) : undefined;
                   return (
                     <tr key={m.id}>
-                      <td className="whitespace-nowrap">{formatDate(m.date)}</td>
+                      <td className="whitespace-nowrap">{formatDate(m.date)}<div className="text-xs text-muted-foreground">{formatTime(m.created_at)}</div></td>
                       <td>
                         <span className={`chip ${KIND[m.kind].cls}`}>{KIND[m.kind].label}</span>
                         <div className="mt-1 text-sm">{r ? <Link href={r.href} className="font-medium text-primary hover:underline">{r.label}</Link> : <span className="text-muted-foreground">{m.reason ?? ''}</span>}</div>

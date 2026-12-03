@@ -5,6 +5,7 @@ import type { DocRow } from '@/lib/queries';
 import { stateName } from '@/lib/states';
 import type { Business } from '@/lib/types';
 import { amountInWords } from '@/lib/words';
+import { formatTime } from '@/lib/month';
 
 const pdfDate = (iso: string) =>
   iso ? new Date(`${iso.slice(0, 10)}T00:00:00Z`).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' }) : '';
@@ -73,6 +74,7 @@ export function InvoicePaper({ doc, business: b, logoUrl, signatureUrl, upiQr, d
         <div className="w-[270px] border-l-[3px] border-[#b8862b] pl-3">
           <Field label="Invoice no." value={doc.doc_no || (draft ? 'Given on save' : '')} strong />
           <Field label="Date" value={pdfDate(doc.date)} />
+          {doc.created_at && <Field label="Time" value={formatTime(doc.created_at)} />}
           <Field label="Place of supply" value={doc.place_of_supply ? `${stateName(doc.place_of_supply)} (${doc.place_of_supply})` : '—'} />
           {gst && money && <Field label="Tax" value={doc.inter_state ? 'IGST' : 'CGST + SGST'} />}
         </div>

@@ -6,7 +6,7 @@ import { must } from '@/lib/action';
 import { lastMonths, shortINR, sumByMonth, topWithOthers } from '@/lib/dashboard';
 import { todayIST } from '@/lib/fy';
 import { formatINR } from '@/lib/gst';
-import { formatDate, monthRange } from '@/lib/month';
+import { formatDate, formatTime, monthRange } from '@/lib/month';
 import { getShops } from '@/lib/queries';
 import { shopLabel } from '@/components/Shop';
 import { createServerSupabase } from '@/lib/supabase/server';
@@ -16,7 +16,7 @@ type Summary = {
   low_stock: { item_id: string; name: string; qty: number; unit: string }[];
   by_shop: { shop_id: number; today_sales_paise: number; month_sales_paise: number; to_receive_paise: number; to_pay_paise: number }[];
 };
-type Inv = { id: string; doc_no: string; date: string; total_paise: number; status: string; party: { name: string } };
+type Inv = { id: string; created_at: string; doc_no: string; date: string; total_paise: number; status: string; party: { name: string } };
 
 function greeting(): string {
   const h = Number(new Date().toLocaleString('en-IN', { hour: 'numeric', hour12: false, timeZone: 'Asia/Kolkata' }));
@@ -34,7 +34,7 @@ export default async function HomePage() {
   const [shops, summary, invoices, purchases, lines, received, stock, items, balances, parties] = await Promise.all([
     getShops(),
     q<Summary>(supabase.rpc('dashboard_summary', { p_today: today })),
-    q<Inv[]>(supabase.from('invoice').select('id, doc_no, date, total_paise, status, party:party_id(name)').gte('date', since).order('date', { ascending: false }).order('seq', { ascending: false })),
+    q<Inv[]>(supabase.from('invoice').select('id, created_at, doc_no, date, total_paise, status, party:party_id(name)').gte('date', since).order('date', { ascending: false }).order('seq', { ascending: false })),
     q<{ date: string; total_paise: number }[]>(supabase.from('purchase').select('date, total_paise').is('deleted_at', null).gte('date', since)),
     q<{ item_id: string; description: string; taxable_paise: number }[]>(supabase.from('invoice_line')
       .select('item_id, description, taxable_paise, invoice:invoice_id!inner(date, status)')
@@ -175,7 +175,7 @@ export default async function HomePage() {
                       <div className="text-xs font-normal text-muted-foreground sm:hidden">{r.doc_no}</div>
                     </td>
                     <td className="hidden text-muted-foreground sm:table-cell">{r.doc_no}</td>
-                    <td className="hidden text-muted-foreground sm:table-cell">{formatDate(r.date)}</td>
+                    <td className="hidden text-muted-foreground sm:table-cell">{formatDate(r.date)}, {formatTime(r.created_at)}</td>
                     <td className="num text-right font-semibold">
                       {r.status === 'cancelled' ? <span className="chip bg-pay-soft text-pay">Cancelled</span> : formatINR(Number(r.total_paise))}
                     </td>

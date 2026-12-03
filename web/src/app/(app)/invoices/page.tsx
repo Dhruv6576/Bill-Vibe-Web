@@ -5,13 +5,13 @@ import { must } from '@/lib/action';
 import { allocateAll, type InvoiceStatus } from '@/lib/allocation';
 import { todayIST } from '@/lib/fy';
 import { formatINR } from '@/lib/gst';
-import { formatDate, monthRange, safeMonth } from '@/lib/month';
+import { formatDate, formatTime, monthRange, safeMonth } from '@/lib/month';
 import { createServerSupabase } from '@/lib/supabase/server';
 import { safeShop, ShopFilter, ShopTag } from '@/components/Shop';
 import { getShops } from '@/lib/queries';
 
 type Search = Promise<{ month?: string; q?: string; status?: string; sort?: string; dir?: string; shop?: string }>;
-type Row = { id: string; shop_id: number; doc_no: string; date: string; total_paise: number; status: string; party_id: string; party: { name: string; gstin: string | null; phone: string | null } };
+type Row = { id: string; shop_id: number; created_at: string; doc_no: string; date: string; total_paise: number; status: string; party_id: string; party: { name: string; gstin: string | null; phone: string | null } };
 type Tab = 'all' | 'unpaid' | 'partial' | 'paid' | 'cancelled';
 
 const PILL: Record<string, string> = {
@@ -32,7 +32,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Sea
   const shopById = new Map(shops.map((s) => [s.id, s]));
 
   const supabase = await createServerSupabase();
-  let query = supabase.from('invoice').select('id, shop_id, doc_no, date, total_paise, status, party_id, party:party_id!inner(name, gstin, phone)');
+  let query = supabase.from('invoice').select('id, shop_id, created_at, doc_no, date, total_paise, status, party_id, party:party_id!inner(name, gstin, phone)');
   if (shop) query = query.eq('shop_id', shop);
   if (!all) { const { from, to } = monthRange(month); query = query.gte('date', from).lt('date', to); }
   const rows = must(await query.order('date', { ascending: false }).order('seq', { ascending: false })) as unknown as Row[];
@@ -126,7 +126,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Sea
                   <tr key={r.id}>
                     <td>
                       <Link href={`/invoices/${r.id}`} className="font-mono text-[0.82rem] font-semibold hover:text-gold">{r.doc_no}</Link>
-                      <div className="flex items-center gap-1.5 text-xs text-muted-foreground"><ShopTag shop={shopById.get(r.shop_id)} className="!px-1.5 !py-0 text-[0.68rem]" />{formatDate(r.date)}</div>
+                      <div className="flex items-center gap-1.5 text-xs text-muted-foreground"><ShopTag shop={shopById.get(r.shop_id)} className="!px-1.5 !py-0 text-[0.68rem]" />{formatDate(r.date)}, {formatTime(r.created_at)}</div>
                     </td>
                     <td className="max-w-[260px]">
                       <Link href={`/parties/${r.party_id}`} className="block truncate font-medium hover:text-gold">{r.party.name}</Link>

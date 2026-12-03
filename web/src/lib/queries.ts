@@ -81,7 +81,7 @@ export type DocLineRow = {
   itc_eligible?: boolean;
 };
 export type DocRow = {
-  id: string; shop_id?: number; date: string; party_id: string; inter_state: boolean; place_of_supply?: string; doc_no?: string;
+  id: string; shop_id?: number; created_at?: string; date: string; party_id: string; inter_state: boolean; place_of_supply?: string; doc_no?: string;
   supplier_bill_no?: string | null; status?: 'active' | 'cancelled'; deleted_at?: string | null;
   freight_paise: number; packing_paise: number; bill_discount_paise: number; taxable_paise: number;
   cgst_paise: number; sgst_paise: number; igst_paise: number; round_off_paise: number; total_paise: number; notes: string | null;

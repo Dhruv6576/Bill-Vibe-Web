@@ -12,7 +12,7 @@ import { todayIST } from '@/lib/fy';
 import { calcDocument, formatINR, GST_RATES, type GstRate, rupeesToPaise } from '@/lib/gst';
 import type { DocRow, ItemWithStock, LastRates } from '@/lib/queries';
 import { formatDate } from '@/lib/month';
-import { parcelProblem, type Parcels, qtyIn, setQty, splitEvenly } from '@/lib/parcels';
+import { parcelProblem, type Parcels, qtyIn, setQtyAuto, splitEvenly } from '@/lib/parcels';
 import type { SaveResult } from '@/lib/save';
 import { GST_STATES, stateName } from '@/lib/states';
 import type { Business, Party } from '@/lib/types';
@@ -368,7 +368,7 @@ export function DocumentForm({ mode, parties, items, shops, doc, copyFrom, defau
                 <button type="button" className="btn" onClick={() => set({ parcels: splitEvenly(qtys, f.parcels!.length) })}>Split evenly again</button>
               )}
               <p className="min-w-0 flex-1 pb-2 text-sm text-muted-foreground">
-                {f.parcels ? 'Pieces are split evenly. Change any box; every piece must be in a parcel.' : 'Leave empty if you do not want parcel details printed.'}
+                {f.parcels ? 'Pieces are split evenly. Type how many go in each parcel; the last parcel fills itself with the rest.' : 'Leave empty if you do not want parcel details printed.'}
               </p>
             </div>
             {f.parcels && (
@@ -382,13 +382,19 @@ export function DocumentForm({ mode, parties, items, shops, doc, copyFrom, defau
                       return (
                         <tr key={l.key}>
                           <td className="max-w-[200px] truncate font-medium">{i + 1}. {l.description}</td>
-                          {f.parcels!.map((p, pi) => (
-                            <td key={pi} className="text-right">
-                              <input aria-label={`${l.description} in parcel ${pi + 1}`} inputMode="decimal" className="input h-9 w-20 text-right"
-                                value={qtyIn(p, i + 1) || ''} placeholder="0"
-                                onChange={(e) => set({ parcels: setQty(f.parcels!, pi, i + 1, num(e.target.value)) })} />
-                            </td>
-                          ))}
+                          {f.parcels!.map((p, pi) => {
+                            // The last parcel fills itself with what is left; the others are typed.
+                            const auto = pi === f.parcels!.length - 1;
+                            return (
+                              <td key={pi} className="text-right">
+                                <input aria-label={`${l.description} in parcel ${pi + 1}${auto ? ' (filled automatically)' : ''}`} inputMode="decimal"
+                                  readOnly={auto} title={auto ? 'Filled automatically with what is left' : undefined}
+                                  className={`input h-9 w-20 text-right ${auto ? 'cursor-default border-dashed bg-muted/60 text-muted-foreground' : ''}`}
+                                  value={qtyIn(p, i + 1) || ''} placeholder="0"
+                                  onChange={(e) => set({ parcels: setQtyAuto(f.parcels!, pi, i + 1, num(e.target.value), num(l.qty)) })} />
+                              </td>
+                            );
+                          })}
                           <td className={`num text-right font-semibold ${ok ? 'text-receive' : 'text-pay'}`}>{+packed.toFixed(3)} / {num(l.qty)} {l.unit}</td>
                         </tr>
                       );

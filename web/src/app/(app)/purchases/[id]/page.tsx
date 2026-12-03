@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation';
 import { ActionButton } from '@/components/ActionButton';
 import { DocumentView } from '@/components/DocumentView';
 import { PageHeader } from '@/components/kit';
-import { formatDate } from '@/lib/month';
+import { formatDate, formatDateTime } from '@/lib/month';
 import { getDocument, getShop } from '@/lib/queries';
 import { ShopTag } from '@/components/Shop';
 import { deletePurchase, restorePurchase } from '../actions';
@@ -19,7 +19,7 @@ export default async function PurchasePage({ params }: { params: Promise<{ id: s
     <div className="space-y-4">
       <PageHeader back={{ href: '/purchases', label: 'Purchases' }}
         title={doc.supplier_bill_no ? `Purchase bill ${doc.supplier_bill_no}` : 'Purchase'}
-        sub={<><ShopTag shop={shop ?? undefined} className="mr-2" />{formatDate(doc.date)}{deleted && <span className="chip ml-3 bg-pay-soft text-pay">Deleted</span>}</>} />
+        sub={<><ShopTag shop={shop ?? undefined} className="mr-2" />{formatDate(doc.date)}{doc.created_at && <span className="ml-2 text-xs">Entered {formatDateTime(doc.created_at)}</span>}{deleted && <span className="chip ml-3 bg-pay-soft text-pay">Deleted</span>}</>} />
       {!deleted && (
         <div className="flex flex-wrap gap-2">
           <Link href={`/payments?new=1&party=${doc.party_id}&direction=out&purchase=${id}&shop=${doc.shop_id ?? 1}`} className="btn btn-primary"><ArrowUpRight aria-hidden />Pay supplier</Link>

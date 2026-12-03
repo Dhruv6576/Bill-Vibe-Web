@@ -40,3 +40,15 @@ export function parcelProblem(qtys: number[], parcels: Parcels): string | null {
   if (parcels.some((p) => p.every((e) => e.line > qtys.length))) return 'A parcel is empty';
   return null;
 }
+
+/**
+ * Typing in any parcel but the last: the last parcel takes what is left of the line, so the line always adds up.
+ * The last parcel cannot go below 0; if the others already hold too much, the mismatch shows.
+ */
+export function setQtyAuto(parcels: Parcels, parcel: number, line: number, qty: number, lineQty: number): Parcels {
+  const last = parcels.length - 1;
+  const next = setQty(parcels, parcel, line, qty);
+  if (parcel === last) return next;
+  const others = next.slice(0, last).reduce((s, p) => s + qtyIn(p, line), 0);
+  return setQty(next, last, line, Math.max(0, round3(lineQty - others)));
+}

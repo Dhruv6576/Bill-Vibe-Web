@@ -7,7 +7,7 @@ import { SharePdfButton } from '@/components/SharePdfButton';
 import { PageHeader } from '@/components/kit';
 import { maybe } from '@/lib/action';
 import { formatINR } from '@/lib/gst';
-import { formatDate } from '@/lib/month';
+import { formatDate, formatTime } from '@/lib/month';
 import { getPartyLedger, getShops, type LedgerRow } from '@/lib/queries';
 import { ShopTag } from '@/components/Shop';
 import { stateName } from '@/lib/states';
@@ -137,7 +137,7 @@ export default async function PartyPage({ params, searchParams }: { params: Prom
                 const Icon = look.icon;
                 return (
                   <tr key={`${r.kind}-${r.source_id}`} className={`border-l-4 ${look.bar}`}>
-                    <td className="whitespace-nowrap text-muted-foreground">{formatDate(r.date)}</td>
+                    <td className="whitespace-nowrap text-muted-foreground">{formatDate(r.date)}<div className="text-xs">{formatTime(r.created_at)}</div></td>
                     <td>
                       <Link href={look.href(r.source_id)} className="inline-flex items-center gap-2 hover:underline">
                         <ShopTag shop={shopById.get(r.shop_id)} className="text-[0.68rem]" />

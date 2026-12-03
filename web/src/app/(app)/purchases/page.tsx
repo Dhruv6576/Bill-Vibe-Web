@@ -4,12 +4,12 @@ import { Empty, Meta, MonthNav, PageHeader, SearchBox } from '@/components/kit';
 import { must } from '@/lib/action';
 import { todayIST } from '@/lib/fy';
 import { formatINR } from '@/lib/gst';
-import { formatDate, monthRange, safeMonth } from '@/lib/month';
+import { formatDate, formatTime, monthRange, safeMonth } from '@/lib/month';
 import { createServerSupabase } from '@/lib/supabase/server';
 import { safeShop, ShopFilter, ShopTag } from '@/components/Shop';
 import { getShops } from '@/lib/queries';
 
-type Row = { id: string; shop_id: number; supplier_bill_no: string | null; date: string; total_paise: number; party: { name: string } };
+type Row = { id: string; shop_id: number; created_at: string; supplier_bill_no: string | null; date: string; total_paise: number; party: { name: string } };
 
 export default async function PurchasesPage({ searchParams }: { searchParams: Promise<{ month?: string; q?: string; shop?: string }> }) {
   const params = await searchParams;
@@ -18,7 +18,7 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
   const { from, to } = monthRange(month);
   const shop = safeShop(params.shop);
   const supabase = await createServerSupabase();
-  let query = supabase.from('purchase').select('id, shop_id, supplier_bill_no, date, total_paise, party:party_id!inner(name)')
+  let query = supabase.from('purchase').select('id, shop_id, created_at, supplier_bill_no, date, total_paise, party:party_id!inner(name)')
     .is('deleted_at', null).gte('date', from).lt('date', to);
   if (shop) query = query.eq('shop_id', shop);
   const [rows, shops] = await Promise.all([query.order('date', { ascending: false }).then((r) => must(r) as unknown as Row[]), getShops()]);
@@ -56,7 +56,7 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
             <Link key={r.id} href={`/purchases/${r.id}`} className="row">
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-semibold">{r.party.name}</span>
-                <Meta><ShopTag shop={shopById.get(r.shop_id)} /><span>{formatDate(r.date)}</span>{r.supplier_bill_no && <span>Bill {r.supplier_bill_no}</span>}</Meta>
+                <Meta><ShopTag shop={shopById.get(r.shop_id)} /><span>{formatDate(r.date)}</span><span className="whitespace-nowrap">{formatTime(r.created_at)}</span>{r.supplier_bill_no && <span>Bill {r.supplier_bill_no}</span>}</Meta>
               </span>
               <span className="num font-semibold whitespace-nowrap">{formatINR(Number(r.total_paise))}</span>
               <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden />

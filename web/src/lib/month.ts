@@ -39,3 +39,17 @@ export function formatDate(iso: string | null | undefined): string {
   if (!iso) return '';
   return new Date(`${iso.slice(0, 10)}T00:00:00Z`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 }
+
+/** Clock time in India for a saved timestamp: "9:42 pm". */
+export function formatTime(ts: string | null | undefined): string {
+  if (!ts) return '';
+  return new Date(ts).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' }).toLowerCase();
+}
+
+/** Date and time in India for a saved timestamp: "3 Dec 2026, 9:42 pm". */
+export function formatDateTime(ts: string | null | undefined): string {
+  if (!ts) return '';
+  const d = new Date(ts);
+  const day = d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
+  return `${day}, ${formatTime(ts)}`;
+}
