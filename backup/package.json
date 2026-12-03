@@ -1,0 +1,7 @@
+{
+  "name": "munim-backup",
+  "private": true,
+  "type": "module",
+  "description": "Nightly readable backup (Excel) of the real books",
+  "dependencies": { "exceljs": "^4.4.0", "pg": "^8.13.1" }
+}

@@ -34,3 +34,6 @@ coverage
 .playwright-mcp/
 # SDD workspace
 .superpowers/
+
+# backup tool
+backup/node_modules/

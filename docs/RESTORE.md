@@ -1,68 +1,50 @@
-# BillVibe backup and restore
+# Munim backup and restore
 
-The database is backed up three ways:
+The data is kept safe three ways:
 
-1. **Nightly encrypted dump to Google Drive.** The GitHub Action `.github/workflows/backup.yml` runs at 02:00 IST and saves to Drive: 31 daily copies, plus one monthly copy kept forever.
-2. **Manual Excel export.** In the app, go to Settings → Download full backup. It contains every table, including deleted rows and the audit log.
-3. **Inside the database.** Nothing is ever hard-deleted. Every change is recorded in `audit_log`, with the old and new values.
+1. **Nightly backup to Google Drive.** At 02:00 IST every night, the GitHub Action `.github/workflows/backup.yml` puts three readable files in the owner's Drive, in the folder **Munim backups**:
+   - `Munim-backup-YYYY-MM-DD.xlsx`: everything in plain words, as Excel sheets. Amounts are in rupees. Sheets: Summary, Parties (with balances), Invoices, Invoice items, Payments, Purchases, Purchase items, Expenses, Items and stock, Stock movements, Workers, Attendance changes, Worker payments, Shops. It opens on a phone (Google Sheets) or a computer (Excel).
+   - `munim-database-YYYY-MM-DD.sql`: the whole database as text. It rebuilds the app exactly.
+   - `munim-logins-YYYY-MM-DD.sql`: the login accounts, so the rebuilt app keeps the same owners.
 
-## One-time setup (Windows, about 15 minutes)
+   **daily** keeps the last 31 days. **monthly** keeps the copy from the 1st of every month, forever. GitHub emails you if a night fails.
 
-Steps 1 to 3 are on your computer, step 4 is in GitHub, and step 5 checks that it works.
+   The files are not encrypted, by the owner's choice, so he can open them himself. Anyone who can open that Drive folder can read the business data, so do not share the folder.
+2. **Download any time.** In the app, go to Settings → Download full backup (Excel).
+3. **Inside the database.** Nothing is ever hard-deleted. Every change is recorded in the change history, with the old and new values.
 
-1. **Install the two tools.** In a terminal, run:
-   ```
-   winget install FiloSottile.age
-   winget install Rclone.Rclone
-   ```
-2. **Make the backup key.** Run:
-   ```
-   age-keygen -o munim-backup-key.txt
-   ```
-   This prints a public key that starts with `age1…`. **Keep `munim-backup-key.txt` offline**, in two places: for example a USB drive and a printed copy. Without it, no backup can be opened. Never commit it, never upload it, and never keep it in the same Drive as the backups.
-3. **Connect Google Drive.** Run:
+## One-time setup
+
+1. **Connect the owner's Google Drive.** On the computer, run:
    ```
    rclone config create gdrive drive scope=drive.file
    ```
-   A browser opens. Sign in with the Google account that should hold the backups, and press Allow. With `drive.file`, the backup job can see only the files it creates.
-4. **Give GitHub the three secrets.** In PowerShell, run each command yourself and paste the value when it asks. Never put these values in chat.
+   A browser opens. Sign in as **bharatbhalala59@gmail.com** and press Allow. With `drive.file`, the backup job can see only the files it creates, and nothing else in the Drive.
+2. **Give GitHub the two secrets.** In PowerShell, run each command yourself. Never put these values in chat.
    ```
-   gh secret set AGE_PUBLIC_KEY --repo Dhruv6576/Bill-Vibe-Web
-   gh secret set SUPABASE_DB_URL --repo Dhruv6576/Bill-Vibe-Web
    Get-Content "$env:APPDATA\rclone\rclone.conf" -Raw | gh secret set RCLONE_CONFIG --repo Dhruv6576/Bill-Vibe-Web
-clone
-clone.conf"
+   gh secret set SUPABASE_DB_URL --repo Dhruv6576/Bill-Vibe-Web
    ```
-   - `AGE_PUBLIC_KEY` is the `age1…` line from step 2.
-   - `SUPABASE_DB_URL` is the **Session pooler** connection string, with your database password filled in. Find it in Supabase dashboard → Connect.
-5. **Test it.** Go to GitHub → Actions → "Nightly database backup" → Run workflow. It should finish green, and a **Munim backups/daily** folder should appear in Drive with two `.dump.age` files.
-
-After that it runs every night at 02:00 IST:
-- **Munim backups/daily** keeps the last 31 days.
-- **Munim backups/monthly** keeps the copy from the 1st of every month, forever.
-- If a night fails, GitHub emails you.
+   For the second command, paste the **Session pooler** connection string, with the database password filled in. Find it in Supabase dashboard → Connect.
+3. **Test it.** Go to GitHub → Actions → "Nightly database backup" → Run workflow. It should finish green, and Drive should show **Munim backups/daily** with the three files. Open the Excel file and check the numbers match the app.
 
 ## Restore (into a new Supabase project)
 
 1. Create a new Supabase project in the Mumbai region, and copy its Session pooler connection string as `$TARGET`.
-2. Download the two `.dump.age` files for the day you want from Google Drive (Munim backups/daily or monthly).
-3. Decrypt both files:
+2. Download `munim-logins-…sql` and `munim-database-…sql` for the day you want from Drive.
+3. Restore. The logins come first, so the owner link still matches:
    ```
-   age -d -i billvibe-backup-key.txt billvibe-auth-YYYY-MM-DD.dump.age   > auth.dump
-   age -d -i billvibe-backup-key.txt billvibe-public-YYYY-MM-DD.dump.age > public.dump
+   psql "$TARGET" -f munim-logins-YYYY-MM-DD.sql
+   psql "$TARGET" -f munim-database-YYYY-MM-DD.sql
    ```
-4. Restore. The login comes first, so the owner link still matches:
-   ```
-   pg_restore --no-owner --data-only -d "$TARGET" auth.dump
-   pg_restore --no-owner --clean --if-exists -d "$TARGET" public.dump
-   ```
-5. Re-run the storage migration, which creates the bucket for logo and signature:
+4. Re-run the storage migrations, which create the bucket and its rules for logo and signature:
    ```
    psql "$TARGET" -f web/supabase/migrations/0003_storage.sql
+   psql "$TARGET" -f web/supabase/migrations/0013_books_storage.sql
    ```
    Then upload the logo and signature again in Settings.
-6. In the new project's dashboard, set **Auth → disable sign-ups** and **API → max rows = 100000**.
-7. Point the app at the new project by updating `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` in Vercel, then redeploy.
+5. In the new project's dashboard, set **Auth → disable sign-ups** and **API → max rows = 100000**.
+6. Point the app at the new project by updating `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` in Vercel, then redeploy.
 
 ## Check the restore
 
