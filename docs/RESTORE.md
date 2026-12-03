@@ -25,11 +25,13 @@ Steps 1 to 3 are on your computer, step 4 is in GitHub, and step 5 checks that i
    rclone config create gdrive drive scope=drive.file
    ```
    A browser opens. Sign in with the Google account that should hold the backups, and press Allow. With `drive.file`, the backup job can see only the files it creates.
-4. **Give GitHub the three secrets.** Run each command yourself and paste the value when it asks. Never put these values in chat.
+4. **Give GitHub the three secrets.** In PowerShell, run each command yourself and paste the value when it asks. Never put these values in chat.
    ```
    gh secret set AGE_PUBLIC_KEY --repo Dhruv6576/Bill-Vibe-Web
    gh secret set SUPABASE_DB_URL --repo Dhruv6576/Bill-Vibe-Web
-   gh secret set RCLONE_CONFIG --repo Dhruv6576/Bill-Vibe-Web < "%APPDATA%cloneclone.conf"
+   Get-Content "$env:APPDATA\rclone\rclone.conf" -Raw | gh secret set RCLONE_CONFIG --repo Dhruv6576/Bill-Vibe-Web
+clone
+clone.conf"
    ```
    - `AGE_PUBLIC_KEY` is the `age1…` line from step 2.
    - `SUPABASE_DB_URL` is the **Session pooler** connection string, with your database password filled in. Find it in Supabase dashboard → Connect.
