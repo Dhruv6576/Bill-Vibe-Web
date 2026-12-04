@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { AppSidebar, MobileTabs } from '@/components/Nav';
 import { CommandPalette } from '@/components/CommandPalette';
 import { CreateMenu } from '@/components/CreateMenu';
+import { Clock } from '@/components/Clock';
 import { IdleLock } from '@/components/IdleLock';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { LanguageSwitch } from '@/components/I18n';
@@ -42,6 +43,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <SidebarTrigger className="-ml-1 rounded-full" />
           <Separator orientation="vertical" className="mr-1 data-[orientation=vertical]:h-4" />
           <div className="flex min-w-0 flex-1 justify-center px-1"><CommandPalette /></div>
+          <Clock />
           <CreateMenu />
           <LanguageSwitch />
           <ThemeToggle />
