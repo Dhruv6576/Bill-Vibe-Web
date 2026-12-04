@@ -78,9 +78,9 @@ test('an invoice keeps its "print prices" choice and its parcels', async () => {
   const header = {
     shop_id: 1, date: '2026-12-03', party_id: party, place_of_supply: '24', inter_state: false, freight_paise: 0, packing_paise: 0,
     bill_discount_paise: 0, taxable_paise: 10000, cgst_paise: 0, sgst_paise: 0, igst_paise: 0, round_off_paise: 0, total_paise: 10000,
-    notes: null, show_amounts: false, parcels: [[{ line: 1, qty: 1 }]],
+    notes: null, show_amounts: false, show_bank: false, parcels: [[{ line: 1, qty: 1 }]],
   };
   await ownerQuery(db, 'select * from save_invoice($1, $2, $3)', [id, header, JSON.stringify([line(0)])]);
-  const [row] = await ownerQuery<{ show_amounts: boolean; parcels: unknown }>(db, 'select show_amounts, parcels from invoice where id = $1', [id]);
-  expect(row).toEqual({ show_amounts: false, parcels: [[{ line: 1, qty: 1 }]] });
+  const [row] = await ownerQuery<{ show_amounts: boolean; show_bank: boolean; parcels: unknown }>(db, 'select show_amounts, show_bank, parcels from invoice where id = $1', [id]);
+  expect(row).toEqual({ show_amounts: false, show_bank: false, parcels: [[{ line: 1, qty: 1 }]] });
 });

@@ -34,6 +34,8 @@ export const docInputSchema = z.object({
   shop_id: z.coerce.number().int().refine((n) => n === 1 || n === 2, 'Choose a shop').default(1),
   /** false = print the invoice without rates and amounts. */
   show_amounts: z.boolean().default(true),
+  /** false = leave the bank details and UPI QR code off the invoice. */
+  show_bank: z.boolean().default(true),
   parcels: z.array(z.array(z.object({ line: z.number().int().min(1), qty: z.number().positive() }))).nullish().transform((v) => (v?.length ? v : null)),
 }).refine((d) => !d.parcels || !parcelProblem(d.lines.map((l) => l.qty), d.parcels), {
   error: (iss) => { const d = iss.input as DocInputRaw; return `Parcels: ${parcelProblem(d.lines.map((l) => Number(l.qty)), d.parcels!)}`; },
@@ -71,6 +73,7 @@ export function buildDocPayload(input: DocInput, businessStateCode: string, noGs
     notes: input.notes,
     shop_id: input.shop_id,
     show_amounts: input.show_amounts,
+    show_bank: input.show_bank,
     parcels: input.parcels,
   };
   const lines = input.lines.map((l, i) => ({

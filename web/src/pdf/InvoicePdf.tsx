@@ -26,6 +26,7 @@ export function InvoicePdf({ doc, business: b, logo, signature, upiQr }: Invoice
   const totalQty = doc.lines.reduce((t, l) => t + n(l.qty), 0);
   const gst = b.gst_registered !== false;
   const money = doc.show_amounts !== false;
+  const bank = doc.show_bank !== false;
   const title = `${gst ? 'TAX INVOICE' : 'INVOICE'}${cancelled ? ' (CANCELLED)' : ''}`;
   // Without prices only #, description, HSN and qty print; a shop without GSTIN drops the tax columns.
   const cols = COLS.filter((c) => (money || ['sn', 'desc', 'hsn', 'qty'].includes(c.key)) && (gst || !['taxable', 'gst'].includes(c.key)));
@@ -136,7 +137,7 @@ export function InvoicePdf({ doc, business: b, logo, signature, upiQr }: Invoice
         {/* Bank, UPI, terms | signature */}
         <View style={[s.row, { marginTop: 14, gap: 14, borderTopWidth: 0.6, borderColor: C.line, paddingTop: 10 }]} wrap={false}>
           <View style={{ flex: 1, gap: 8 }}>
-            {b.bank_name && (
+            {b.bank_name && bank && (
               <View>
                 <Text style={s.label}>BANK DETAILS</Text>
                 <Text style={s.semi}>{b.account_name ?? b.name}</Text>
@@ -152,7 +153,7 @@ export function InvoicePdf({ doc, business: b, logo, signature, upiQr }: Invoice
               </View>
             )}
           </View>
-          {upiQr && money && (
+          {upiQr && money && bank && (
             <View style={{ alignItems: 'center', width: 110 }}>
               <Image src={upiQr} style={{ width: 82, height: 82 }} />
               <Text style={[s.muted, { fontSize: 7.2, textAlign: 'center' }]}>Scan to pay {formatINR(n(doc.total_paise))} by UPI</Text>

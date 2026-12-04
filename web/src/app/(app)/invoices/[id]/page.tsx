@@ -44,7 +44,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
   const alloc = allocateParty(ledger).get(id) ?? { paid: 0, due: Number(doc.total_paise), status: 'unpaid' as const };
   const status = cancelled ? 'cancelled' : alloc.status;
   const total = Number(doc.total_paise);
-  const upiQr = business.upi_id && !cancelled && alloc.due > 0 && doc.show_amounts !== false
+  const upiQr = business.upi_id && !cancelled && alloc.due > 0 && doc.show_amounts !== false && doc.show_bank !== false
     ? await QRCode.toDataURL(upiUri({ upiId: business.upi_id, payeeName: business.name, amountPaise: total, note: doc.doc_no }), { margin: 1 })
     : undefined;
   const pdf = `/api/pdf/invoice/${id}`;
@@ -54,7 +54,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
   return (
     <div className="space-y-4">
       <PageHeader back={{ href: '/invoices', label: t('Invoices') }} title={<>{t('Invoice')} <span className="font-mono">{doc.doc_no}</span></>}
-        sub={<span className="flex flex-wrap items-center gap-2"><ShopTag shop={business} />{formatDate(doc.date)}{doc.created_at && <span className="text-xs">{t('Made {when}', { when: formatDateTime(doc.created_at) })}</span>}{doc.show_amounts === false && <span className="chip bg-hover-2 text-muted-foreground">{t('Printed without prices')}</span>}<span className={`chip ${PILL[status][1]}`}>{t(PILL[status][0])}</span></span>} />
+        sub={<span className="flex flex-wrap items-center gap-2"><ShopTag shop={business} />{formatDate(doc.date)}{doc.created_at && <span className="text-xs">{t('Made {when}', { when: formatDateTime(doc.created_at) })}</span>}{doc.show_amounts === false && <span className="chip bg-hover-2 text-muted-foreground">{t('Printed without prices')}</span>}{doc.show_bank === false && <span className="chip bg-hover-2 text-muted-foreground">{t('No bank details or QR')}</span>}<span className={`chip ${PILL[status][1]}`}>{t(PILL[status][0])}</span></span>} />
 
       <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
         {/* The invoice paper */}

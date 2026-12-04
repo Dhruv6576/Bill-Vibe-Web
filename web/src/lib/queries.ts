@@ -85,7 +85,7 @@ export type DocRow = {
   supplier_bill_no?: string | null; status?: 'active' | 'cancelled'; deleted_at?: string | null;
   freight_paise: number; packing_paise: number; bill_discount_paise: number; taxable_paise: number;
   cgst_paise: number; sgst_paise: number; igst_paise: number; round_off_paise: number; total_paise: number; notes: string | null;
-  show_amounts?: boolean; parcels?: Parcels | null;
+  show_amounts?: boolean; show_bank?: boolean; parcels?: Parcels | null;
   party: Party; lines: DocLineRow[];
 };
 

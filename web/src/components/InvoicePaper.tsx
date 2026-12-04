@@ -26,6 +26,7 @@ export function InvoicePaper({ doc, business: b, logoUrl, signatureUrl, upiQr, d
   const place = [b.city, b.pincode && `- ${b.pincode}`].filter(Boolean).join(' ');
   const gst = b.gst_registered !== false;
   const money = doc.show_amounts !== false;
+  const bank = doc.show_bank !== false;
   const title = `${gst ? 'TAX INVOICE' : 'INVOICE'}${cancelled ? ' (CANCELLED)' : ''}`;
 
   return (
@@ -176,7 +177,7 @@ export function InvoicePaper({ doc, business: b, logoUrl, signatureUrl, upiQr, d
       {/* Bank, UPI, terms | signature */}
       <div className="mt-5 flex gap-5 border-t border-[#d9d2c5] pt-3">
         <div className="min-w-0 flex-1 space-y-2">
-          {b.bank_name && (
+          {b.bank_name && bank && (
             <div>
               <div className="text-[9.5px] tracking-wide text-[#6b645a]">BANK DETAILS</div>
               <div className="font-semibold">{b.account_name ?? b.name}</div>
@@ -192,7 +193,7 @@ export function InvoicePaper({ doc, business: b, logoUrl, signatureUrl, upiQr, d
             </div>
           )}
         </div>
-        {upiQr && money && (
+        {upiQr && money && bank && (
           <div className="w-[120px] text-center">
             <img src={upiQr} alt="UPI payment QR code" className="mx-auto size-[104px]" />
             <div className="text-[9.5px] text-[#6b645a]">Scan to pay {formatINR(n(doc.total_paise))} by UPI</div>

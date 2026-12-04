@@ -86,13 +86,13 @@ describe('shops, prices on print, parcels', () => {
   });
 
   test('defaults: shop 1, prices shown, no parcels', () => {
-    expect(buildDocPayload(parse(docInputSchema, raw), '24').header).toMatchObject({ shop_id: 1, show_amounts: true, parcels: null });
+    expect(buildDocPayload(parse(docInputSchema, raw), '24').header).toMatchObject({ shop_id: 1, show_amounts: true, show_bank: true, parcels: null });
   });
 
   test('parcels must hold every piece', () => {
     const two = [[{ line: 1, qty: 6 }], [{ line: 1, qty: 4 }]];
-    expect(buildDocPayload(parse(docInputSchema, { ...raw, parcels: two, show_amounts: false }), '24').header)
-      .toMatchObject({ parcels: two, show_amounts: false });
+    expect(buildDocPayload(parse(docInputSchema, { ...raw, parcels: two, show_amounts: false, show_bank: false }), '24').header)
+      .toMatchObject({ parcels: two, show_amounts: false, show_bank: false });
     expect(() => parse(docInputSchema, { ...raw, parcels: [[{ line: 1, qty: 6 }]] })).toThrow('Parcels: Item 1: parcels hold 6 of 10');
   });
 });

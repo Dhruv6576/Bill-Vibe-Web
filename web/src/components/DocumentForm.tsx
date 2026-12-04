@@ -26,7 +26,7 @@ type Line = {
 type Form = {
   id: string; date: string; party_id: string; place_of_supply: string; supplier_bill_no: string;
   freight: string; packing: string; bill_discount: string; notes: string; lines: Line[];
-  shop_id: number; show_amounts: boolean; parcels: Parcels | null;
+  shop_id: number; show_amounts: boolean; show_bank: boolean; parcels: Parcels | null;
 };
 
 const DRAFT_KEY = 'draft:invoice';
@@ -41,7 +41,7 @@ function fromDoc(doc: DocRow): Form {
     id: doc.id, date: doc.date, party_id: doc.party_id, place_of_supply: doc.place_of_supply ?? doc.party.state_code,
     supplier_bill_no: doc.supplier_bill_no ?? '', freight: rs(doc.freight_paise), packing: rs(doc.packing_paise),
     bill_discount: rs(doc.bill_discount_paise), notes: doc.notes ?? '',
-    shop_id: doc.shop_id ?? 1, show_amounts: doc.show_amounts ?? true, parcels: doc.parcels ?? null,
+    shop_id: doc.shop_id ?? 1, show_amounts: doc.show_amounts ?? true, show_bank: doc.show_bank ?? true, parcels: doc.parcels ?? null,
     lines: doc.lines.map((l) => ({
       key: newKey(), item_id: l.item_id, description: l.description, hsn: l.hsn ?? '', qty: String(Number(l.qty)), unit: l.unit,
       rate: rs(l.rate_paise), discount_pct: String(Number(l.discount_pct)), gst_rate: String(l.gst_rate), itc_eligible: l.itc_eligible ?? true,
@@ -52,7 +52,7 @@ function fromDoc(doc: DocRow): Form {
 const emptyForm = (party?: Party): Form => ({
   id: crypto.randomUUID(), date: todayIST(), party_id: party?.id ?? '', place_of_supply: party?.state_code ?? '',
   supplier_bill_no: '', freight: '', packing: '', bill_discount: '', notes: '', lines: [],
-  shop_id: 1, show_amounts: true, parcels: null,
+  shop_id: 1, show_amounts: true, show_bank: true, parcels: null,
 });
 
 function readDraft(): Form | null {
@@ -170,7 +170,7 @@ export function DocumentForm({ mode, parties, items, shops, doc, copyFrom, defau
     status: 'active', freight_paise: paise(f.freight), packing_paise: paise(f.packing), bill_discount_paise: paise(f.bill_discount),
     taxable_paise: totals?.taxablePaise ?? 0, cgst_paise: totals?.cgst ?? 0, sgst_paise: totals?.sgst ?? 0, igst_paise: totals?.igst ?? 0,
     round_off_paise: totals?.roundOffPaise ?? 0, total_paise: totals?.totalPaise ?? 0, notes: f.notes || null,
-    shop_id: f.shop_id, show_amounts: f.show_amounts, parcels: f.parcels,
+    shop_id: f.shop_id, show_amounts: f.show_amounts, show_bank: f.show_bank, parcels: f.parcels,
     party: party as Party,
     lines: totals ? f.lines.map((l, i) => ({
       item_id: l.item_id, description: l.description, hsn: l.hsn || null, qty: num(l.qty), unit: l.unit, rate_paise: paise(l.rate),
@@ -206,7 +206,7 @@ export function DocumentForm({ mode, parties, items, shops, doc, copyFrom, defau
       {draft && (
         <div role="status" className="flex flex-wrap items-center gap-3 rounded-xl border border-warn/40 bg-warn-soft p-4">
           <span className="min-w-0 flex-1 text-warn">{t('You have an unsaved invoice from before.')}</span>
-          <button type="button" className="btn btn-primary" onClick={() => { setF({ ...draft, shop_id: draft.shop_id ?? 1, show_amounts: draft.show_amounts ?? true, parcels: draft.parcels ?? null }); setDraft(null); }}>{t('Restore it')}</button>
+          <button type="button" className="btn btn-primary" onClick={() => { setF({ ...draft, shop_id: draft.shop_id ?? 1, show_amounts: draft.show_amounts ?? true, show_bank: draft.show_bank ?? true, parcels: draft.parcels ?? null }); setDraft(null); }}>{t('Restore it')}</button>
           <button type="button" className="btn" onClick={() => { writeDraft(null); setDraft(null); }}>{t('Discard')}</button>
         </div>
       )}
@@ -231,6 +231,16 @@ export function DocumentForm({ mode, parties, items, shops, doc, copyFrom, defau
             <div className="seg" role="group">
               {([[true, t('Yes, with prices')], [false, t('No, quantities only')]] as const).map(([v, label]) => (
                 <a key={label} href="#" aria-current={f.show_amounts === v ? 'true' : undefined} onClick={(e) => { e.preventDefault(); set({ show_amounts: v }); }}>{label}</a>
+              ))}
+            </div>
+          </fieldset>
+        )}
+        {mode === 'invoice' && (
+          <fieldset>
+            <legend className="mb-1.5 text-[0.85rem] font-medium text-muted-foreground">{t('Print bank details and UPI QR code?')}</legend>
+            <div className="seg" role="group">
+              {([[true, t('Yes, show them')], [false, t('No, leave them off')]] as const).map(([v, label]) => (
+                <a key={label} href="#" aria-current={f.show_bank === v ? 'true' : undefined} onClick={(e) => { e.preventDefault(); set({ show_bank: v }); }}>{label}</a>
               ))}
             </div>
           </fieldset>

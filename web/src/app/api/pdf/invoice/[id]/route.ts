@@ -21,7 +21,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const [logo, signature, upiQr] = await Promise.all([
     assetDataUri(business.logo_path),
     assetDataUri(business.signature_path),
-    business.upi_id && total > 0 && doc.status === 'active' && doc.show_amounts !== false
+    business.upi_id && total > 0 && doc.status === 'active' && doc.show_amounts !== false && doc.show_bank !== false
       ? QRCode.toDataURL(upiUri({ upiId: business.upi_id, payeeName: business.name, amountPaise: total, note: doc.doc_no }), { margin: 1 })
       : undefined,
   ]);
