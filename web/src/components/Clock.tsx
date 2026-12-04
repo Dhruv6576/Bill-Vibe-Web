@@ -24,11 +24,8 @@ export function Clock() {
       </div>
       <div className="leading-tight">
         <div className="text-sm font-semibold">{fmt(now, { weekday: 'long' })}</div>
-        <div className="text-xs text-muted-foreground">
-          {fmt(now, { day: 'numeric', month: 'long', year: 'numeric' })} ·{' '}
-          <span className="font-semibold text-foreground tabular-nums">
-            {fmt(now, { hour: 'numeric', minute: '2-digit', hour12: true }).toUpperCase()}
-          </span>
+        <div className="text-xs font-semibold tabular-nums">
+          {fmt(now, { hour: 'numeric', minute: '2-digit', hour12: true }).toUpperCase()}
         </div>
       </div>
     </div>
