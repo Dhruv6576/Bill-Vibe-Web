@@ -10,7 +10,8 @@ import { formatDate, formatTime, monthRange } from '@/lib/month';
 import { getShops } from '@/lib/queries';
 import { getT } from '@/lib/i18n/server';
 import type { T } from '@/lib/i18n';
-import { shopLabel } from '@/components/Shop';
+import { safeShop, shopLabel } from '@/components/Shop';
+import { ShopFilter } from '@/components/ShopFilter';
 import { followUps } from '@/lib/followup';
 import { reminderMessage, waLink } from '@/lib/receipt';
 import { BellRing, MessageCircle } from 'lucide-react';
@@ -28,8 +29,9 @@ function greeting(t: T): string {
   return h < 12 ? t('Good morning') : h < 17 ? t('Good afternoon') : t('Good evening');
 }
 
-export default async function HomePage() {
+export default async function HomePage({ searchParams }: { searchParams: Promise<{ shop?: string }> }) {
   const t = await getT();
+  const shop = safeShop((await searchParams).shop);
   const supabase = await createServerSupabase();
   const today = todayIST();
   const months = lastMonths(today, 6);
@@ -37,27 +39,39 @@ export default async function HomePage() {
   const { from: monthFrom, to: monthTo } = monthRange(today.slice(0, 7));
   const q = <T,>(p: PromiseLike<{ data: unknown; error: { message: string } | null }>) => Promise.resolve(p).then((r) => must(r as never) as T);
 
-  const [shopDues, followLedger, shops, summary, invoices, purchases, lines, received, stock, items, balances, parties] = await Promise.all([
-    q<{ party_id: string; balance_paise: number }[]>(supabase.from('party_shop_balance').select('party_id, balance_paise').gt('balance_paise', 0)),
-    q<{ party_id: string; kind: string; source_id: string | null; date: string; created_at: string; debit_paise: number; credit_paise: number }[]>(
-      supabase.from('party_ledger').select('party_id, kind, source_id, date, created_at, debit_paise, credit_paise').in('kind', ['invoice', 'opening', 'payment_in'])),
+  // ?shop=1 or 2 shows one shop only; no shop = both together. Stock is shared, so it never filters.
+  let dues = supabase.from('party_shop_balance').select('party_id, balance_paise').gt('balance_paise', 0);
+  let ledger = supabase.from('party_ledger').select('party_id, kind, source_id, date, created_at, debit_paise, credit_paise').in('kind', ['invoice', 'opening', 'payment_in']);
+  let invQ = supabase.from('invoice').select('id, created_at, doc_no, date, total_paise, status, party:party_id(name)').gte('date', since);
+  let purQ = supabase.from('purchase').select('date, total_paise').is('deleted_at', null).gte('date', since);
+  let lineQ = supabase.from('invoice_line').select('item_id, description, taxable_paise, invoice:invoice_id!inner(date, status, shop_id)')
+    .gte('invoice.date', monthFrom).lt('invoice.date', monthTo).eq('invoice.status', 'active');
+  let topQ = supabase.from(shop ? 'party_shop_balance' : 'party_balance').select('party_id, balance_paise').gt('balance_paise', 0);
+  if (shop) {
+    dues = dues.eq('shop_id', shop); ledger = ledger.eq('shop_id', shop); invQ = invQ.eq('shop_id', shop);
+    purQ = purQ.eq('shop_id', shop); lineQ = lineQ.eq('invoice.shop_id', shop); topQ = topQ.eq('shop_id', shop);
+  }
+  const [shopDues, followLedger, shops, summary, invoices, purchases, lines, allReceived, stock, items, balances, parties] = await Promise.all([
+    q<{ party_id: string; balance_paise: number }[]>(dues),
+    q<{ party_id: string; kind: string; source_id: string | null; date: string; created_at: string; debit_paise: number; credit_paise: number }[]>(ledger),
     getShops(),
     q<Summary>(supabase.rpc('dashboard_summary', { p_today: today })),
-    q<Inv[]>(supabase.from('invoice').select('id, created_at, doc_no, date, total_paise, status, party:party_id(name)').gte('date', since).order('date', { ascending: false }).order('seq', { ascending: false })),
-    q<{ date: string; total_paise: number }[]>(supabase.from('purchase').select('date, total_paise').is('deleted_at', null).gte('date', since)),
-    q<{ item_id: string; description: string; taxable_paise: number }[]>(supabase.from('invoice_line')
-      .select('item_id, description, taxable_paise, invoice:invoice_id!inner(date, status)')
-      .gte('invoice.date', monthFrom).lt('invoice.date', monthTo).eq('invoice.status', 'active')),
+    q<Inv[]>(invQ.order('date', { ascending: false }).order('seq', { ascending: false })),
+    q<{ date: string; total_paise: number }[]>(purQ),
+    q<{ item_id: string; description: string; taxable_paise: number }[]>(lineQ),
     q<{ amount_paise: number; shop_id: number }[]>(supabase.from('payment').select('amount_paise, shop_id').eq('direction', 'in').neq('mode', 'transfer').is('deleted_at', null).gte('date', monthFrom).lt('date', monthTo)),
     q<{ item_id: string; qty: number }[]>(supabase.from('item_stock').select('item_id, qty')),
     q<{ id: string; low_stock_qty: number }[]>(supabase.from('item').select('id, low_stock_qty').is('deleted_at', null)),
-    q<{ party_id: string; balance_paise: number }[]>(supabase.from('party_balance').select('party_id, balance_paise').gt('balance_paise', 0).order('balance_paise', { ascending: false }).limit(5)),
+    q<{ party_id: string; balance_paise: number }[]>(topQ.order('balance_paise', { ascending: false }).limit(5)),
     q<{ id: string; name: string; phone: string | null }[]>(supabase.from('party').select('id, name, phone').is('deleted_at', null)),
   ]);
+  const received = shop ? allReceived.filter((p) => p.shop_id === shop) : allReceived;
+  // Money figures for the chosen shop, or both together.
+  const money = shop ? { ...summary, ...(summary.by_shop.find((b) => b.shop_id === shop) ?? { today_sales_paise: 0, month_sales_paise: 0, to_receive_paise: 0, to_pay_paise: 0 }) } : summary;
   const business = shops.find((s) => s.id === 1);
   if (!business) redirect('/settings');
   // "Shree Hari ₹X, H&D ₹Y" under each money figure.
-  const split = (k: keyof Summary['by_shop'][number]) =>
+  const split = (k: keyof Summary['by_shop'][number]) => shop ? undefined :
     shops.map((s) => `${shopLabel(s)} ${formatINR(Number(summary.by_shop.find((b) => b.shop_id === s.id)?.[k] ?? 0))}`).join(', ');
 
   // Sales vs purchases, last 6 months
@@ -124,14 +138,19 @@ export default async function HomePage() {
         </div>
       </section>
 
+      <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+        <span className="text-sm text-muted-foreground">{shop ? t('Showing one shop only') : t('Showing both shops together')}</span>
+        <ShopFilter shops={shops} current={shop} href={(s) => (s ? `/?shop=${s}` : '/')} />
+      </div>
+
       {/* 2. Money */}
       <section className="space-y-3">
         <SectionTitle title={t('Your money')} sub={t('This month, and what is still open')} />
         <KpiStrip items={[
-          { label: t('Sales this month'), value: formatINR(Number(summary.month_sales_paise)), help: `${split('month_sales_paise')}. ${t('Today')} ${formatINR(Number(summary.today_sales_paise))}`, tone: 'gold', href: '/invoices' },
-          { label: t('Received this month'), value: formatINR(receivedMonth), help: shops.map((s) => `${shopLabel(s)} ${formatINR(received.filter((p) => p.shop_id === s.id).reduce((t, p) => t + Number(p.amount_paise), 0))}`).join(', '), tone: 'gain', href: '/payments' },
-          { label: t('To receive'), value: formatINR(Number(summary.to_receive_paise)), help: split('to_receive_paise'), href: '/reminders' },
-          { label: t('To pay'), value: formatINR(Number(summary.to_pay_paise)), help: split('to_pay_paise'), tone: 'loss', href: '/parties?kind=supplier' },
+          { label: t('Sales this month'), value: formatINR(Number(money.month_sales_paise)), help: [split('month_sales_paise'), `${t('Today')} ${formatINR(Number(money.today_sales_paise))}`].filter(Boolean).join('. '), tone: 'gold', href: shop ? `/invoices?shop=${shop}` : '/invoices' },
+          { label: t('Received this month'), value: formatINR(receivedMonth), help: shop ? undefined : shops.map((s) => `${shopLabel(s)} ${formatINR(received.filter((p) => p.shop_id === s.id).reduce((t, p) => t + Number(p.amount_paise), 0))}`).join(', '), tone: 'gain', href: shop ? `/payments?shop=${shop}` : '/payments' },
+          { label: t('To receive'), value: formatINR(Number(money.to_receive_paise)), help: split('to_receive_paise'), href: '/reminders' },
+          { label: t('To pay'), value: formatINR(Number(money.to_pay_paise)), help: split('to_pay_paise'), tone: 'loss', href: '/parties?kind=supplier' },
         ]} />
         {chase.length > 0 && (
           <section className="card space-y-3 border-warn/40">
@@ -187,7 +206,7 @@ export default async function HomePage() {
       <section className="grid gap-4 lg:grid-cols-2">
         <div className="flex flex-col gap-3">
           <SectionTitle title={t('Who owes you most')} sub={t('Open balances, largest first')} />
-          <Panel className="flex-1" title={t('Top balances')} sub={<>{t('Total to receive')} <b className="text-foreground">{formatINR(Number(summary.to_receive_paise))}</b></>}
+          <Panel className="flex-1" title={t('Top balances')} sub={<>{t('Total to receive')} <b className="text-foreground">{formatINR(Number(money.to_receive_paise))}</b></>}
             action={<Link href="/parties?kind=customer" className="text-xs font-semibold text-gold hover:underline">{t('All parties')}</Link>}>
             <RankBars items={owes} empty={t('Nobody owes you money right now.')} />
           </Panel>

@@ -34,9 +34,12 @@ export type LedgerRow = {
 };
 
 /** Party ledger with running balance (positive = they owe us). Opening balance comes first. */
-export async function getPartyLedger(partyId: string, opening: number): Promise<LedgerRow[]> {
+/** A party's entries with running balance; `shop` limits it to one shop's book. */
+export async function getPartyLedger(partyId: string, opening: number, shop?: number): Promise<LedgerRow[]> {
   const supabase = await createServerSupabase();
-  const rows = (must(await supabase.from('party_ledger').select('*').eq('party_id', partyId).neq('kind', 'opening')) as Omit<LedgerRow, 'balance'>[]);
+  let query = supabase.from('party_ledger').select('*').eq('party_id', partyId).neq('kind', 'opening');
+  if (shop) query = query.eq('shop_id', shop);
+  const rows = (must(await query) as Omit<LedgerRow, 'balance'>[]);
   // Same day and same save time: bills before the payments against them (the sort below is stable).
   const billsFirst = [...rows].sort((a, b) => Number(b.kind === 'invoice' || b.kind === 'purchase') - Number(a.kind === 'invoice' || a.kind === 'purchase'));
   return withRunningBalance(billsFirst.map((r) => ({ ...r, qty: Number(r.debit_paise) - Number(r.credit_paise) })), opening);

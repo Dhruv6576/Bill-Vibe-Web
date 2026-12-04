@@ -5,6 +5,8 @@ import { CommandPalette } from '@/components/CommandPalette';
 import { CreateMenu } from '@/components/CreateMenu';
 import { Clock } from '@/components/Clock';
 import { IdleLock } from '@/components/IdleLock';
+import { NavProgress } from '@/components/NavProgress';
+import { Suspense } from 'react';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { LanguageSwitch } from '@/components/I18n';
 import { getT } from '@/lib/i18n/server';
@@ -58,6 +60,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <MobileTabs />
       <Toaster />
       <IdleLock />
+      <Suspense><NavProgress /></Suspense>
     </SidebarProvider>
   );
 }

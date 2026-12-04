@@ -9,7 +9,8 @@ import { maybe } from '@/lib/action';
 import { formatINR } from '@/lib/gst';
 import { formatDate, formatTime } from '@/lib/month';
 import { getPartyLedger, getShops, type LedgerRow } from '@/lib/queries';
-import { ShopTag } from '@/components/Shop';
+import { safeShop, ShopTag } from '@/components/Shop';
+import { ShopFilter } from '@/components/ShopFilter';
 import { stateName } from '@/lib/states';
 import { createServerSupabase } from '@/lib/supabase/server';
 import type { Party } from '@/lib/types';
@@ -41,16 +42,23 @@ function DrCr({ paise }: { paise: number }) {
   );
 }
 
-export default async function PartyPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ order?: string }> }) {
+export default async function PartyPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ order?: string; shop?: string }> }) {
   const t = await getT();
   const { id } = await params;
-  const oldestFirst = (await searchParams).order === 'old';
+  const sp = await searchParams;
+  const oldestFirst = sp.order === 'old';
+  const shop = safeShop(sp.shop);
+  const link = (o: { order?: string; shop?: number }) => {
+    const qs = new URLSearchParams({ ...(o.order ? { order: o.order } : {}), ...(o.shop ? { shop: String(o.shop) } : {}) }).toString();
+    return `/parties/${id}${qs ? `?${qs}` : ''}`;
+  };
   const supabase = await createServerSupabase();
   const party = maybe(await supabase.from('party').select('*').eq('id', id).maybeSingle()) as Party | null;
   if (!party) notFound();
-  const opening = Number(party.opening_balance_paise);
+  // The opening balance belongs to the first shop's book.
+  const opening = shop && shop !== 1 ? 0 : Number(party.opening_balance_paise);
   const [rows, shops, shopBal] = await Promise.all([
-    getPartyLedger(id, opening),
+    getPartyLedger(id, opening, shop),
     getShops(),
     supabase.from('party_shop_balance').select('shop_id, balance_paise').eq('party_id', id).then((r) => (r.data ?? []) as { shop_id: number; balance_paise: number }[]),
   ]);
@@ -80,14 +88,15 @@ export default async function PartyPage({ params, searchParams }: { params: Prom
         </span>} />
 
       <section className={`rounded-2xl p-5 ${balance > 0 ? 'bg-receive-soft' : balance < 0 ? 'bg-pay-soft' : 'bg-card border border-border'}`}>
-        <div className="text-muted-foreground">{t('Total balance, both shops')}</div>
+        <div className="text-muted-foreground">{shop ? t('Balance in this shop') : t('Total balance, both shops')}</div>
         <p className="num mt-1 text-[1.9rem] leading-tight"><Balance paise={balance} /></p>
         <div className="mt-3 grid gap-2 sm:grid-cols-2">
           {shops.map((s) => (
-            <div key={s.id} className="flex items-center justify-between gap-2 rounded-xl bg-card/70 px-3 py-2">
+            <Link key={s.id} href={link({ order: sp.order, shop: shop === s.id ? undefined : s.id })}
+              className={`flex items-center justify-between gap-2 rounded-xl px-3 py-2 ${shop === s.id ? 'bg-card ring-2 ring-gold' : 'bg-card/70 hover:bg-card'}`}>
               <ShopTag shop={s} />
               <span className="num font-semibold"><Balance paise={balanceIn(s.id)} /></span>
-            </div>
+            </Link>
           ))}
         </div>
         <p className="mt-2 text-xs text-muted-foreground">{t('The opening balance counts under')} {shops[0]?.short_name || shops[0]?.name}.</p>
@@ -97,17 +106,17 @@ export default async function PartyPage({ params, searchParams }: { params: Prom
         {supplierFirst ? [pay, receive] : [receive, pay]}
         <Link href={`/payments?transfer=1&from=${id}`} className="btn"><ArrowLeftRight aria-hidden />{t('Pays another party')}</Link>
         <Link href={`/invoices/new?party=${id}`} className="btn"><ReceiptText aria-hidden />{t('New invoice')}</Link>
-        <SharePdfButton url={`/api/pdf/statement/${id}`} filename={`Statement-${party.name.replace(/[^\w-]+/g, '_')}.pdf`} label={t('Share statement')} />
+        <SharePdfButton url={shop ? `/api/pdf/statement/${id}?shop=${shop}` : `/api/pdf/statement/${id}`} filename={`Statement-${party.name.replace(/[^\w-]+/g, '_')}.pdf`} label={t('Share statement')} />
       </div>
-      <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-        The statement shows both shops. One shop only:
-        {shops.map((s) => <a key={s.id} href={`/api/pdf/statement/${id}?shop=${s.id}`} target="_blank" rel="noopener" className="hover:underline"><ShopTag shop={s} /></a>)}
-      </p>
+      <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+        <span>{shop ? t('Showing one shop only. The statement shows this shop too.') : t('Showing both shops. Choose one shop:')}</span>
+        <ShopFilter shops={shops} current={shop} href={(s) => link({ order: sp.order, shop: safeShop(s) })} />
+      </div>
 
       <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="section-title">{t('Ledger')}</h2>
-          <Link href={oldestFirst ? `/parties/${id}` : `/parties/${id}?order=old`} className="btn">
+          <Link href={link({ order: oldestFirst ? undefined : 'old', shop })} className="btn">
             <ArrowDownUp aria-hidden />{oldestFirst ? t('Oldest first') : t('Newest first')}
           </Link>
         </div>

@@ -157,7 +157,7 @@ export function RankBars({ items, format = formatINR, empty }: {
 }
 
 /** The KPI strip: several big numbers in one rounded band. */
-export function KpiStrip({ items }: { items: { label: string; value: string; help: string; tone?: 'gold' | 'gain' | 'loss'; href?: string }[] }) {
+export function KpiStrip({ items }: { items: { label: string; value: string; help?: string; tone?: 'gold' | 'gain' | 'loss'; href?: string }[] }) {
   return (
     <div className="anim-rise grid gap-x-6 gap-y-4 rounded-[20px] border bg-gradient-to-b from-card to-[#FBF8F2] px-6 py-4 sm:grid-cols-2 lg:grid-cols-4 dark:to-card">
       {items.map((k, i) => {
@@ -165,7 +165,7 @@ export function KpiStrip({ items }: { items: { label: string; value: string; hel
           <>
             <span className={`text-[0.82rem] font-semibold ${k.tone === 'gain' ? 'text-receive' : k.tone === 'loss' ? 'text-pay' : 'text-muted-foreground'}`}>{k.label}</span>
             <span className={`kpi-num mt-2 block text-[clamp(1.6rem,2.3vw,2.1rem)] ${k.tone ? `is-${k.tone}` : ''}`}>{k.value}</span>
-            <span className="mt-1.5 block text-xs text-muted-foreground">{k.help}</span>
+            {k.help && <span className="mt-1.5 block text-xs text-muted-foreground">{k.help}</span>}
           </>
         );
         return (

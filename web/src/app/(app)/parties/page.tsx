@@ -7,19 +7,26 @@ import { formatINR } from '@/lib/gst';
 import { createServerSupabase } from '@/lib/supabase/server';
 import type { Party } from '@/lib/types';
 import { getT } from '@/lib/i18n/server';
+import { getShops } from '@/lib/queries';
+import { safeShop } from '@/components/Shop';
+import { ShopFilter } from '@/components/ShopFilter';
 
-type Search = Promise<{ q?: string; kind?: string; sort?: string }>;
+type Search = Promise<{ q?: string; kind?: string; sort?: string; shop?: string }>;
 
 export default async function PartiesPage({ searchParams }: { searchParams: Search }) {
   const t = await getT();
-  const { q = '', kind = '', sort = '' } = await searchParams;
+  const { q = '', kind = '', sort = '', shop: rawShop } = await searchParams;
+  const shop = safeShop(rawShop);
   const supabase = await createServerSupabase();
   let query = supabase.from('party').select('*').is('deleted_at', null).order('name');
   if (q) query = query.ilike('name', `%${q}%`);
   if (kind === 'customer' || kind === 'supplier') query = query.in('kind', [kind, 'both']);
-  const [parties, balances] = await Promise.all([
+  // One shop: that shop's balance only. Both: the total.
+  const balQ = shop ? supabase.from('party_shop_balance').select('party_id, balance_paise').eq('shop_id', shop) : supabase.from('party_balance').select('party_id, balance_paise');
+  const [parties, balances, shops] = await Promise.all([
     query.then((r) => must(r) as Party[]),
-    supabase.from('party_balance').select('party_id, balance_paise').then((r) => must(r) as { party_id: string; balance_paise: number }[]),
+    balQ.then((r) => must(r) as { party_id: string; balance_paise: number }[]),
+    getShops(),
   ]);
   const bal = new Map(balances.map((b) => [b.party_id, Number(b.balance_paise)]));
   const b = (id: string) => bal.get(id) ?? 0;
@@ -28,7 +35,10 @@ export default async function PartiesPage({ searchParams }: { searchParams: Sear
   const shown = parties.map((p) => b(p.id));
   const receive = shown.filter((b) => b > 0).reduce((s, b) => s + b, 0);
   const pay = -shown.filter((b) => b < 0).reduce((s, b) => s + b, 0);
-  const href = (o: { kind?: string; sort?: string }) => `/parties?${new URLSearchParams({ kind: o.kind ?? kind, sort: o.sort ?? sort, ...(q ? { q } : {}) })}`;
+  const href = (o: { kind?: string; sort?: string; shop?: string | null }) => {
+    const s = o.shop === undefined ? rawShop : o.shop ?? undefined;
+    return `/parties?${new URLSearchParams({ kind: o.kind ?? kind, sort: o.sort ?? sort, ...(q ? { q } : {}), ...(s && safeShop(s) ? { shop: s } : {}) })}`;
+  };
   const tab = (k: string, label: string) => ({ label, active: kind === k, href: href({ kind: k }) });
   const by = (s: string, label: string) => ({ label, active: sort === s, href: href({ sort: s }) });
 
@@ -40,8 +50,9 @@ export default async function PartiesPage({ searchParams }: { searchParams: Sear
 
       <div className="flex flex-wrap items-center gap-3">
         <Seg items={[tab('', t('All')), tab('customer', t('Customers')), tab('supplier', t('Suppliers'))]} />
-        <SearchBox q={q} placeholder={t('Search parties')} keep={{ kind, sort }} />
+        <SearchBox q={q} placeholder={t('Search parties')} keep={{ kind, sort, ...(shop ? { shop: String(shop) } : {}) }} />
         <Seg items={[by('', t('A to Z')), by('receive', t('Owes you most')), by('pay', t('You owe most'))]} />
+        <ShopFilter shops={shops} current={shop} href={(s) => href({ shop: s ?? null })} />
       </div>
 
       <div className="grid grid-cols-2 gap-3">
@@ -62,7 +73,7 @@ export default async function PartiesPage({ searchParams }: { searchParams: Sear
       ) : (
         <div className="rows">
           {parties.map((p) => (
-            <Link key={p.id} href={`/parties/${p.id}`} className="row">
+            <Link key={p.id} href={shop ? `/parties/${p.id}?shop=${shop}` : `/parties/${p.id}`} className="row">
               <span className="grid size-10 shrink-0 place-items-center rounded-full bg-primary/8 font-semibold text-primary" aria-hidden>
                 {p.name.trim().charAt(0).toUpperCase()}
               </span>

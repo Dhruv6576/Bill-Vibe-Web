@@ -257,3 +257,10 @@ html::-webkit-scrollbar-button { display: none; }
 @supports (-moz-appearance: none) {
   html { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--foreground) 24%, transparent) transparent; }
 }
+
+/* Top loading bar (NavProgress) and a visible press on every button and tab. */
+@keyframes nav-progress { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
+.nav-progress { animation: nav-progress 1.1s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .nav-progress { animation: none; width: 100%; opacity: .7; } }
+.btn:active, .seg a:active { transform: scale(.96); filter: brightness(.94); }
+.row:active { transform: scale(.995); filter: brightness(.96); }
