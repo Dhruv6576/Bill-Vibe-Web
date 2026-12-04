@@ -44,6 +44,8 @@ export async function getPartyLedger(partyId: string, opening: number): Promise<
 
 export type ItemWithStock = Item & { stock: number };
 
+export type DocImages = Record<number, { logo?: string; signature?: string }>;
+
 /** Everything the invoice/purchase form needs. */
 export async function getDocFormData(mode: 'invoice' | 'purchase') {
   const supabase = await createServerSupabase();
@@ -55,7 +57,10 @@ export async function getDocFormData(mode: 'invoice' | 'purchase') {
     supabase.from('item_stock').select('item_id, qty').then((r) => must(r) as { item_id: string; qty: number }[]),
   ]);
   const qty = new Map(stock.map((s) => [s.item_id, Number(s.qty)]));
-  return { business: shops.find((s) => s.id === 1) ?? null, shops, parties, items: items.map((i): ItemWithStock => ({ ...i, stock: qty.get(i.id) ?? 0 })), lastRates: await getLastRates(mode) };
+  // Logo and signature for the live invoice preview, per shop.
+  const images: DocImages = Object.fromEntries(await Promise.all(shops.map(async (s) =>
+    [s.id, { logo: await signedAssetUrl(s.logo_path), signature: await signedAssetUrl(s.signature_path) }] as const)));
+  return { business: shops.find((s) => s.id === 1) ?? null, shops, images, parties, items: items.map((i): ItemWithStock => ({ ...i, stock: qty.get(i.id) ?? 0 })), lastRates: await getLastRates(mode) };
 }
 
 /** Last rate given to each party for each item, keyed "partyId:itemId" (party price list). */

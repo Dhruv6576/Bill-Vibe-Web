@@ -11,7 +11,7 @@ import { useT } from '@/components/I18n';
 import { SaveStatus } from '@/components/SaveStatus';
 import { todayIST } from '@/lib/fy';
 import { calcDocument, formatINR, GST_RATES, type GstRate, rupeesToPaise } from '@/lib/gst';
-import type { DocRow, ItemWithStock, LastRates } from '@/lib/queries';
+import type { DocImages, DocRow, ItemWithStock, LastRates } from '@/lib/queries';
 import { formatDate } from '@/lib/month';
 import { parcelProblem, type Parcels, qtyIn, setQtyAuto, splitEvenly } from '@/lib/parcels';
 import type { SaveResult } from '@/lib/save';
@@ -62,7 +62,8 @@ function writeDraft(f: Form | null) {
   try { if (f) localStorage.setItem(DRAFT_KEY, JSON.stringify(f)); else localStorage.removeItem(DRAFT_KEY); } catch { /* storage blocked: draft is a convenience only */ }
 }
 
-export function DocumentForm({ mode, parties, items, shops, doc, copyFrom, defaultPartyId, lastRates = {}, save: action }: {
+export function DocumentForm({ mode, parties, items, shops, doc, copyFrom, defaultPartyId, lastRates = {}, images = {}, save: action }: {
+  images?: DocImages;
   mode: 'invoice' | 'purchase';
   /** Both shops; the bill is made under one of them. */
   shops: Business[];
@@ -461,7 +462,7 @@ export function DocumentForm({ mode, parties, items, shops, doc, copyFrom, defau
     </form>
         {showPaper && business && (
           <div className={`${view === 'split' ? 'hidden lg:sticky lg:top-20 lg:block lg:max-h-[calc(100vh-6rem)] lg:overflow-auto lg:rounded-2xl' : ''}`}>
-            <PaperFrame zoom={zoom}><InvoicePaper doc={previewDoc} business={business} draft /></PaperFrame>
+            <PaperFrame zoom={zoom}><InvoicePaper doc={previewDoc} business={business} logoUrl={images[business?.id ?? 1]?.logo} signatureUrl={images[business?.id ?? 1]?.signature} draft /></PaperFrame>
             {view === 'preview' && (
               <div className="mt-3 flex justify-end">
                 <button type="button" className="btn btn-gold rounded-full px-6 text-base font-semibold" disabled={save.state === 'saving' || !!missing} onClick={submit}>
