@@ -9,6 +9,7 @@ const db = new pg.Client({ connectionString: process.env.DATABASE_URL, ssl: { re
 await db.connect();
 const q = async (sql, params = []) => (await db.query(sql, params)).rows;
 const rs = (p) => (p == null ? null : Number(p) / 100);
+const ampm = (t) => { const [h, m] = String(t).split(':').map(Number); return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
 const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
 
 const books = await q(`select id, name from book where not is_test order by created_at`);
@@ -111,7 +112,7 @@ for (const book of books) {
     }))],
     ['Stock movements', stock.map((m) => ({ Date: m.date, Item: m.item, Type: m.kind, Qty: Number(m.qty), Reason: m.reason, Cancelled: m.voided ? 'Yes' : '' }))],
     ['Workers', workers.map((w) => ({
-      Name: w.name, Phone: w.phone, 'Monthly salary (₹)': rs(w.monthly_salary_paise), Entry: String(w.start_time).slice(0, 5), Exit: String(w.end_time).slice(0, 5),
+      Name: w.name, Phone: w.phone, 'Monthly salary (₹)': rs(w.monthly_salary_paise), Entry: ampm(w.start_time), Exit: ampm(w.end_time),
       'Weekly off': w.weekly_off == null ? 'None' : DAYS[w.weekly_off], Joined: w.joined_on, Left: w.left_on, Note: w.note, Deleted: w.deleted_at ? 'Yes' : '',
     }))],
     ['Attendance changes', workerDays.map((d) => ({ Worker: d.name, Date: d.date, What: d.kind, Hours: d.hours == null ? null : Number(d.hours), Note: d.note }))],

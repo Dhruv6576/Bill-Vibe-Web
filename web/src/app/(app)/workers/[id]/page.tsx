@@ -5,7 +5,7 @@ import { Meta, MonthNav, PageHeader } from '@/components/kit';
 import { maybe, must } from '@/lib/action';
 import { todayIST } from '@/lib/fy';
 import { formatINR } from '@/lib/gst';
-import { formatDate, monthLabel, safeMonth } from '@/lib/month';
+import { clockTime, formatDate, monthLabel, safeMonth } from '@/lib/month';
 import { DAY_LABEL, type DayStatus, monthBalance, type Worker, type WorkerDay, type WorkerPayment } from '@/lib/salary';
 import { createServerSupabase } from '@/lib/supabase/server';
 import { deleteWorkerPayment } from '../actions';
@@ -41,7 +41,7 @@ export default async function WorkerPage({ params, searchParams }: { params: Pro
       <PageHeader title={w.name} back={{ href: '/workers', label: t('Workers') }}
         sub={<span className="flex flex-wrap gap-x-4">
           <span>{formatINR(Number(w.monthly_salary_paise))} a month</span>
-          <span>{w.start_time.slice(0, 5)} to {w.end_time.slice(0, 5)}</span>
+          <span>{clockTime(w.start_time)} to {clockTime(w.end_time)}</span>
           <span>{w.weekly_off === null ? t('No weekly off') : t('{day} off', { day: t(WEEKDAYS[w.weekly_off]) })}</span>
           {w.phone && <a href={`tel:${w.phone}`} className="inline-flex items-center gap-1 font-medium text-primary hover:underline"><Phone className="size-4" aria-hidden />{w.phone}</a>}
         </span>} />

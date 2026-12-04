@@ -4,7 +4,7 @@ import { Empty, Meta, PageHeader } from '@/components/kit';
 import { must } from '@/lib/action';
 import { todayIST } from '@/lib/fy';
 import { formatINR } from '@/lib/gst';
-import { monthLabel } from '@/lib/month';
+import { clockTime, monthLabel } from '@/lib/month';
 import { monthBalance, type Worker, type WorkerDay, type WorkerPayment } from '@/lib/salary';
 import { createServerSupabase } from '@/lib/supabase/server';
 import { getT } from '@/lib/i18n/server';
@@ -52,7 +52,7 @@ export default async function WorkersPage() {
                 <span className="block truncate font-semibold">{w.name}{w.left_on && <span className="chip ml-2 bg-hover-2 text-muted-foreground">{t('Left')}</span>}</span>
                 <Meta>
                   <span>{formatINR(Number(w.monthly_salary_paise))} a month</span>
-                  <span>{w.start_time.slice(0, 5)} to {w.end_time.slice(0, 5)}</span>
+                  <span>{clockTime(w.start_time)} to {clockTime(w.end_time)}</span>
                   {sheet.count.absent > 0 && <span className="text-pay">{sheet.count.absent} absent</span>}
                   {advances > 0 && <span className="text-warn">{t('Advance')} {formatINR(advances)}</span>}
                 </Meta>

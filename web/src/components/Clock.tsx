@@ -17,7 +17,7 @@ export function Clock() {
   return (
     <div className="hidden shrink-0 items-center gap-3 md:flex" title="India time (IST)">
       <div className="w-10 overflow-hidden rounded-lg border text-center leading-none shadow-sm">
-        <div className="bg-primary py-0.5 text-[10px] font-bold uppercase tracking-wide text-primary-foreground">
+        <div className="bg-[linear-gradient(180deg,var(--gold-1),var(--gold-2))] py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#141311]">
           {fmt(now, { month: 'short' })}
         </div>
         <div className="bg-card py-1 text-base font-bold tabular-nums">{fmt(now, { day: 'numeric' })}</div>
@@ -27,7 +27,7 @@ export function Clock() {
         <div className="text-xs text-muted-foreground">
           {fmt(now, { day: 'numeric', month: 'long', year: 'numeric' })} ·{' '}
           <span className="font-semibold text-foreground tabular-nums">
-            {fmt(now, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}
+            {fmt(now, { hour: 'numeric', minute: '2-digit', hour12: true }).toUpperCase()}
           </span>
         </div>
       </div>

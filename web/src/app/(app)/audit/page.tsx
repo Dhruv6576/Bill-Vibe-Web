@@ -5,6 +5,7 @@ import { must } from '@/lib/action';
 import { AREAS, type AuditRow, changes, linkFor, subject, verb } from '@/lib/audit';
 import { createServerSupabase } from '@/lib/supabase/server';
 import { getT } from '@/lib/i18n/server';
+import { formatTime } from '@/lib/month';
 
 const PER_PAGE = 50;
 const TONE: Record<string, string> = {
@@ -13,7 +14,7 @@ const TONE: Record<string, string> = {
 };
 
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
-const time = (iso: string) => new Date(iso).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit' });
+const time = (iso: string) => formatTime(iso);
 
 export default async function AuditPage({ searchParams }: { searchParams: Promise<{ area?: string; page?: string }> }) {
   const t = await getT();

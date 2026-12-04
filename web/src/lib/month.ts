@@ -40,13 +40,20 @@ export function formatDate(iso: string | null | undefined): string {
   return new Date(`${iso.slice(0, 10)}T00:00:00Z`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 }
 
-/** Clock time in India for a saved timestamp: "9:42 pm". */
+/** Clock time in India for a saved timestamp: "9:42 PM". */
 export function formatTime(ts: string | null | undefined): string {
   if (!ts) return '';
-  return new Date(ts).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' }).toLowerCase();
+  return new Date(ts).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' }).toUpperCase();
 }
 
-/** Date and time in India for a saved timestamp: "3 Dec 2026, 9:42 pm". */
+/** A shift time from the database ("19:00:00") as "7:00 PM". */
+export function clockTime(hms: string | null | undefined): string {
+  if (!hms) return '';
+  const [h, mm] = hms.split(':').map(Number);
+  return `${h % 12 || 12}:${String(mm).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+}
+
+/** Date and time in India for a saved timestamp: "3 Dec 2026, 9:42 PM". */
 export function formatDateTime(ts: string | null | undefined): string {
   if (!ts) return '';
   const d = new Date(ts);
