@@ -36,7 +36,7 @@ export function InvoicePaper({ doc, business: b, logoUrl, signatureUrl, upiQr, d
 
       {/* Letterhead */}
       <div className="flex items-start gap-4">
-        {logoUrl && <img src={logoUrl} alt="" className="size-[76px] object-contain" />}
+        {logoUrl && <img src={logoUrl} alt="" className="h-[76px] w-auto max-w-[150px] shrink-0 object-contain object-left" />}
         <div className="min-w-0 flex-1">
           <div className="text-[25px] leading-tight font-bold">{b.name}</div>
           {b.tagline && <div className="mt-0.5 text-[12.5px] text-[#b8862b] italic">{b.tagline}</div>}
@@ -199,10 +199,13 @@ export function InvoicePaper({ doc, business: b, logoUrl, signatureUrl, upiQr, d
             <div className="text-[9.5px] text-[#6b645a]">Scan to pay {formatINR(n(doc.total_paise))} by UPI</div>
           </div>
         )}
-        <div className="flex w-[200px] flex-col items-center justify-between text-center">
+        <div className="flex w-[210px] shrink-0 flex-col items-center text-center">
           <div className="font-semibold">For {b.name}</div>
-          {signatureUrl ? <img src={signatureUrl} alt="Signature" className="my-1 h-[60px] w-[150px] object-contain" /> : <div className="h-[64px]" />}
-          <div className="w-[175px] border-t border-[#1f1b16] pt-0.5 text-[#6b645a]">Authorised signatory</div>
+          {/* The signature sits just above the line, as if signed on it. */}
+          <div className="mt-2 flex h-[64px] w-full items-end justify-center">
+            {signatureUrl && <img src={signatureUrl} alt="Signature" className="max-h-[64px] max-w-[170px] object-contain" />}
+          </div>
+          <div className="mt-1 w-full border-t border-[#1f1b16] pt-1 text-[10.5px] text-[#6b645a]">Authorised signatory</div>
         </div>
       </div>
 

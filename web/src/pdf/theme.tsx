@@ -42,7 +42,7 @@ export function Letterhead({ b, logo, title, note }: { b: Business; logo?: strin
   return (
     <View>
       <View style={[base.row, { gap: 12, alignItems: 'flex-start' }]}>
-        {logo && <Image src={logo} style={{ width: 58, height: 58, objectFit: 'contain' }} />}
+        {logo && <Image src={logo} style={{ maxWidth: 110, maxHeight: 58, objectFit: 'contain' }} />}
         <View style={{ flex: 1 }}>
           <Text style={{ fontSize: 19, fontWeight: 700, lineHeight: 1.1 }}>{b.name}</Text>
           {b.tagline && <Text style={{ fontSize: 9.5, fontStyle: 'italic', color: C.gold, marginTop: 2 }}>{b.tagline}</Text>}

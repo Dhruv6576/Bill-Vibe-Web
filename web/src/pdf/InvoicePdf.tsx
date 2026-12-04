@@ -159,10 +159,13 @@ export function InvoicePdf({ doc, business: b, logo, signature, upiQr }: Invoice
               <Text style={[s.muted, { fontSize: 7.2, textAlign: 'center' }]}>Scan to pay {formatINR(n(doc.total_paise))} by UPI</Text>
             </View>
           )}
-          <View style={{ width: 160, alignItems: 'center', justifyContent: 'space-between' }}>
+          <View style={{ width: 165, alignItems: 'center' }}>
             <Text style={s.semi}>For {b.name}</Text>
-            {signature ? <Image src={signature} style={{ width: 120, height: 48, objectFit: 'contain', marginVertical: 4 }} /> : <View style={{ height: 52 }} />}
-            <Text style={[s.muted, { borderTopWidth: 0.6, borderColor: C.ink, paddingTop: 2, width: 140, textAlign: 'center' }]}>Authorised signatory</Text>
+            {/* The signature sits just above the line, as if signed on it. */}
+            <View style={{ height: 50, width: '100%', marginTop: 6, justifyContent: 'flex-end', alignItems: 'center' }}>
+              {signature && <Image src={signature} style={{ maxHeight: 50, maxWidth: 130, objectFit: 'contain' }} />}
+            </View>
+            <Text style={[s.muted, { borderTopWidth: 0.6, borderColor: C.ink, paddingTop: 3, marginTop: 3, width: '100%', textAlign: 'center' }]}>Authorised signatory</Text>
           </View>
         </View>
 
