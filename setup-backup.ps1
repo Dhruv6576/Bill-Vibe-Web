@@ -8,19 +8,14 @@ $ErrorActionPreference = 'Stop'
 Write-Host ''
 Write-Host 'Step 1 of 3: connect the Google Drive' -ForegroundColor Yellow
 Write-Host 'A browser will open. Sign in as bharatbhalala59@gmail.com and press Allow.'
-# Own Google client (docs/RESTORE.md, "Own Google sign-in key"): rclone's shared one is being retired.
-$clientId = Read-Host 'Google client ID (leave empty to use the shared one)'
-if ($clientId) {
-  $sec = Read-Host 'Google client secret (stays hidden)' -AsSecureString
-  $clientSecret = [Runtime.InteropServices.Marshal]::PtrToStringBSTR([Runtime.InteropServices.Marshal]::SecureStringToBSTR($sec))
-}
+# Own Google client only (docs/RESTORE.md, "Own Google sign-in key"). rclone's shared client is not used.
+do { $clientId = (Read-Host 'Google Client ID (ends with .apps.googleusercontent.com)').Trim() }
+until ($clientId -like '*.apps.googleusercontent.com')
+$sec = Read-Host 'Google Client secret (stays hidden)' -AsSecureString
+$clientSecret = [Runtime.InteropServices.Marshal]::PtrToStringBSTR([Runtime.InteropServices.Marshal]::SecureStringToBSTR($sec))
 Read-Host 'Press Enter to open the browser'
-if ($clientId) {
-  rclone config create gdrive drive scope=drive.file client_id=$clientId client_secret=$clientSecret
-  $clientSecret = $null
-} else {
-  rclone config create gdrive drive scope=drive.file
-}
+rclone config create gdrive drive scope=drive.file client_id=$clientId client_secret=$clientSecret
+$clientSecret = $null
 Get-Content "$env:APPDATA\rclone\rclone.conf" -Raw | gh secret set RCLONE_CONFIG --repo $repo
 Write-Host 'Drive connected.' -ForegroundColor Green
 
@@ -28,13 +23,17 @@ Write-Host ''
 Write-Host 'Step 2 of 3: the database password' -ForegroundColor Yellow
 Write-Host 'If you do not know it: Supabase dashboard -> project Bill-Web -> Project Settings -> Database ->'
 Write-Host 'Reset database password -> Generate a password -> copy it -> Reset password.'
-$secure = Read-Host 'Paste the database password (it stays hidden)' -AsSecureString
+$secure = Read-Host 'Paste the database password (it stays hidden; press Enter to keep the saved one)' -AsSecureString
 $plain = [Runtime.InteropServices.Marshal]::PtrToStringBSTR([Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure))
-$encoded = [Uri]::EscapeDataString($plain)
-$url = "postgresql://postgres.nemhytrukslnfkcvxqdk:$encoded@aws-0-ap-south-1.pooler.supabase.com:5432/postgres"
-gh secret set SUPABASE_DB_URL --repo $repo --body $url
-$plain = $null; $encoded = $null; $url = $null
-Write-Host 'Database password saved in GitHub (hidden).' -ForegroundColor Green
+if ($plain) {
+  $encoded = [Uri]::EscapeDataString($plain)
+  $url = "postgresql://postgres.nemhytrukslnfkcvxqdk:$encoded@aws-0-ap-south-1.pooler.supabase.com:5432/postgres"
+  gh secret set SUPABASE_DB_URL --repo $repo --body $url
+  $plain = $null; $encoded = $null; $url = $null
+  Write-Host 'Database password saved in GitHub (hidden).' -ForegroundColor Green
+} else {
+  Write-Host 'Kept the saved database password.' -ForegroundColor Green
+}
 
 Write-Host ''
 Write-Host 'Step 3 of 3: first backup' -ForegroundColor Yellow

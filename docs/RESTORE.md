@@ -15,22 +15,13 @@ The data is kept safe three ways:
 
 ## One-time setup
 
-1. **Connect the owner's Google Drive.** On the computer, run:
-   ```
-   rclone config create gdrive drive scope=drive.file
-   ```
-   A browser opens. Sign in as **bharatbhalala59@gmail.com** and press Allow. With `drive.file`, the backup job can see only the files it creates, and nothing else in the Drive.
-2. **Give GitHub the two secrets.** In PowerShell, run each command yourself. Never put these values in chat.
-   ```
-   Get-Content "$env:APPDATA\rclone\rclone.conf" -Raw | gh secret set RCLONE_CONFIG --repo Dhruv6576/Bill-Vibe-Web
-   gh secret set SUPABASE_DB_URL --repo Dhruv6576/Bill-Vibe-Web
-   ```
-   For the second command, paste the **Session pooler** connection string, with the database password filled in. Find it in Supabase dashboard → Connect.
+1. **Make the owner's own Google sign-in key** (next section).
+2. **Run the setup script** on the computer: `powershell -ExecutionPolicy Bypass -File .\setup-backup.ps1`. It connects the Drive with that key (sign in as **bharatbhalala59@gmail.com**, press Allow) and saves both GitHub secrets. With `drive.file`, the backup job can see only the files it creates, and nothing else in the Drive.
 3. **Test it.** Go to GitHub → Actions → "Nightly database backup" → Run workflow. It should finish green, and Drive should show **Munim backups/daily** with the three files. Open the Excel file and check the numbers match the app.
 
 ## Own Google sign-in key (do this once)
 
-rclone's shared Google sign-in is being retired, and the nightly upload stops working when it goes. Give the backup its own key. It's free and takes about 10 minutes:
+The backup uses only the owner's own Google key, never rclone's shared one (which is being retired). It's free and takes about 10 minutes. Once published, it keeps working with no renewal, as long as the backup runs at least once every 6 months and nobody removes "Munim Backup" from the Google account's third-party access page.
 
 1. Open https://console.cloud.google.com, signed in as bharatbhalala59@gmail.com. Create a project named **Munim Backup**.
 2. Go to APIs & Services → Library → **Google Drive API** → Enable.
@@ -38,9 +29,10 @@ rclone's shared Google sign-in is being retired, and the nightly upload stops wo
    - App name: **Munim Backup**. Support email: his Gmail.
    - Audience: **External**.
    - Contact email: his Gmail. Agree and create.
-4. Go to Audience → press **Publish app** (In production). Without this, Google stops the backup every 7 days. The app only asks for the `drive.file` scope, so Google does not need to review it.
-5. Go to Clients → **Create client** → type **Desktop app** → name it "Munim Backup" → Create. Keep the **Client ID** and **Client secret** window open.
-6. On the computer, run `powershell -ExecutionPolicy Bypass -File .\setup-backup.ps1`. Paste the Client ID, then the secret (it stays hidden), then sign in and press Allow. The database password step can be skipped if nothing changed: press Ctrl+C after "Drive connected."
+4. Go to Data Access → Add or remove scopes → search `drive.file` → tick `.../auth/drive.file` → Update → Save.
+5. Go to Audience → press **Publish app** → Confirm. Status must say **In production**. Without this, Google stops the backup every 7 days. `drive.file` is a non-sensitive scope, so Google does not need to review it.
+6. Go to Clients → **Create client** → type **Desktop app** → name it "Munim Backup" → Create. Keep the **Client ID** and **Client secret** window open.
+7. On the computer, run `powershell -ExecutionPolicy Bypass -File .\setup-backup.ps1`. Paste the Client ID, then the secret (it stays hidden), then sign in and press Allow. If Google shows "hasn't verified this app", press Advanced → Go to Munim Backup. At the database password prompt, press Enter to keep the saved one.
 
 ## Restore (into a new Supabase project)
 
