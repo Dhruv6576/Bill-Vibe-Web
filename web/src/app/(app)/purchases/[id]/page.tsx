@@ -5,10 +5,11 @@ import { ActionButton } from '@/components/ActionButton';
 import { DocumentView } from '@/components/DocumentView';
 import { PageHeader } from '@/components/kit';
 import { formatDate, formatDateTime } from '@/lib/month';
-import { getDocument, getShop } from '@/lib/queries';
+import { getDocument, getShop, proofCounts } from '@/lib/queries';
 import { ShopTag } from '@/components/Shop';
 import { deletePurchase, restorePurchase } from '../actions';
 import { getT } from '@/lib/i18n/server';
+import { ProofButton } from '@/components/ProofButton';
 
 export default async function PurchasePage({ params }: { params: Promise<{ id: string }> }) {
   const t = await getT();
@@ -16,7 +17,7 @@ export default async function PurchasePage({ params }: { params: Promise<{ id: s
   const doc = await getDocument('purchase', id);
   if (!doc) notFound();
   const deleted = !!doc.deleted_at;
-  const shop = await getShop(doc.shop_id);
+  const [shop, proofs] = await Promise.all([getShop(doc.shop_id), proofCounts('purchase', [id])]);
   return (
     <div className="space-y-4">
       <PageHeader back={{ href: '/purchases', label: t('Purchases') }}
@@ -26,6 +27,7 @@ export default async function PurchasePage({ params }: { params: Promise<{ id: s
         <div className="flex flex-wrap gap-2">
           <Link href={`/payments?new=1&party=${doc.party_id}&direction=out&purchase=${id}&shop=${doc.shop_id ?? 1}`} className="btn btn-primary"><ArrowUpRight aria-hidden />{t('Pay supplier')}</Link>
           <Link href={`/purchases/${id}/edit`} className="btn"><Pencil aria-hidden />{t('Edit')}</Link>
+          <ProofButton kind="purchase" id={id} count={proofs.get(id) ?? 0} label />
         </div>
       )}
       <DocumentView doc={doc} />

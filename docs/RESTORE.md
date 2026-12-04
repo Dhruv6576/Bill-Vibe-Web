@@ -7,6 +7,8 @@ The data is kept safe three ways:
    - `munim-database-YYYY-MM-DD.sql`: the whole database as text. It rebuilds the app exactly.
    - `munim-logins-YYYY-MM-DD.sql`: the login accounts, so the rebuilt app keeps the same owners.
 
+   - **Proofs/**: every proof photo (cheque, UPI screenshot, bill) attached in the app, named like `2026-12-05 P.TEK AQUA payment 1a2b3c4d.jpg`. Photos are only added, never removed from Drive. This needs the Supabase S3 key: run `setup-proof-backup.ps1` once (instructions at the top of that file).
+
    **daily** keeps the last 31 days. **monthly** keeps the copy from the 1st of every month, forever. GitHub emails you if a night fails.
 
    The files are not encrypted, by the owner's choice, so he can open them himself. Anyone who can open that Drive folder can read the business data, so do not share the folder.

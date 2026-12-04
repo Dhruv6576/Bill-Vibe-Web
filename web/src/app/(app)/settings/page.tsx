@@ -14,13 +14,17 @@ export default async function SettingsPage() {
   const shops = await getShops();
   const business = shops.find((s) => s.id === 1) ?? null;
   const supabase = await createServerSupabase();
-  const [images, { data: hasPin }] = await Promise.all([
+  const [images, { data: hasPin }, { data: photoRows }] = await Promise.all([
     Promise.all([1, 2].map(async (id) => {
       const s = shops.find((x) => x.id === id);
       return { logo: await signedAssetUrl(s?.logo_path), signature: await signedAssetUrl(s?.signature_path) };
     })),
     supabase.rpc('has_pin'),
+    supabase.from('attachment').select('size_bytes').is('deleted_at', null),
   ]);
+  // Supabase free plan: 1 GB for files. Logo and signature are tiny, so proof photos are what count.
+  const photos = (photoRows ?? []) as { size_bytes: number }[];
+  const photoMb = photos.reduce((s, p) => s + p.size_bytes, 0) / 1024 / 1024;
   return (
     <div className="space-y-4">
       <PageHeader title={t('Settings')} />
@@ -43,6 +47,10 @@ export default async function SettingsPage() {
       <section className="card space-y-3">
         <h2 className="section-title">{t('Safety')}</h2>
         <p className="text-muted-foreground">{t('Everything is saved on the server and backed up every night. Download a full copy any time.')}</p>
+        <div className="space-y-1.5">
+          <div className="flex justify-between text-sm"><span>{t('Proof photos: {n}', { n: photos.length })}</span><span className="num">{photoMb.toFixed(1)} MB / 1024 MB</span></div>
+          <div className="h-2 overflow-hidden rounded-full bg-muted"><div className="h-full bg-gold" style={{ width: `${Math.min(100, Math.max(photoMb / 10.24, photos.length ? 1 : 0))}%` }} /></div>
+        </div>
         <div className="flex flex-wrap gap-3">
           <a href="/api/backup" className="btn"><Download aria-hidden />{t('Download full backup (Excel)')}</a>
           <Link href="/settings/bin" className="btn"><Archive aria-hidden />{t('Recycle bin')}</Link>

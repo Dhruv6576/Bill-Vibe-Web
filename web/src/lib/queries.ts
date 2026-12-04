@@ -115,3 +115,13 @@ export async function fetchAll(table: string): Promise<Record<string, unknown>[]
     if (page.length < 1000) return out;
   }
 }
+
+/** How many proof photos each entry has (entries with none are left out). */
+export async function proofCounts(kind: string, ids: string[]): Promise<Map<string, number>> {
+  const counts = new Map<string, number>();
+  if (!ids.length) return counts;
+  const supabase = await createServerSupabase();
+  const rows = must(await supabase.from('attachment').select('source_id').eq('kind', kind).in('source_id', ids).is('deleted_at', null)) as { source_id: string }[];
+  for (const r of rows) counts.set(r.source_id, (counts.get(r.source_id) ?? 0) + 1);
+  return counts;
+}

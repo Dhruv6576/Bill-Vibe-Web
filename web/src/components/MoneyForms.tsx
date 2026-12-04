@@ -2,7 +2,9 @@
 
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, Paperclip } from 'lucide-react';
+import { toast } from 'sonner';
+import { uploadProofs } from '@/components/ProofButton';
 import { saveExpense, savePayment, saveTransfer } from '@/app/(app)/payments/actions';
 import { formObject, TextField } from '@/components/fields';
 import { Picker } from '@/components/Picker';
@@ -71,6 +73,8 @@ export function PaymentForm({ parties, defaults, shops, dues }: {
   const [direction, setDirection] = useState<'in' | 'out'>(defaults.direction === 'out' ? 'out' : 'in');
   const [amounts, setAmounts] = useState<Record<number, string>>({});
   const [total, setTotal] = useState('');
+  const [photos, setPhotos] = useState<File[]>([]);
+  const [uploading, setUploading] = useState(false);
   const party = parties.find((p) => p.id === partyId);
   // Against one bill: only that bill's shop. Otherwise both shops, each with what is owed there.
   const fixedShop = (defaults.invoice || defaults.purchase) && defaults.shop ? Number(defaults.shop) : null;
@@ -91,7 +95,15 @@ export function PaymentForm({ parties, defaults, shops, dues }: {
       onSubmit={async (e) => {
         e.preventDefault();
         const r = await save.run({ ...formObject(e.currentTarget), id: ids[0], id2: ids[1], amount_1: amounts[1] ?? '', amount_2: amounts[2] ?? '' });
-        if (r.ok) router.replace(`/payments?receipt=${r.data.ids.join(',')}`);
+        if (!r.ok) return;
+        if (photos.length) {
+          // The payment is saved; a failed photo only needs re-adding from the 📎 on the payment.
+          setUploading(true);
+          const err = await uploadProofs('payment', r.data.ids[0], photos);
+          setUploading(false);
+          if (err) toast.error(t('Payment saved, but the photo was not: {why}. Add it again from the 📎 on the payment.', { why: err }));
+        }
+        router.replace(`/payments?receipt=${r.data.ids.join(',')}`);
       }}
     >
       <fieldset className="sm:col-span-3">
@@ -135,10 +147,17 @@ export function PaymentForm({ parties, defaults, shops, dues }: {
       <TextField label={t('Date')} name="date" type="date" defaultValue={todayIST()} required />
       <TextField label={t('Reference (UTR / cheque no.)')} name="reference" placeholder={t('Optional')} />
       <div className="sm:col-span-3"><TextField label={t('Note')} name="note" placeholder={t('Optional, e.g. advance for Diwali order')} /></div>
+      <div className="sm:col-span-3">
+        <label className="btn cursor-pointer">
+          <Paperclip className="size-4" aria-hidden />{photos.length ? t('{n} proof photos added', { n: photos.length }) : t('Add proof photo (cheque, UPI screenshot)')}
+          <input type="file" accept="image/*" multiple className="sr-only" onChange={(e) => { setPhotos(Array.from(e.target.files ?? [])); }} />
+        </label>
+        {photos.length > 0 && <button type="button" className="ml-2 text-sm text-muted-foreground underline" onClick={() => setPhotos([])}>{t('Remove')}</button>}
+      </div>
       <input type="hidden" name="invoice_id" value={defaults.invoice ?? ''} />
       <input type="hidden" name="purchase_id" value={defaults.purchase ?? ''} />
       <div className="flex flex-wrap items-center gap-3 sm:col-span-3">
-        <button className="btn btn-primary" disabled={save.state === 'saving' || !partyId || sum <= 0}>{t('Save payment')}{sum > 0 ? ` ${formatINR(sum)}` : ''}</button>
+        <button className="btn btn-primary" disabled={save.state === 'saving' || uploading || !partyId || sum <= 0}>{uploading ? t('Saving photo…') : t('Save payment')}{sum > 0 ? ` ${formatINR(sum)}` : ''}</button>
         <SaveStatus state={save.state} error={save.error} onRetry={save.retry} />
       </div>
     </form>

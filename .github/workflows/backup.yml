@@ -70,3 +70,25 @@ jobs:
           # Check it really arrived.
           rclone lsf "gdrive:Munim backups/daily" | grep -q "munim-database-$day.sql" || { echo "::error::Backup not found in Drive"; exit 1; }
           rclone lsf "gdrive:Munim backups/daily" | grep -q "Munim-backup-$day" || { echo "::error::Excel backup not found in Drive"; exit 1; }
+
+      # Proof photos (cheque, UPI screenshot, bill) go to "Munim backups/Proofs", named by date, party and type.
+      # Copy only adds: a photo removed in the app stays in Drive. Needs the Supabase S3 access key (docs/RESTORE.md).
+      - name: Copy proof photos to Google Drive
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          RCLONE_CONFIG_SUPA_TYPE: s3
+          RCLONE_CONFIG_SUPA_PROVIDER: Other
+          RCLONE_CONFIG_SUPA_ENDPOINT: https://nemhytrukslnfkcvxqdk.storage.supabase.co/storage/v1/s3
+          RCLONE_CONFIG_SUPA_REGION: ap-south-1
+          RCLONE_CONFIG_SUPA_FORCE_PATH_STYLE: 'true'
+          RCLONE_CONFIG_SUPA_ACCESS_KEY_ID: ${{ secrets.SUPABASE_S3_KEY_ID }}
+          RCLONE_CONFIG_SUPA_SECRET_ACCESS_KEY: ${{ secrets.SUPABASE_S3_SECRET }}
+        run: |
+          set -euo pipefail
+          if [ -z "$RCLONE_CONFIG_SUPA_ACCESS_KEY_ID" ]; then
+            echo "::warning::Proof photos are not backed up yet: run setup-proof-backup.ps1 (docs/RESTORE.md)"; exit 0
+          fi
+          for book in $(/usr/lib/postgresql/17/bin/psql "$SUPABASE_DB_URL" -Atc "select id from book where not is_test"); do
+            rclone copy "supa:assets/$book/proofs" "gdrive:Munim backups/Proofs"
+          done
+          echo "Proof photos in Drive: $(rclone lsf 'gdrive:Munim backups/Proofs' | wc -l)"

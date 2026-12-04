@@ -7,7 +7,8 @@ import { must } from '@/lib/action';
 import { todayIST } from '@/lib/fy';
 import { formatINR } from '@/lib/gst';
 import { formatDate, formatTime, monthRange, safeMonth } from '@/lib/month';
-import { getShops } from '@/lib/queries';
+import { getShops, proofCounts } from '@/lib/queries';
+import { ProofButton } from '@/components/ProofButton';
 import { getT } from '@/lib/i18n/server';
 import { k } from '@/lib/i18n';
 import { safeShop, ShopTag } from '@/components/Shop';
@@ -40,6 +41,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
     getShops(),
     params.new ? partyDues(supabase) : Promise.resolve({} as PartyDues),
   ]);
+  const proofs = await proofCounts('payment', rows.map((r) => r.id));
   const shopById = new Map(shops.map((s) => [s.id, s]));
   // Cash and bank only: a party transfer never touches our money.
   const sum = (d: 'in' | 'out') => rows.filter((r) => r.direction === d && !r.transfer_id).reduce((s, r) => s + Number(r.amount_paise), 0);
@@ -153,6 +155,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
                     <Meta><ShopTag shop={shopById.get(r.shop_id)} /><span>{formatDate(r.date)}</span><span className="whitespace-nowrap">{formatTime(r.created_at)}</span><span>{t('Party transfer')}</span>{r.reference?.includes(', ') && <span>{t('Ref')} {r.reference.split(', ').slice(1).join(', ')}</span>}{r.note && <span className="text-foreground">{r.note}</span>}</Meta>
                   </span>
                   <span className="num font-semibold whitespace-nowrap text-gold">{formatINR(Number(r.amount_paise))}</span>
+                  <ProofButton kind="payment" id={r.id} count={proofs.get(r.id) ?? 0} />
                   <ActionButton action={deletePayment} id={r.id} label={t('Delete')} danger confirm={t('Delete this transfer? Both parties\' balances go back.')} quiet />
                 </div>
               );
@@ -178,6 +181,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
                       className="grid size-9 place-items-center rounded-full text-[#25D366] hover:bg-[#25D366]/15"><MessageCircle className="size-5" /></a>
                   ) : null;
                 })()}
+                <ProofButton kind="payment" id={r.id} count={proofs.get(r.id) ?? 0} />
                 <ActionButton action={deletePayment} id={r.id} label={t('Delete')} danger confirm={t('Delete this payment?')} quiet />
               </div>
             );

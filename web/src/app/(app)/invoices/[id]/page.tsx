@@ -11,7 +11,7 @@ import { must } from '@/lib/action';
 import { allocateParty, type LedgerLite } from '@/lib/allocation';
 import { formatINR } from '@/lib/gst';
 import { formatDate, formatDateTime } from '@/lib/month';
-import { getDocument, getShop, signedAssetUrl } from '@/lib/queries';
+import { getDocument, getShop, signedAssetUrl, proofCounts } from '@/lib/queries';
 import { ShopTag } from '@/components/Shop';
 import { getT } from '@/lib/i18n/server';
 import { k } from '@/lib/i18n';
@@ -19,6 +19,7 @@ import { createServerSupabase } from '@/lib/supabase/server';
 import { invoiceMessage, waLink } from '@/lib/receipt';
 import { upiUri } from '@/lib/upi';
 import { cancelInvoice, restoreInvoice } from '../actions';
+import { ProofButton } from '@/components/ProofButton';
 
 const PILL: Record<string, [string, string]> = {
   paid: [k('Paid'), 'bg-receive-soft text-receive'], partial: [k('Partly paid'), 'bg-warn-soft text-warn'],
@@ -34,11 +35,12 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
   if (!doc || !business) notFound();
 
   // This shop's book only: payments to the other shop do not settle this invoice.
-  const [ledger, balance, logoUrl, signatureUrl] = await Promise.all([
+  const [ledger, balance, logoUrl, signatureUrl, proofs] = await Promise.all([
     supabase.from('party_ledger').select('kind, source_id, date, created_at, debit_paise, credit_paise').eq('party_id', doc.party_id).eq('shop_id', business.id).then((r) => must(r) as LedgerLite[]),
     supabase.from('party_shop_balance').select('balance_paise').eq('party_id', doc.party_id).eq('shop_id', business.id).maybeSingle().then((r) => r.data as { balance_paise: number } | null),
     signedAssetUrl(business.logo_path),
     signedAssetUrl(business.signature_path),
+    proofCounts('invoice', [id]),
   ]);
   const cancelled = doc.status === 'cancelled';
   const alloc = allocateParty(ledger).get(id) ?? { paid: 0, due: Number(doc.total_paise), status: 'unpaid' as const };
@@ -91,6 +93,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
                 {!cancelled && <Link href={`/invoices/${id}/edit`} className="btn"><Pencil />{t('Edit')}</Link>}
                 <Link href={`/invoices/new?from=${id}`} className={`btn ${cancelled ? 'col-span-2' : ''}`}><Copy />{t('Copy to new')}</Link>
               </div>
+              <ProofButton kind="invoice" id={id} count={proofs.get(id) ?? 0} label />
             </div>
           </section>
 

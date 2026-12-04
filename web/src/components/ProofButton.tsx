@@ -1,0 +1,126 @@
+'use client';
+
+import { Camera, ImagePlus, LoaderCircle, Paperclip, Trash2 } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { useState } from 'react';
+import { addProof, listProofs, type Proof, removeProof } from '@/app/(app)/proofs/actions';
+import { useT } from '@/components/I18n';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import type { ProofKind } from '@/lib/proofs';
+
+/** Shrinks a phone photo to about 1600 px JPEG (~150-300 KB) so 1 GB holds years of proofs. */
+export async function shrinkPhoto(file: File): Promise<Blob> {
+  const bmp = await createImageBitmap(file);
+  const scale = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(bmp.width * scale);
+  canvas.height = Math.round(bmp.height * scale);
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+  bmp.close();
+  for (const q of [0.78, 0.68, 0.58, 0.48]) {
+    const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, 'image/jpeg', q));
+    if (blob && blob.size <= 800 * 1024) return blob;
+  }
+  throw new Error('Photo is too large');
+}
+
+/** Uploads one or more photos as proof for an entry. Returns an error message or null. */
+export async function uploadProofs(kind: ProofKind, id: string, files: FileList | File[]): Promise<string | null> {
+  for (const f of Array.from(files)) {
+    let blob: Blob;
+    try { blob = await shrinkPhoto(f); } catch { return `Could not read ${f.name}. Use a JPG or PNG photo.`; }
+    const form = new FormData();
+    form.set('kind', kind); form.set('id', id); form.set('file', new File([blob], 'proof.jpg', { type: 'image/jpeg' }));
+    const r = await addProof(form);
+    if (!r.ok) return r.error;
+  }
+  return null;
+}
+
+/** 📎 button on an entry: see, add and remove proof photos (cheque, UPI screenshot, bank slip, bill). */
+export function ProofButton({ kind, id, count, label }: { kind: ProofKind; id: string; count: number; label?: boolean }) {
+  const t = useT();
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [proofs, setProofs] = useState<Proof[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [confirm, setConfirm] = useState<string | null>(null);
+
+  const load = async () => setProofs(await listProofs(kind, id));
+  const onOpen = (o: boolean) => { setOpen(o); setError(null); setConfirm(null); if (o) { setProofs(null); void load(); } };
+  const add = async (files: FileList | null) => {
+    if (!files?.length) return;
+    setBusy(true); setError(null);
+    const err = await uploadProofs(kind, id, files);
+    if (err) setError(err);
+    await load(); setBusy(false); router.refresh();
+  };
+  const remove = async (pid: string) => {
+    setBusy(true);
+    const r = await removeProof(pid);
+    if (!r.ok) setError(r.error);
+    setConfirm(null); await load(); setBusy(false); router.refresh();
+  };
+
+  return (
+    <>
+      <button type="button" onClick={() => onOpen(true)} title={t('Proof photos')}
+        className={`btn relative z-10 shrink-0 ${label ? '' : 'h-9 px-2.5'} ${count ? 'text-gold' : 'text-muted-foreground'}`}>
+        <Paperclip className="size-4" aria-hidden />
+        {label ? (count ? t('Proof photos ({n})', { n: count }) : t('Add proof photo')) : count ? <span className="text-xs font-semibold">{count}</span> : <span className="sr-only">{t('Add proof photo')}</span>}
+      </button>
+      <Dialog open={open} onOpenChange={(o) => !busy && onOpen(o)}>
+        <DialogContent className="max-w-[calc(100%-2rem)] gap-4 rounded-2xl border bg-card p-6 sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>{t('Proof photos')}</DialogTitle>
+            <DialogDescription>{t('Cheque, UPI screenshot, bank slip or bill. Photos are made smaller before saving.')}</DialogDescription>
+          </DialogHeader>
+          {proofs === null ? (
+            <div className="flex items-center gap-2 text-sm text-muted-foreground"><LoaderCircle className="size-4 motion-safe:animate-spin" />{t('Loading…')}</div>
+          ) : proofs.length === 0 ? (
+            <p className="text-sm text-muted-foreground">{t('No photos yet.')}</p>
+          ) : (
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              {proofs.map((p) => (
+                <div key={p.id} className="overflow-hidden rounded-xl border bg-muted">
+                  <a href={p.url} target="_blank" rel="noopener" className="block aspect-[4/3]">
+                    {/* eslint-disable-next-line @next/next/no-img-element -- signed storage URL */}
+                    <img src={p.url} alt={t('Proof photo')} className="size-full object-cover" />
+                  </a>
+                  <div className="flex items-center justify-between gap-1 px-2 py-1.5 text-xs">
+                    <a href={p.url} target="_blank" rel="noopener" className="font-semibold text-gold hover:underline">{t('Open')}</a>
+                    {confirm === p.id ? (
+                      <span className="flex gap-1">
+                        <button type="button" className="btn btn-danger h-7 px-2 text-xs" disabled={busy} onClick={() => remove(p.id)}>{t('Remove')}</button>
+                        <button type="button" className="btn h-7 px-2 text-xs" onClick={() => setConfirm(null)}>{t('Cancel')}</button>
+                      </span>
+                    ) : (
+                      <button type="button" className="grid size-7 place-items-center rounded-full text-muted-foreground hover:bg-pay-soft hover:text-pay"
+                        aria-label={t('Remove photo')} onClick={() => setConfirm(p.id)}><Trash2 className="size-4" /></button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+          {error && <p role="alert" className="rounded-lg bg-pay-soft px-3 py-2 text-sm text-pay">{error}</p>}
+          <div className="flex flex-wrap items-center gap-2">
+            <label className={`btn btn-gold font-semibold ${busy ? 'pointer-events-none opacity-60' : 'cursor-pointer'}`}>
+              {busy ? <LoaderCircle className="size-4 motion-safe:animate-spin" /> : <Camera className="size-4" />}
+              {busy ? t('Saving…') : t('Take photo')}
+              <input type="file" accept="image/*" capture="environment" className="sr-only" disabled={busy} onChange={(e) => { void add(e.target.files); e.target.value = ''; }} />
+            </label>
+            <label className={`btn ${busy ? 'pointer-events-none opacity-60' : 'cursor-pointer'}`}>
+              <ImagePlus className="size-4" />{t('Choose from gallery')}
+              <input type="file" accept="image/*" multiple className="sr-only" disabled={busy} onChange={(e) => { void add(e.target.files); e.target.value = ''; }} />
+            </label>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}

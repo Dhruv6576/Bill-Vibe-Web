@@ -9,9 +9,10 @@ import { formatDate, formatTime, monthRange, safeMonth } from '@/lib/month';
 import { createServerSupabase } from '@/lib/supabase/server';
 import { safeShop, ShopTag } from '@/components/Shop';
 import { ShopFilter } from '@/components/ShopFilter';
-import { getShops } from '@/lib/queries';
+import { getShops, proofCounts } from '@/lib/queries';
 import { deleteExpense } from '../payments/actions';
 import { getT } from '@/lib/i18n/server';
+import { ProofButton } from '@/components/ProofButton';
 
 type Row = {
   id: string; shop_id: number; created_at: string; date: string; category: string; amount_paise: number; mode: string; note: string | null;
@@ -42,6 +43,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
     id: p.id, shop_id: 0, created_at: p.created_at, date: p.date, mode: p.mode, amount_paise: p.amount_paise, worker_id: p.worker_id,
     category: p.kind === 'salary' ? t('Worker salary') : t('Worker advance (upaad)'), note: [p.worker.name, p.note].filter(Boolean).join(', '),
   }))].sort((a, b) => b.date.localeCompare(a.date) || b.created_at.localeCompare(a.created_at));
+  const [expProofs, workerProofs] = await Promise.all([proofCounts('expense', expenses.map((e) => e.id)), proofCounts('worker_payment', workerPays.map((w) => w.id))]);
   const categories = [...new Set(all.map((c) => c.category))].sort();
   const total = rows.reduce((s, r) => s + Number(r.amount_paise), 0);
   const byCategory = [...rows.reduce((m, r) => m.set(r.category, (m.get(r.category) ?? 0) + Number(r.amount_paise)), new Map<string, number>())]
@@ -85,6 +87,9 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
                 <Meta>{r.worker_id ? <span className="chip bg-hover-2 text-foreground">{t('Workers')}</span> : <ShopTag shop={shopById.get(r.shop_id)} />}<span>{formatDate(r.date)}</span><span className="whitespace-nowrap">{formatTime(r.created_at)}</span>{r.note && <span>{r.note}</span>}</Meta>
               </span>
               <span className="num font-semibold whitespace-nowrap">{formatINR(Number(r.amount_paise))}</span>
+              {r.worker_id
+                ? <ProofButton kind="worker_payment" id={r.id} count={workerProofs.get(r.id) ?? 0} />
+                : <ProofButton kind="expense" id={r.id} count={expProofs.get(r.id) ?? 0} />}
               {r.worker_id
                 ? <Link href={`/workers/${r.worker_id}?month=${r.date.slice(0, 7)}`} className="btn btn-quiet">{t('Open worker')}</Link>
                 : <ActionButton action={deleteExpense} id={r.id} label={t('Delete')} danger confirm={t('Delete this expense?')} quiet />}
