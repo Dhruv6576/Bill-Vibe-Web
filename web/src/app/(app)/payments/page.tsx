@@ -20,8 +20,8 @@ import type { Party } from '@/lib/types';
 import { deletePayment } from './actions';
 
 type Search = Promise<{ receipt?: string; month?: string; new?: string; transfer?: string; from?: string; party?: string; direction?: string; invoice?: string; purchase?: string; shop?: string }>;
-type Row = { id: string; shop_id: number; created_at: string; date: string; direction: 'in' | 'out'; mode: string; amount_paise: number; reference: string | null; transfer_id: string | null; party: { id: string; name: string; phone: string | null } };
-const COLS = 'id, shop_id, created_at, date, direction, mode, amount_paise, reference, transfer_id, party:party_id!inner(id, name, phone)';
+type Row = { id: string; shop_id: number; created_at: string; date: string; direction: 'in' | 'out'; mode: string; amount_paise: number; reference: string | null; note: string | null; transfer_id: string | null; party: { id: string; name: string; phone: string | null } };
+const COLS = 'id, shop_id, created_at, date, direction, mode, amount_paise, reference, note, transfer_id, party:party_id!inner(id, name, phone)';
 
 const MODE: Record<string, string> = { cash: k('Cash'), upi: 'UPI', bank: k('Bank'), cheque: k('Cheque'), transfer: k('Party transfer') };
 
@@ -150,7 +150,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
                       <span className="text-gold" aria-label="paid">→</span>
                       <Link href={`/parties/${r.party.id}`} className="truncate hover:underline">{r.party.name}</Link>
                     </span>
-                    <Meta><ShopTag shop={shopById.get(r.shop_id)} /><span>{formatDate(r.date)}</span><span className="whitespace-nowrap">{formatTime(r.created_at)}</span><span>{t('Party transfer')}</span>{r.reference?.includes(', ') && <span>{t('Ref')} {r.reference.split(', ').slice(1).join(', ')}</span>}</Meta>
+                    <Meta><ShopTag shop={shopById.get(r.shop_id)} /><span>{formatDate(r.date)}</span><span className="whitespace-nowrap">{formatTime(r.created_at)}</span><span>{t('Party transfer')}</span>{r.reference?.includes(', ') && <span>{t('Ref')} {r.reference.split(', ').slice(1).join(', ')}</span>}{r.note && <span className="text-foreground">{r.note}</span>}</Meta>
                   </span>
                   <span className="num font-semibold whitespace-nowrap text-gold">{formatINR(Number(r.amount_paise))}</span>
                   <ActionButton action={deletePayment} id={r.id} label={t('Delete')} danger confirm={t('Delete this transfer? Both parties\' balances go back.')} quiet />
@@ -166,7 +166,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
                 </span>
                 <span className="min-w-0 flex-1">
                   <Link href={`/parties/${r.party.id}`} className="block truncate font-semibold hover:underline">{r.party.name}</Link>
-                  <Meta><ShopTag shop={shopById.get(r.shop_id)} /><span>{formatDate(r.date)}</span><span className="whitespace-nowrap">{formatTime(r.created_at)}</span><span>{t(MODE[r.mode] ?? r.mode)}</span>{r.reference && <span>{t('Ref')} {r.reference}</span>}</Meta>
+                  <Meta><ShopTag shop={shopById.get(r.shop_id)} /><span>{formatDate(r.date)}</span><span className="whitespace-nowrap">{formatTime(r.created_at)}</span><span>{t(MODE[r.mode] ?? r.mode)}</span>{r.reference && <span>{t('Ref')} {r.reference}</span>}{r.note && <span className="text-foreground">{r.note}</span>}</Meta>
                 </span>
                 <span className={`num font-semibold whitespace-nowrap ${inward ? 'text-receive' : 'text-pay'}`}>
                   {inward ? '+' : '−'}{formatINR(Number(r.amount_paise))}

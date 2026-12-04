@@ -303,6 +303,7 @@ export const GU: Record<string, string> = {
   'Opening balance is': 'શરૂઆતનું બાકી છે',
   'Opening balance ₹': 'શરૂઆતનું બાકી ₹',
   'Opening stock': 'શરૂઆતનો સ્ટૉક',
+  'Optional, e.g. advance for Diwali order': 'જરૂરી નથી, જેમ કે દિવાળી ઓર્ડરનો એડવાન્સ',
   'Optional': 'જરૂરી નથી',
   'Out': 'ગયું',
   'Out of stock': 'સ્ટૉક ખલાસ',

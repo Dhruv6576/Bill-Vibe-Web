@@ -303,6 +303,7 @@ export const HI: Record<string, string> = {
   'Opening balance is': 'शुरुआती बाकी है',
   'Opening balance ₹': 'शुरुआती बाकी ₹',
   'Opening stock': 'शुरुआती स्टॉक',
+  'Optional, e.g. advance for Diwali order': 'ज़रूरी नहीं, जैसे दिवाली ऑर्डर का एडवांस',
   'Optional': 'ज़रूरी नहीं',
   'Out': 'गया',
   'Out of stock': 'स्टॉक ख़त्म',

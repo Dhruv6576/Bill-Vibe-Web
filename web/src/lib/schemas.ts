@@ -127,6 +127,7 @@ export const paymentSchema = z
     mode,
     amount,
     reference: optText,
+    note: optText,
     invoice_id: optUuid,
     purchase_id: optUuid,
   })
@@ -139,7 +140,7 @@ export const paymentSchema = z
  */
 export const paymentSplitSchema = z
   .object({
-    id: uuid, id2: uuid, party_id: uuid, date: isoDate, direction: z.enum(['in', 'out']), mode, reference: optText,
+    id: uuid, id2: uuid, party_id: uuid, date: isoDate, direction: z.enum(['in', 'out']), mode, reference: optText, note: optText,
     invoice_id: optUuid, purchase_id: optUuid, amount_1: rupees, amount_2: rupees,
   })
   .refine((p) => p.amount_1 + p.amount_2 > 0, 'Amount must be more than 0')
@@ -150,7 +151,7 @@ export const paymentSplitSchema = z
 
 /** Party 1 pays Party 2 directly (for example a customer pays our supplier). */
 export const transferSchema = z
-  .object({ id: uuid, date: isoDate, from_party_id: z.uuid({ error: 'Choose who paid' }), to_party_id: z.uuid({ error: 'Choose who got the money' }), amount, reference: optText, shop_id: shopId })
+  .object({ id: uuid, date: isoDate, from_party_id: z.uuid({ error: 'Choose who paid' }), to_party_id: z.uuid({ error: 'Choose who got the money' }), amount, reference: optText, note: optText, shop_id: shopId })
   .refine((t) => t.from_party_id !== t.to_party_id, { message: 'Choose two different parties', path: ['to_party_id'] })
   .transform(({ amount, ...t }) => ({ ...t, amount_paise: amount }));
 

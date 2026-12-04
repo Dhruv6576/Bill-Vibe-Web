@@ -134,6 +134,7 @@ export function PaymentForm({ parties, defaults, shops, dues }: {
       <ModeSelect />
       <TextField label={t('Date')} name="date" type="date" defaultValue={todayIST()} required />
       <TextField label={t('Reference (UTR / cheque no.)')} name="reference" placeholder={t('Optional')} />
+      <div className="sm:col-span-3"><TextField label={t('Note')} name="note" placeholder={t('Optional, e.g. advance for Diwali order')} /></div>
       <input type="hidden" name="invoice_id" value={defaults.invoice ?? ''} />
       <input type="hidden" name="purchase_id" value={defaults.purchase ?? ''} />
       <div className="flex flex-wrap items-center gap-3 sm:col-span-3">
@@ -186,6 +187,7 @@ export function TransferForm({ parties, defaults, shops }: { parties: Party[]; d
       <TextField label={t('Amount ₹')} name="amount" inputMode="decimal" required />
       <TextField label={t('Date')} name="date" type="date" defaultValue={todayIST()} required />
       <TextField label={t('Reference (UTR / cheque no.)')} name="reference" placeholder={t('Optional')} />
+      <div className="sm:col-span-3"><TextField label={t('Note')} name="note" placeholder={t('Optional, e.g. advance for Diwali order')} /></div>
       {fromName && toName && (
         <p className="rounded-lg bg-muted px-3 py-2 text-sm sm:col-span-3">
           {t('{from} pays {to}. {from} owes you less; you owe {to} less.', { from: fromName, to: toName })}

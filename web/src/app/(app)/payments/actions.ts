@@ -22,7 +22,7 @@ export async function saveTransfer(input: Record<string, string>) {
     const t = parse(transferSchema, input);
     const supabase = await ownerSupabase();
     maybe(await supabase.rpc('save_transfer', {
-      p_id: t.id, p_date: t.date, p_from: t.from_party_id, p_to: t.to_party_id, p_amount_paise: t.amount_paise, p_reference: t.reference ?? '', p_shop: t.shop_id,
+      p_id: t.id, p_date: t.date, p_from: t.from_party_id, p_to: t.to_party_id, p_amount_paise: t.amount_paise, p_reference: t.reference ?? '', p_shop: t.shop_id, p_note: t.note ?? '',
     }));
     revalidatePath('/', 'layout');
     return { id: t.id };

@@ -56,3 +56,12 @@ test('a plain payment cannot pretend to be a transfer', async () => {
   await expect(db.query(`insert into payment (party_id, date, direction, mode, amount_paise) values ($1, '2026-12-01', 'in', 'transfer', 100)`, [customer]))
     .rejects.toThrow(/payment_transfer_check/);
 });
+
+test('a note is saved on both sides of a transfer and on a payment, and shows in the party ledger', async () => {
+  await ownerQuery(db, 'select save_transfer($1, $2, $3, $4, $5, $6, $7, $8)', [randomUUID(), '2026-12-01', customer, supplier, 1000, '', 1, '  for Diwali order  ']);
+  const notes = await ownerQuery<{ note: string }>(db, `select note from payment order by direction`);
+  expect(notes).toEqual([{ note: 'for Diwali order' }, { note: 'for Diwali order' }]);
+  await ownerQuery(db, `insert into payment (party_id, date, direction, mode, amount_paise, reference, note) values ($1, '2026-12-02', 'in', 'cash', 500, null, 'advance')`, [customer]);
+  const refs = await ownerQuery<{ ref: string }>(db, `select ref from party_ledger where party_id = $1 and kind = 'payment_in' order by date`, [customer]);
+  expect(refs.map((r) => r.ref)).toEqual(['Transfer to Navkar · for Diwali order', 'Cash · advance']);
+});

@@ -35,7 +35,7 @@ for (const book of books) {
     from invoice_line l join invoice i on i.id = l.invoice_id join party p on p.id = i.party_id
     where l.book_id = $1 order by i.date, i.doc_no, l.position`, b);
   const payments = await q(`
-    select m.date, m.shop_id, p.name as party, m.direction, m.mode, m.amount_paise, m.reference, m.deleted_at, m.created_at
+    select m.date, m.shop_id, p.name as party, m.direction, m.mode, m.amount_paise, m.reference, m.note, m.deleted_at, m.created_at
     from payment m join party p on p.id = m.party_id where m.book_id = $1 order by m.date, m.created_at`, b);
   const purchases = await q(`
     select u.date, u.shop_id, p.name as supplier, u.supplier_bill_no, u.taxable_paise, u.cgst_paise + u.sgst_paise + u.igst_paise as gst_paise, u.total_paise, u.deleted_at
@@ -93,7 +93,7 @@ for (const book of books) {
     }))],
     ['Payments', payments.map((m) => ({
       Date: m.date, Shop: shopName[m.shop_id], Party: m.party, Type: m.direction === 'in' ? 'Money received' : 'Money paid',
-      Mode: m.mode, 'Amount (₹)': rs(m.amount_paise), Reference: m.reference, Deleted: m.deleted_at ? 'Yes' : '',
+      Mode: m.mode, 'Amount (₹)': rs(m.amount_paise), Reference: m.reference, Note: m.note, Deleted: m.deleted_at ? 'Yes' : '',
     }))],
     ['Purchases', purchases.map((u) => ({
       Date: u.date, Shop: shopName[u.shop_id], Supplier: u.supplier, 'Bill no': u.supplier_bill_no, 'Taxable (₹)': rs(u.taxable_paise),
