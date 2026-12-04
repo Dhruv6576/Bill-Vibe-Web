@@ -42,8 +42,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <header className="sticky top-0 z-20 flex h-16 shrink-0 items-center gap-2 border-b bg-background/80 px-4 backdrop-blur-xl sm:px-6">
           <SidebarTrigger className="-ml-1 rounded-full" />
           <Separator orientation="vertical" className="mr-1 data-[orientation=vertical]:h-4" />
-          <div className="flex min-w-0 flex-1 justify-center px-1"><CommandPalette /></div>
           <Clock />
+          <div className="flex min-w-0 flex-1 justify-center px-1"><CommandPalette /></div>
           <CreateMenu />
           <LanguageSwitch />
           <ThemeToggle />
