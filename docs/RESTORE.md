@@ -23,7 +23,7 @@ The data is kept safe three ways:
 
 The backup uses only the owner's own Google key, never rclone's shared one (which is being retired). It's free and takes about 10 minutes. Once published, it keeps working with no renewal, as long as the backup runs at least once every 6 months and nobody removes "Munim Backup" from the Google account's third-party access page.
 
-1. Open https://console.cloud.google.com, signed in as bharatbhalala59@gmail.com. Create a project named **Munim Backup**.
+1. Open https://console.cloud.google.com, signed in as dhruvbhalala05@gmail.com (the project lives there; the backups still go to the owner's Drive, chosen at the sign-in in step 7). Create a project named **Munim Backup**. Then IAM & Admin → IAM → Grant access → bharatbhalala59@gmail.com, role **Owner**, so the key survives if one account is lost.
 2. Go to APIs & Services → Library → **Google Drive API** → Enable.
 3. Go to Google Auth Platform (OAuth consent screen) → Get started:
    - App name: **Munim Backup**. Support email: his Gmail.
