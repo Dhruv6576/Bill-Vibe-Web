@@ -352,6 +352,8 @@ export const GU: Record<string, string> = {
   '{n} days late': '{n} દિવસ મોડું',
   'No parcels on the way. Add them when you save a purchase.': 'રસ્તામાં કોઈ પાર્સલ નથી. ખરીદી સેવ કરતી વખતે ઉમેરો.',
   'Arrived in the last 30 days': 'છેલ્લા 30 દિવસમાં આવ્યા',
+  'Add photo of the supplier bill': 'સપ્લાયર બિલનો ફોટો ઉમેરો',
+  'Purchase saved, but the photo was not: {why}. Add it again from the purchase page.': 'ખરીદી સેવ થઈ, પણ ફોટો નહીં: {why}. ખરીદી પેજ પરથી ફરી ઉમેરો.',
   'Optional': 'જરૂરી નથી',
   'Out': 'ગયું',
   'Out of stock': 'સ્ટૉક ખલાસ',

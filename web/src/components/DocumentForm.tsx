@@ -1,11 +1,13 @@
 'use client';
 
-import { Columns2, Eye, Package, PencilLine, TriangleAlert, X, ZoomIn, ZoomOut } from 'lucide-react';
+import { Columns2, Eye, Package, Paperclip, PencilLine, TriangleAlert, X, ZoomIn, ZoomOut } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { InvoicePaper, PaperFrame } from '@/components/InvoicePaper';
 import { Picker } from '@/components/Picker';
+import { uploadProofs } from '@/components/ProofButton';
+import { toast } from 'sonner';
 import { SHOP_TONE, shopLabel } from '@/components/Shop';
 import { useT } from '@/components/I18n';
 import { SaveStatus } from '@/components/SaveStatus';
@@ -84,6 +86,9 @@ export function DocumentForm({ mode, parties, items, shops, doc, copyFrom, defau
   const router = useRouter();
   const t = useT();
   const save = useSave(action);
+  // Purchases: bill photos picked in the form, uploaded right after the purchase is saved.
+  const [photos, setPhotos] = useState<File[]>([]);
+  const [uploading, setUploading] = useState(false);
   const useDraft = mode === 'invoice' && !doc && !copyFrom;
   const [f, setF] = useState<Form>(() => {
     if (doc) return fromDoc(doc);
@@ -161,6 +166,13 @@ export function DocumentForm({ mode, parties, items, shops, doc, copyFrom, defau
     });
     if (!r.ok) return;
     if (useDraft) writeDraft(null);
+    if (photos.length) {
+      // The purchase is saved; a failed photo only needs re-adding from the purchase page.
+      setUploading(true);
+      const err = await uploadProofs(mode, r.data.id, photos);
+      setUploading(false);
+      if (err) toast.error(t('Purchase saved, but the photo was not: {why}. Add it again from the purchase page.', { why: err }));
+    }
     router.push(`/${mode === 'invoice' ? 'invoices' : 'purchases'}/${r.data.id}`);
   };
 
@@ -473,6 +485,15 @@ export function DocumentForm({ mode, parties, items, shops, doc, copyFrom, defau
             <input inputMode="decimal" value={f.bill_discount} onChange={(e) => set({ bill_discount: e.target.value })} /></label>
           <label className="field sm:col-span-3"><span>{t('Notes (printed on the bill)')}</span>
             <input value={f.notes} onChange={(e) => set({ notes: e.target.value })} placeholder={t('e.g. Transport: VRL, LR no. 1234')} /></label>
+          {mode === 'purchase' && (
+            <div className="sm:col-span-3">
+              <label className="btn cursor-pointer">
+                <Paperclip className="size-4" aria-hidden />{photos.length ? t('{n} proof photos added', { n: photos.length }) : t('Add photo of the supplier bill')}
+                <input type="file" accept="image/*" multiple className="sr-only" onChange={(e) => setPhotos(Array.from(e.target.files ?? []))} />
+              </label>
+              {photos.length > 0 && <button type="button" className="ml-2 text-sm text-muted-foreground underline" onClick={() => setPhotos([])}>{t('Remove')}</button>}
+            </div>
+          )}
         </div>
       </section>
 
@@ -494,8 +515,8 @@ export function DocumentForm({ mode, parties, items, shops, doc, copyFrom, defau
           <div className="text-sm text-muted-foreground">{missing || t('Total')}</div>
           <div className="num text-xl font-semibold" aria-hidden>{totals ? formatINR(totals.totalPaise) : '—'}</div>
         </div>
-        <button className={`btn ${mode === 'invoice' ? 'btn-gold rounded-full px-6' : 'btn-primary'} text-lg`} disabled={save.state === 'saving' || !!missing}>
-          {save.state === 'saving' ? t('Saving…') : doc ? t('Save changes') : (mode === 'invoice' ? t('Save invoice') : t('Save purchase'))}
+        <button className={`btn ${mode === 'invoice' ? 'btn-gold rounded-full px-6' : 'btn-primary'} text-lg`} disabled={save.state === 'saving' || uploading || !!missing}>
+          {uploading ? t('Saving photo…') : save.state === 'saving' ? t('Saving…') : doc ? t('Save changes') : (mode === 'invoice' ? t('Save invoice') : t('Save purchase'))}
         </button>
         {save.state !== 'idle' && save.state !== 'saving' && <div className="w-full"><SaveStatus state={save.state} error={save.error} onRetry={save.retry} /></div>}
       </div>
