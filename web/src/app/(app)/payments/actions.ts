@@ -1,8 +1,8 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { attempt, isAlreadySaved, maybe } from '@/lib/action';
-import { expenseSchema, parse, paymentSplitSchema, transferSchema, uuid } from '@/lib/schemas';
+import { attempt, isAlreadySaved, maybe, must } from '@/lib/action';
+import { cashSaleSchema, expenseSchema, parse, paymentSplitSchema, transferSchema, uuid } from '@/lib/schemas';
 import { ownerSupabase } from '@/lib/supabase/server';
 
 export async function savePayment(input: Record<string, string>) {
@@ -37,6 +37,26 @@ export async function saveExpense(input: Record<string, string>) {
     if (error && !isAlreadySaved(error)) throw new Error(error.message);
     revalidatePath('/expenses');
     return { id: values.id };
+  });
+}
+
+export async function saveCashSale(input: Record<string, string>) {
+  return attempt(async () => {
+    const values = parse(cashSaleSchema, input);
+    const supabase = await ownerSupabase();
+    const { error } = await supabase.from('cash_sale').insert(values);
+    if (error && !isAlreadySaved(error)) throw new Error(error.message);
+    revalidatePath('/', 'layout');
+    return { id: values.id };
+  });
+}
+
+export async function deleteCashSale(id: string) {
+  return attempt(async () => {
+    const supabase = await ownerSupabase();
+    must(await supabase.from('cash_sale').update({ deleted_at: new Date().toISOString() }).eq('id', parse(uuid, id)).select('id').single());
+    revalidatePath('/', 'layout');
+    return { id };
   });
 }
 

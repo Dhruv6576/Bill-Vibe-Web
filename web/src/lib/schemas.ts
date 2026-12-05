@@ -167,6 +167,11 @@ export const expenseSchema = z
   })
   .transform(({ amount, ...e }) => ({ ...e, amount_paise: amount }));
 
+/** Money from a one-time customer who is not a party. */
+export const cashSaleSchema = z
+  .object({ id: uuid, date: isoDate, amount, mode, note: optText, shop_id: shopId })
+  .transform(({ amount, ...e }) => ({ ...e, amount_paise: amount }));
+
 // ---------- workers ----------
 const clock = z.string().regex(/^\d{2}:\d{2}(:\d{2})?$/, 'Choose a time');
 

@@ -8,11 +8,12 @@ export type AuditRow = {
 export type Names = { party: Map<string, string>; item: Map<string, string> };
 
 export const AREAS: Record<string, { label: string; tables: string[] }> = {
-  all: { label: 'All', tables: ['invoice', 'purchase', 'payment', 'expense', 'party', 'item', 'stock_movement', 'business_settings', 'app_owner', 'worker', 'worker_day', 'worker_payment'] },
+  all: { label: 'All', tables: ['invoice', 'purchase', 'payment', 'expense', 'cash_sale', 'party', 'item', 'stock_movement', 'business_settings', 'app_owner', 'worker', 'worker_day', 'worker_payment'] },
   invoice: { label: 'Invoices', tables: ['invoice'] },
   purchase: { label: 'Purchases', tables: ['purchase'] },
   payment: { label: 'Payments', tables: ['payment'] },
   expense: { label: 'Expenses', tables: ['expense'] },
+  cash_sale: { label: 'Cash sales', tables: ['cash_sale'] },
   party: { label: 'Parties', tables: ['party'] },
   item: { label: 'Items', tables: ['item'] },
   stock: { label: 'Stock', tables: ['stock_movement'] },
@@ -77,6 +78,7 @@ export function subject(row: AuditRow, names: Names): string {
       if (r.mode === 'transfer') return `Party transfer: ${party ?? 'a party'} ${r.direction === 'in' ? 'paid' : 'was paid'} ${money('amount_paise')} (${r.reference})`;
       return `${r.direction === 'in' ? 'Money received from' : 'Money paid to'} ${party ?? 'a party'}, ${money('amount_paise')} by ${r.mode}`;
     case 'expense': return `Expense: ${r.category}, ${money('amount_paise')}`;
+    case 'cash_sale': return `Cash sale${r.note ? `: ${r.note}` : ''}, ${money('amount_paise')} by ${r.mode}`;
     case 'party': return `Party ${r.name}`;
     case 'item': return `Item ${r.name}`;
     case 'stock_movement': {

@@ -35,3 +35,13 @@ test('removing a photo keeps the row (soft delete) and is recorded in the change
   expect((await q<{ n: number }>(OWNER, 'select count(*)::int n from attachment where deleted_at is not null'))[0].n).toBe(1);
   expect((await q<{ n: number }>(OWNER, `select count(*)::int n from audit_log where table_name = 'attachment'`))[0].n).toBe(2);
 });
+
+test('a cash sale is kept in its own book, is soft deleted, and can have a photo', async () => {
+  await db.query(`insert into business_settings (name, state_code) values ('Test Electronics', '24')`);
+  const [{ id }] = await q<{ id: string }>(OWNER, `insert into cash_sale (date, amount_paise, mode, note) values ('2026-12-05', 90000, 'cash', '2 SMPS walk-in') returning id`);
+  expect(await q(TESTER, 'select id from cash_sale')).toEqual([]);
+  await q(OWNER, `insert into attachment (kind, source_id, path, size_bytes) values ('cash_sale', $1, $2, 1000)`, [id, `${REAL}/proofs/c.jpg`]);
+  await q(OWNER, 'update cash_sale set deleted_at = now()');
+  expect((await q<{ n: number }>(OWNER, 'select count(*)::int n from cash_sale where deleted_at is null'))[0].n).toBe(0);
+  await expect(q(OWNER, `insert into cash_sale (date, amount_paise, mode) values ('2026-12-05', 0, 'cash')`)).rejects.toThrow();
+});

@@ -51,7 +51,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     dues = dues.eq('shop_id', shop); ledger = ledger.eq('shop_id', shop); invQ = invQ.eq('shop_id', shop);
     purQ = purQ.eq('shop_id', shop); lineQ = lineQ.eq('invoice.shop_id', shop); topQ = topQ.eq('shop_id', shop);
   }
-  const [shopDues, followLedger, shops, summary, invoices, purchases, lines, allReceived, stock, items, balances, parties] = await Promise.all([
+  const [shopDues, followLedger, shops, summary, invoices, purchases, lines, allReceived, stock, items, balances, parties, cashSales] = await Promise.all([
     q<{ party_id: string; balance_paise: number }[]>(dues),
     q<{ party_id: string; kind: string; source_id: string | null; date: string; created_at: string; debit_paise: number; credit_paise: number }[]>(ledger),
     getShops(),
@@ -64,8 +64,10 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     q<{ id: string; low_stock_qty: number }[]>(supabase.from('item').select('id, low_stock_qty').is('deleted_at', null)),
     q<{ party_id: string; balance_paise: number }[]>(topQ.order('balance_paise', { ascending: false }).limit(5)),
     q<{ id: string; name: string; phone: string | null }[]>(supabase.from('party').select('id, name, phone').is('deleted_at', null)),
+    // Cash sales to walk-in customers count as money received too.
+    q<{ amount_paise: number; shop_id: number }[]>(supabase.from('cash_sale').select('amount_paise, shop_id').is('deleted_at', null).gte('date', monthFrom).lt('date', monthTo)),
   ]);
-  const received = shop ? allReceived.filter((p) => p.shop_id === shop) : allReceived;
+  const received = [...allReceived, ...cashSales].filter((p) => !shop || p.shop_id === shop);
   // Money figures for the chosen shop, or both together.
   const money = shop ? { ...summary, ...(summary.by_shop.find((b) => b.shop_id === shop) ?? { today_sales_paise: 0, month_sales_paise: 0, to_receive_paise: 0, to_pay_paise: 0 }) } : summary;
   const business = shops.find((s) => s.id === 1);

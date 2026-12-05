@@ -1,4 +1,4 @@
-import { BellRing, Boxes, FileSpreadsheet, HardHat, History, House, IndianRupee, Package, ReceiptText, Settings, Truck, Users, Wallet } from 'lucide-react';
+import { BadgeIndianRupee, BellRing, Boxes, FileSpreadsheet, HardHat, History, House, IndianRupee, Package, ReceiptText, Settings, Truck, Users, Wallet } from 'lucide-react';
 
 import { k } from '@/lib/i18n';
 
@@ -11,6 +11,7 @@ export const ALL = [
   { href: '/items', label: k('Items & Stock'), icon: Boxes },
   { href: '/parties', label: k('Parties'), icon: Users },
   { href: '/payments', label: k('Payments'), icon: IndianRupee },
+  { href: '/cash-sales', label: k('Cash sales'), icon: BadgeIndianRupee },
   { href: '/reminders', label: k('Collect money'), icon: BellRing },
   { href: '/expenses', label: k('Expenses'), icon: Wallet },
   { href: '/workers', label: k('Workers'), icon: HardHat },

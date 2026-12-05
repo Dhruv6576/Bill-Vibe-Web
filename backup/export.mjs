@@ -46,6 +46,7 @@ for (const book of books) {
     from purchase_line l join purchase u on u.id = l.purchase_id join party p on p.id = u.party_id
     where l.book_id = $1 order by u.date, l.position`, b);
   const expenses = await q(`select date, shop_id, category, amount_paise, mode, note, deleted_at from expense where book_id = $1 order by date`, b);
+  const cashSales = await q(`select date, shop_id, amount_paise, mode, note, deleted_at from cash_sale where book_id = $1 order by date`, b);
   const items = await q(`
     select i.name, i.kind, i.unit, i.hsn, i.gst_rate, i.sale_rate_paise, i.purchase_rate_paise, coalesce(s.qty, 0) as stock, i.deleted_at
     from item i left join item_stock s on s.item_id = i.id where i.book_id = $1 order by i.name`, b);
@@ -71,6 +72,7 @@ for (const book of books) {
       { What: 'Payments', Value: payments.length },
       { What: 'Purchases', Value: purchases.length },
       { What: 'Expenses', Value: expenses.length },
+      { What: 'Cash sales', Value: cashSales.length },
       { What: 'Items', Value: items.length },
       { What: 'Workers', Value: workers.length },
       { What: 'Total to receive (₹)', Value: rs(totalReceive) },
@@ -105,6 +107,9 @@ for (const book of books) {
     }))],
     ['Expenses', expenses.map((e) => ({
       Date: e.date, Shop: shopName[e.shop_id], Category: e.category, 'Amount (₹)': rs(e.amount_paise), Mode: e.mode, Note: e.note, Deleted: e.deleted_at ? 'Yes' : '',
+    }))],
+    ['Cash sales', cashSales.map((c) => ({
+      Date: c.date, Shop: shopName[c.shop_id], 'Amount (₹)': rs(c.amount_paise), Mode: c.mode, Note: c.note, Deleted: c.deleted_at ? 'Yes' : '',
     }))],
     ['Items and stock', items.map((i) => ({
       Item: i.name, Type: i.kind === 'product' ? 'Product' : 'Component', Unit: i.unit, HSN: i.hsn, 'GST %': i.gst_rate,

@@ -1,5 +1,5 @@
 /** Entries a proof photo can belong to. */
-export const PROOF_KINDS = ['invoice', 'purchase', 'payment', 'expense', 'worker_payment'] as const;
+export const PROOF_KINDS = ['invoice', 'purchase', 'payment', 'expense', 'worker_payment', 'cash_sale'] as const;
 export type ProofKind = (typeof PROOF_KINDS)[number];
 export const isProofKind = (v: unknown): v is ProofKind => PROOF_KINDS.includes(v as ProofKind);
 

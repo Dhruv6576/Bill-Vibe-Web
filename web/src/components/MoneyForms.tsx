@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { ArrowRight, Paperclip } from 'lucide-react';
 import { toast } from 'sonner';
 import { uploadProofs } from '@/components/ProofButton';
-import { saveExpense, savePayment, saveTransfer } from '@/app/(app)/payments/actions';
+import { saveCashSale, saveExpense, savePayment, saveTransfer } from '@/app/(app)/payments/actions';
 import { formObject, TextField } from '@/components/fields';
 import { Picker } from '@/components/Picker';
 import { SaveStatus } from '@/components/SaveStatus';
@@ -20,11 +20,11 @@ import { useSave } from '@/lib/useSave';
 
 const MODES = [['cash', k('Cash')], ['upi', 'UPI'], ['bank', k('Bank transfer')], ['cheque', k('Cheque')]] as const;
 
-function ModeSelect() {
+function ModeSelect({ label = k('Paid by') }: { label?: string }) {
   const t = useT();
   return (
     <label className="field">
-      <span>{t('Paid by')}</span>
+      <span>{t(label)}</span>
       <select name="mode" defaultValue="cash">{MODES.map(([v, l]) => <option key={v} value={v}>{t(l)}</option>)}</select>
     </label>
   );
@@ -247,6 +247,51 @@ export function ExpenseForm({ categories, shops }: { categories: string[]; shops
       <div className="sm:col-span-2"><ShopSelect shops={shops} /></div>
       <div className="flex flex-wrap items-center gap-3 sm:col-span-3">
         <button className="btn btn-primary" disabled={save.state === 'saving'}>{t('Save expense')}</button>
+        <SaveStatus state={save.state} error={save.error} onRetry={save.retry} />
+      </div>
+    </form>
+  );
+}
+
+/** Money from a one-time customer (not a party): amount, how paid, note, shop, optional photo. Stock does not change. */
+export function CashSaleForm({ shops }: { shops: Shop[] }) {
+  const router = useRouter();
+  const t = useT();
+  const save = useSave(saveCashSale);
+  const [id, setId] = useState(() => crypto.randomUUID()); // new id only after a successful save
+  const [photos, setPhotos] = useState<File[]>([]);
+  const [uploading, setUploading] = useState(false);
+  return (
+    <form
+      className="card grid gap-4 sm:grid-cols-3"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        const form = e.currentTarget;
+        const r = await save.run({ ...formObject(form), id });
+        if (!r.ok) return;
+        if (photos.length) {
+          setUploading(true);
+          const err = await uploadProofs('cash_sale', r.data.id, photos);
+          setUploading(false);
+          if (err) toast.error(t('Cash sale saved, but the photo was not: {why}. Add it again from the 📎 on the sale.', { why: err }));
+        }
+        form.reset(); setPhotos([]); setId(crypto.randomUUID()); router.refresh();
+      }}
+    >
+      <TextField label={t('Amount ₹')} name="amount" inputMode="decimal" required autoFocus />
+      <ModeSelect label={k('Received by')} />
+      <TextField label={t('Date')} name="date" type="date" defaultValue={todayIST()} required />
+      <div className="sm:col-span-3"><TextField label={t('Note')} name="note" placeholder={t('e.g. 2 SMPS 12V 2A, walk-in customer')} /></div>
+      <ShopSelect shops={shops} />
+      <div className="sm:col-span-2 sm:self-end">
+        <label className="btn cursor-pointer">
+          <Paperclip className="size-4" aria-hidden />{photos.length ? t('{n} proof photos added', { n: photos.length }) : t('Add photo (optional)')}
+          <input type="file" accept="image/*" multiple className="sr-only" onChange={(e) => setPhotos(Array.from(e.target.files ?? []))} />
+        </label>
+        {photos.length > 0 && <button type="button" className="ml-2 text-sm text-muted-foreground underline" onClick={() => setPhotos([])}>{t('Remove')}</button>}
+      </div>
+      <div className="flex flex-wrap items-center gap-3 sm:col-span-3">
+        <button className="btn btn-primary" disabled={save.state === 'saving' || uploading}>{uploading ? t('Saving photo…') : t('Save cash sale')}</button>
         <SaveStatus state={save.state} error={save.error} onRetry={save.retry} />
       </div>
     </form>

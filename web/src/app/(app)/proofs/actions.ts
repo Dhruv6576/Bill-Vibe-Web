@@ -13,11 +13,12 @@ export type Proof = { id: string; url: string; created_at: string };
 async function describe(supabase: Supa, kind: ProofKind, id: string): Promise<{ date: string; label: string }> {
   const one = async (table: string, cols: string) => maybe(await supabase.from(table).select(cols).eq('id', id).maybeSingle()) as Record<string, unknown> | null;
   const row = kind === 'expense' ? await one('expense', 'date, category')
+    : kind === 'cash_sale' ? await one('cash_sale', 'date, note')
     : kind === 'worker_payment' ? await one('worker_payment', 'date, worker:worker_id(name)')
     : await one(kind, 'date, party:party_id(name)');
   if (!row) throw new Error('Entry not found');
   const named = (row.party ?? row.worker) as { name?: string } | null;
-  return { date: String(row.date), label: named?.name ?? String(row.category ?? kind) };
+  return { date: String(row.date), label: named?.name ?? String(row.category ?? (row.note || 'Cash sale')) };
 }
 
 export async function listProofs(kind: string, id: string): Promise<Proof[]> {
