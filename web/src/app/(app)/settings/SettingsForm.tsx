@@ -58,7 +58,7 @@ export function SettingsForm({ shop, initial, logoUrl, signatureUrl }: { shop: n
           </label>
         </Group>
 
-        <div className="sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-10 flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card/90 p-3 shadow-lg shadow-black/20 backdrop-blur md:bottom-4">
+        <div className="sticky bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-10 flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card/90 p-3 shadow-lg shadow-black/20 backdrop-blur md:bottom-4">
           <button className="btn btn-primary" disabled={save.state === 'saving'}>{t('Save details')}</button>
           <SaveStatus state={save.state} error={save.error} onRetry={save.retry} />
         </div>

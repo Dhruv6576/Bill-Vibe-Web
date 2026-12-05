@@ -110,7 +110,7 @@ export function MobileTabs() {
     <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
       {MOBILE_LEFT.map((l) => <Tab key={l.href} {...l} active={isActive(path, l.href) && !newInvoice} />)}
       <Link href="/invoices/new" className="flex flex-col items-center justify-center gap-1 text-xs font-medium text-primary">
-        <span className="btn-gold grid size-12 place-items-center rounded-full">
+        <span className="btn-gold grid size-11 place-items-center rounded-full">
           <Plus className="size-6" aria-hidden />
         </span>
         <span className="sr-only">{t('New invoice')}</span>
@@ -124,7 +124,7 @@ function Tab({ href, label, icon: Icon, active }: { href: string; label: string;
   const t = useT();
   return (
     <Link href={href} aria-current={active ? 'page' : undefined}
-      className={`flex min-h-16 flex-col items-center justify-center gap-1 text-xs ${active ? 'font-semibold text-gold' : 'text-muted-foreground'}`}>
+      className={`flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] ${active ? 'font-semibold text-gold' : 'text-muted-foreground'}`}>
       <Icon className="size-5" aria-hidden strokeWidth={active ? 2.25 : 1.75} />
       {t(label)}
     </Link>

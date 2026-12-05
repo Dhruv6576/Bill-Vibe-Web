@@ -41,7 +41,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <SidebarProvider defaultOpen={cookieStore.get('sidebar_state')?.value !== 'false'}>
       <AppSidebar businessName={name} />
       <SidebarInset>
-        <header className="sticky top-0 z-20 flex h-16 shrink-0 items-center gap-2 border-b bg-background/80 px-4 backdrop-blur-xl sm:px-6">
+        <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-1.5 border-b bg-background/80 px-3 backdrop-blur-xl sm:h-16 sm:gap-2 sm:px-6">
           <SidebarTrigger className="-ml-1 rounded-full" />
           <Separator orientation="vertical" className="mr-1 data-[orientation=vertical]:h-4" />
           <Clock />
@@ -55,7 +55,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             {(await getT())('Test data: you are in the practice book. Nothing here touches the real accounts.')}
           </div>
         )}
-        <main className="mx-auto w-full max-w-[1440px] min-w-0 px-4 pt-5 pb-28 sm:px-6 md:pb-10 2xl:px-8">{children}</main>
+        <main className="mx-auto w-full max-w-[1440px] min-w-0 px-3 pt-3 pb-24 sm:px-6 sm:pt-5 md:pb-10 2xl:px-8">{children}</main>
       </SidebarInset>
       <MobileTabs />
       <Toaster />

@@ -510,7 +510,7 @@ export function DocumentForm({ mode, parties, items, shops, doc, copyFrom, defau
       </section>
 
       {/* Sticky save bar */}
-      <div className="sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-10 -mx-1 flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card/90 p-3 shadow-lg shadow-black/20 backdrop-blur md:bottom-4">
+      <div className="sticky bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-10 -mx-1 flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card/90 p-3 shadow-lg shadow-black/20 backdrop-blur md:bottom-4">
         <div className="min-w-0 flex-1">
           <div className="text-sm text-muted-foreground">{missing || t('Total')}</div>
           <div className="num text-xl font-semibold" aria-hidden>{totals ? formatINR(totals.totalPaise) : '—'}</div>

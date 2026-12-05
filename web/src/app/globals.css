@@ -186,13 +186,13 @@
 
 /* App building blocks, in the same look. */
 @layer components {
-  .page-title { @apply text-[1.5rem] leading-tight font-semibold tracking-tight; }
+  .page-title { @apply text-xl sm:text-[1.5rem] leading-tight font-semibold tracking-tight; }
   .section-title { @apply text-[0.95rem] font-semibold; }
 
-  .card { @apply rounded-2xl border bg-card p-4 text-card-foreground sm:p-5; }
+  .card { @apply rounded-2xl border bg-card p-3 text-card-foreground sm:p-5; }
 
   .btn {
-    @apply inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-full border border-input bg-transparent px-4 text-sm font-medium sm:h-9 sm:px-3.5
+    @apply inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-full border border-input bg-transparent px-3 text-sm font-medium sm:gap-2 sm:px-3.5
       whitespace-nowrap transition-all outline-none hover:bg-hover-2
       focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50;
   }
@@ -220,18 +220,18 @@
   .field input[type=file] { @apply h-auto py-2; }
 
   .rows { @apply divide-y overflow-hidden rounded-2xl border bg-card; }
-  .row { @apply flex min-h-14 items-center gap-3 px-4 py-3 transition-colors sm:px-5; }
+  .row { @apply flex min-h-12 items-center gap-2.5 px-3 py-2 transition-colors sm:min-h-14 sm:gap-3 sm:px-5 sm:py-3; }
   a.row:hover { @apply bg-hover; }
 
   .table { @apply w-full border-collapse text-left text-sm; }
-  .table th { @apply h-10 border-b px-3 text-left align-middle text-xs font-semibold tracking-wide whitespace-nowrap text-muted-foreground uppercase; }
-  .table td { @apply border-b px-3 py-2.5 align-middle; }
+  .table th { @apply h-9 border-b px-2 sm:h-10 sm:px-3 text-left align-middle text-xs font-semibold tracking-wide whitespace-nowrap text-muted-foreground uppercase; }
+  .table td { @apply border-b px-2 py-2 align-middle sm:px-3 sm:py-2.5; }
   .table tbody tr:last-child td { @apply border-b-0; }
   .table tbody tr:hover { @apply bg-hover; }
 
   .chip { @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold; }
 
-  .seg { @apply inline-flex h-10 max-w-full items-center overflow-x-auto rounded-full border bg-card p-1 text-muted-foreground [scrollbar-width:none]; }
+  .seg { @apply inline-flex h-9 max-w-full items-center overflow-x-auto rounded-full border bg-card p-1 text-muted-foreground [scrollbar-width:none]; }
   .seg a { @apply inline-flex h-full shrink-0 items-center rounded-full px-3.5 text-sm font-medium whitespace-nowrap transition-colors hover:text-foreground; }
   .seg a[aria-current="true"] { @apply bg-primary text-primary-foreground; }
 

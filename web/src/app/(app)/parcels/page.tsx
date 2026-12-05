@@ -20,15 +20,14 @@ type Row = {
 
 const utc = (iso: string, o: Intl.DateTimeFormatOptions) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-IN', { timeZone: 'UTC', ...o });
 
-/** Calendar tile: month band, day number, weekday. Red band when late, gold otherwise. */
+/** Small calendar tile: month band and day number. Red band when late, gold otherwise. */
 function DateTile({ date, late }: { date: string; late: boolean }) {
   return (
-    <div className="w-12 shrink-0 overflow-hidden rounded-xl border text-center leading-none shadow-sm sm:w-14">
-      <div className={`py-1 text-[10px] font-bold tracking-wide uppercase ${late ? 'bg-pay text-white' : 'bg-[linear-gradient(180deg,var(--gold-1),var(--gold-2))] text-[#141311]'}`}>
+    <div className="w-11 shrink-0 overflow-hidden rounded-lg border text-center leading-none" title={utc(date, { weekday: 'long' })}>
+      <div className={`py-0.5 text-[9px] font-bold tracking-wide uppercase ${late ? 'bg-pay text-white' : 'bg-[linear-gradient(180deg,var(--gold-1),var(--gold-2))] text-[#141311]'}`}>
         {utc(date, { month: 'short' })}
       </div>
-      <div className="bg-card pt-1.5 text-lg font-bold tabular-nums sm:text-xl">{utc(date, { day: 'numeric' })}</div>
-      <div className="bg-card pb-1.5 text-[10px] font-medium text-muted-foreground uppercase">{utc(date, { weekday: 'short' })}</div>
+      <div className="bg-card py-1 text-base font-bold tabular-nums">{utc(date, { day: 'numeric' })}</div>
     </div>
   );
 }
@@ -51,7 +50,6 @@ export default async function ParcelsPage({ searchParams }: { searchParams: Prom
     base().gte('arrived_on', addDays(today, -30)).order('arrived_on', { ascending: false }).limit(50).then((r) => must(r as never) as Row[]),
   ]);
 
-  const groups = [...coming.reduce((m, r) => m.set(r.expected_date, [...(m.get(r.expected_date) ?? []), r]), new Map<string, Row[]>())];
   const days = (r: Row) => daysBetween(today, r.expected_date);
   const stats = [
     { label: t('Late'), n: coming.filter((r) => days(r) < 0).length, tone: 'text-pay', ring: 'border-pay/40' },
@@ -90,41 +88,30 @@ export default async function ParcelsPage({ searchParams }: { searchParams: Prom
             {t('No parcels on the way. Add them when you save a purchase.')}
           </Empty>
         ) : (
-          <ol className="space-y-3">
-            {groups.map(([date, rows]) => {
-              const due = dueWords(today, date);
+          <ul className="rows">
+            {coming.map((r) => {
+              const due = dueWords(today, r.expected_date);
               return (
-                <li key={date} className={`flex gap-3 rounded-2xl border bg-card p-3 sm:gap-4 sm:p-4 ${due.late ? 'border-pay/40' : due.n === 0 ? 'border-warn/40' : ''}`}>
-                  <DateTile date={date} late={due.late} />
-                  <div className="min-w-0 flex-1 space-y-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className={`chip ${due.late ? 'bg-pay-soft text-pay' : due.n === 0 ? 'bg-warn-soft text-warn' : 'bg-hover-2 text-muted-foreground'}`}>{t(due.text, { n: due.n })}</span>
-                      <span className="text-sm text-muted-foreground">{formatDate(date)}</span>
-                    </div>
-                    <ul className="divide-y divide-border">
-                      {rows.map((r) => (
-                        <li key={r.id} className="flex flex-col gap-2 py-2 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:gap-3">
-                          <Link href={`/purchases/${r.purchase.id}`} className="min-w-0 flex-1 hover:underline">
-                            <span className="block truncate font-semibold">{r.purchase.party.name}</span>
-                            <span className="block text-sm text-muted-foreground">{what(r)}</span>
-                          </Link>
-                          <div className="[&>button]:w-full sm:[&>button]:w-auto">
-                            <ActionButton action={markParcelArrived} id={r.id} label={t('Arrived')} icon={<Check className="size-4" />} />
-                          </div>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
+                <li key={r.id} className={`row ${due.late ? 'bg-pay-soft/40' : ''}`}>
+                  <DateTile date={r.expected_date} late={due.late} />
+                  <Link href={`/purchases/${r.purchase.id}`} className="min-w-0 flex-1">
+                    <span className="block truncate font-semibold leading-tight">{r.purchase.party.name}</span>
+                    <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm text-muted-foreground">
+                      <span className={`chip px-2 py-0 ${due.late ? 'bg-pay-soft text-pay' : due.n === 0 ? 'bg-warn-soft text-warn' : 'bg-hover-2'}`}>{t(due.text, { n: due.n })}</span>
+                      <span className="truncate">{what(r)}</span>
+                    </span>
+                  </Link>
+                  <ActionButton action={markParcelArrived} id={r.id} label={t('Arrived')} icon={<Check className="size-4" />} />
                 </li>
               );
             })}
-          </ol>
+          </ul>
         )}
       </section>
 
       {arrived.length > 0 && (
         <details className="group rounded-2xl border bg-card">
-          <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 px-4 font-semibold">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 font-semibold sm:px-4">
             <PackageCheck className="size-4 text-receive" aria-hidden />{t('Arrived in the last 30 days')}
             <span className="text-muted-foreground">({arrived.length})</span>
             <span className="ml-auto text-sm font-normal text-muted-foreground group-open:hidden">{t('Show')}</span>
@@ -132,7 +119,7 @@ export default async function ParcelsPage({ searchParams }: { searchParams: Prom
           </summary>
           <ul className="divide-y divide-border border-t">
             {arrived.map((r) => (
-              <li key={r.id} className="flex items-center gap-3 px-4 py-2.5">
+              <li key={r.id} className="flex items-center gap-2.5 px-3 py-2 sm:gap-3 sm:px-4">
                 <Check className="size-4 shrink-0 text-receive" aria-hidden />
                 <Link href={`/purchases/${r.purchase.id}`} className="min-w-0 flex-1 hover:underline">
                   <span className="block truncate font-medium">{r.purchase.party.name}</span>
