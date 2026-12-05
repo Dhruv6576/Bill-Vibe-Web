@@ -103,7 +103,7 @@ for (let d = 3; d < span; d += int(10, 18)) {
 for (const pu of purchases) {
   const id = randomUUID();
   const { header, lines } = buildDocPayload({
-    id, shop_id: 1, show_amounts: true, show_bank: true, parcels: null, date: pu.date, party_id: pu.party.id, place_of_supply: pu.party.state, freight: 0, packing: 0, bill_discount: 0,
+    id, shop_id: 1, show_amounts: true, show_bank: true, parcels: null, arrivals: [], date: pu.date, party_id: pu.party.id, place_of_supply: pu.party.state, freight: 0, packing: 0, bill_discount: 0,
     notes: null, supplier_bill_no: `${pu.party.name.split(' ')[0].toUpperCase().slice(0, 3)}-${int(100, 999)}`,
     lines: pu.lines.map((l) => ({ item_id: l.it.id, description: l.it.name, hsn: l.it.hsn, qty: l.qty, unit: l.it.unit, rate: l.it.buy, discount_pct: 0, gst_rate: 18 as const })),
   }, HOME);
@@ -134,7 +134,7 @@ const invoiceIds: { id: string; date: string; party: Party; total: number }[] = 
 for (const s of sales) {
   const id = randomUUID();
   const { header, lines } = buildDocPayload({
-    id, shop_id: 1, show_amounts: true, show_bank: true, parcels: null, date: s.date, party_id: s.party.id, place_of_supply: s.party.state, freight: s.freight, packing: 0, bill_discount: 0,
+    id, shop_id: 1, show_amounts: true, show_bank: true, parcels: null, arrivals: [], date: s.date, party_id: s.party.id, place_of_supply: s.party.state, freight: s.freight, packing: 0, bill_discount: 0,
     notes: s.freight ? 'Dispatched by transport. Freight charged as per actual.' : null, supplier_bill_no: null,
     lines: s.lines.map((l) => ({ item_id: l.it.id, description: l.it.name, hsn: l.it.hsn, qty: l.qty, unit: l.it.unit, rate: l.it.sale, discount_pct: l.disc, gst_rate: 18 as const })),
   }, HOME);

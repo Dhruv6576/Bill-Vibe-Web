@@ -13,6 +13,7 @@ import { todayIST } from '@/lib/fy';
 import { calcDocument, formatINR, GST_RATES, type GstRate, rupeesToPaise } from '@/lib/gst';
 import type { DocImages, DocRow, ItemWithStock, LastRates } from '@/lib/queries';
 import { formatDate } from '@/lib/month';
+import { addDays, daysBetween } from '@/lib/incoming';
 import { parcelProblem, type Parcels, qtyIn, setQtyAuto, splitEvenly } from '@/lib/parcels';
 import type { SaveResult } from '@/lib/save';
 import { GST_STATES, stateName } from '@/lib/states';
@@ -27,6 +28,8 @@ type Form = {
   id: string; date: string; party_id: string; place_of_supply: string; supplier_bill_no: string;
   freight: string; packing: string; bill_discount: string; notes: string; lines: Line[];
   shop_id: number; show_amounts: boolean; show_bank: boolean; parcels: Parcels | null;
+  /** Purchases: the day each parcel on the way should arrive. */
+  arrivals: string[];
 };
 
 const DRAFT_KEY = 'draft:invoice';
@@ -42,6 +45,7 @@ function fromDoc(doc: DocRow): Form {
     supplier_bill_no: doc.supplier_bill_no ?? '', freight: rs(doc.freight_paise), packing: rs(doc.packing_paise),
     bill_discount: rs(doc.bill_discount_paise), notes: doc.notes ?? '',
     shop_id: doc.shop_id ?? 1, show_amounts: doc.show_amounts ?? true, show_bank: doc.show_bank ?? true, parcels: doc.parcels ?? null,
+    arrivals: (doc.incoming ?? []).map((p) => p.expected_date),
     lines: doc.lines.map((l) => ({
       key: newKey(), item_id: l.item_id, description: l.description, hsn: l.hsn ?? '', qty: String(Number(l.qty)), unit: l.unit,
       rate: rs(l.rate_paise), discount_pct: String(Number(l.discount_pct)), gst_rate: String(l.gst_rate), itc_eligible: l.itc_eligible ?? true,
@@ -52,7 +56,7 @@ function fromDoc(doc: DocRow): Form {
 const emptyForm = (party?: Party): Form => ({
   id: crypto.randomUUID(), date: todayIST(), party_id: party?.id ?? '', place_of_supply: party?.state_code ?? '',
   supplier_bill_no: '', freight: '', packing: '', bill_discount: '', notes: '', lines: [],
-  shop_id: 1, show_amounts: true, show_bank: true, parcels: null,
+  shop_id: 1, show_amounts: true, show_bank: true, parcels: null, arrivals: [],
 });
 
 function readDraft(): Form | null {
@@ -145,7 +149,7 @@ export function DocumentForm({ mode, parties, items, shops, doc, copyFrom, defau
   const qtys = f.lines.map((l) => num(l.qty));
   const packing = f.parcels ? parcelProblem(qtys, f.parcels) : null;
   const missing = !f.party_id ? (mode === 'invoice' ? t('Choose the customer') : t('Choose the supplier')) : f.lines.length === 0 ? t('Add at least one item')
-    : packing ? `Parcels: ${packing}` : '';
+    : packing ? `Parcels: ${packing}` : f.arrivals.some((d) => !d) ? t('Fill the arrival date of every parcel') : '';
 
   const submit = async () => {
     if (missing) return;
@@ -153,6 +157,7 @@ export function DocumentForm({ mode, parties, items, shops, doc, copyFrom, defau
       ...f,
       lines: f.lines.map((l) => ({ ...l, gst_rate: noGst ? '0' : l.gst_rate, itc_eligible: mode === 'purchase' ? l.itc_eligible : undefined })),
       parcels: mode === 'invoice' ? f.parcels : null,
+      arrivals: mode === 'purchase' ? f.arrivals : [],
     });
     if (!r.ok) return;
     if (useDraft) writeDraft(null);
@@ -207,7 +212,7 @@ export function DocumentForm({ mode, parties, items, shops, doc, copyFrom, defau
       {draft && (
         <div role="status" className="flex flex-wrap items-center gap-3 rounded-xl border border-warn/40 bg-warn-soft p-4">
           <span className="min-w-0 flex-1 text-warn">{t('You have an unsaved invoice from before.')}</span>
-          <button type="button" className="btn btn-primary" onClick={() => { setF({ ...draft, shop_id: draft.shop_id ?? 1, show_amounts: draft.show_amounts ?? true, show_bank: draft.show_bank ?? true, parcels: draft.parcels ?? null }); setDraft(null); }}>{t('Restore it')}</button>
+          <button type="button" className="btn btn-primary" onClick={() => { setF({ ...draft, shop_id: draft.shop_id ?? 1, show_amounts: draft.show_amounts ?? true, show_bank: draft.show_bank ?? true, parcels: draft.parcels ?? null, arrivals: draft.arrivals ?? [] }); setDraft(null); }}>{t('Restore it')}</button>
           <button type="button" className="btn" onClick={() => { writeDraft(null); setDraft(null); }}>{t('Discard')}</button>
         </div>
       )}
@@ -417,6 +422,41 @@ export function DocumentForm({ mode, parties, items, shops, doc, copyFrom, defau
               </div>
             )}
             {packing && <p role="alert" className="text-sm text-pay">{packing}</p>}
+          </div>
+        </section>
+      )}
+
+      {/* 2c. Parcels on the way (purchase only): a reminder on the dashboard until each one is ticked as arrived */}
+      {mode === 'purchase' && (
+        <section className="space-y-3">
+          <h2 className="section-title">{t('Parcels on the way')}</h2>
+          <div className="card space-y-3">
+            <label className="field w-40">
+              <span>{t('How many parcels?')}</span>
+              <input inputMode="numeric" value={f.arrivals.length || ''} placeholder={t('None')}
+                onChange={(e) => {
+                  const n = Math.min(50, Math.max(0, Math.floor(num(e.target.value))));
+                  const a = f.arrivals.slice(0, n);
+                  while (a.length < n) a.push(a.at(-1) ?? '');
+                  set({ arrivals: a });
+                }} />
+            </label>
+            <p className="text-sm text-muted-foreground">
+              {f.arrivals.length ? t('Type in how many days it will come, or pick the date. The dashboard shows each parcel until you tick it as arrived.') : t('Leave empty if the goods already arrived.')}
+            </p>
+            {f.arrivals.map((d, i) => {
+              const setArrival = (v: string) => set({ arrivals: f.arrivals.map((x, j) => (j === i ? v : x)) });
+              return (
+                <div key={i} className="flex flex-wrap items-end gap-3">
+                  <span className="w-24 pb-2.5 font-medium"><Package className="mr-1 inline size-4 text-primary" aria-hidden />{t('Parcel {n}', { n: i + 1 })}</span>
+                  <label className="field w-36"><span>{t('In how many days?')}</span>
+                    <input inputMode="numeric" value={d ? String(daysBetween(todayIST(), d)) : ''}
+                      onChange={(e) => { const v = e.target.value.trim(); setArrival(v === '' ? '' : addDays(todayIST(), num(v))); }} /></label>
+                  <label className="field w-44"><span>{t('or arrival date')}</span>
+                    <input type="date" value={d} onChange={(e) => setArrival(e.target.value)} /></label>
+                </div>
+              );
+            })}
           </div>
         </section>
       )}

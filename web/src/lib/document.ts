@@ -36,6 +36,8 @@ export const docInputSchema = z.object({
   show_amounts: z.boolean().default(true),
   /** false = leave the bank details and UPI QR code off the invoice. */
   show_bank: z.boolean().default(true),
+  /** Purchases only: the day each parcel on the way should arrive, one per parcel. */
+  arrivals: z.array(isoDate).max(50, 'At most 50 parcels').default([]),
   parcels: z.array(z.array(z.object({ line: z.number().int().min(1), qty: z.number().positive() }))).nullish().transform((v) => (v?.length ? v : null)),
 }).refine((d) => !d.parcels || !parcelProblem(d.lines.map((l) => l.qty), d.parcels), {
   error: (iss) => { const d = iss.input as DocInputRaw; return `Parcels: ${parcelProblem(d.lines.map((l) => Number(l.qty)), d.parcels!)}`; },

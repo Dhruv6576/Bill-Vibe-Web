@@ -4,6 +4,7 @@ import { maybe, must } from './action';
 import { withRunningBalance } from './register';
 import { createServerSupabase } from './supabase/server';
 import type { Parcels } from './parcels';
+import { type Incoming, liveParcels } from './incoming';
 import type { Business, Item, Party } from './types';
 
 /** Shop 1 (Shree Hari, GST). Holds the month lock. */
@@ -94,13 +95,17 @@ export type DocRow = {
   freight_paise: number; packing_paise: number; bill_discount_paise: number; taxable_paise: number;
   cgst_paise: number; sgst_paise: number; igst_paise: number; round_off_paise: number; total_paise: number; notes: string | null;
   show_amounts?: boolean; show_bank?: boolean; parcels?: Parcels | null;
+  /** Purchases only: parcels on the way and when each should arrive. */
+  incoming?: Incoming[];
   party: Party; lines: DocLineRow[];
 };
 
 export async function getDocument(table: 'invoice' | 'purchase', id: string): Promise<DocRow | null> {
   const supabase = await createServerSupabase();
   const lineTable = `${table}_line`;
-  const row = maybe(await supabase.from(table).select(`*, party:party_id(*), lines:${lineTable}(*)`).eq('id', id).maybeSingle()) as DocRow | null;
+  const extra = table === 'purchase' ? ', incoming:purchase_parcel(id, position, expected_date, arrived_on, deleted_at)' : '';
+  const row = maybe(await supabase.from(table).select(`*, party:party_id(*), lines:${lineTable}(*)${extra}`).eq('id', id).maybeSingle()) as DocRow | null;
+  if (row?.incoming) row.incoming = liveParcels(row.incoming);
   if (row) row.lines.sort((a, b) => (a as unknown as { position: number }).position - (b as unknown as { position: number }).position);
   return row;
 }

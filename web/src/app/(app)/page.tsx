@@ -14,13 +14,20 @@ import { safeShop, shopLabel } from '@/components/Shop';
 import { ShopFilter } from '@/components/ShopFilter';
 import { followUps } from '@/lib/followup';
 import { reminderMessage, waLink } from '@/lib/receipt';
-import { BellRing, MessageCircle } from 'lucide-react';
+import { BellRing, Check, MessageCircle, Package } from 'lucide-react';
+import { ActionButton } from '@/components/ActionButton';
+import { dueWords } from '@/lib/incoming';
+import { markParcelArrived } from './purchases/actions';
 import { createServerSupabase } from '@/lib/supabase/server';
 
 type Summary = {
   today_sales_paise: number; month_sales_paise: number; to_receive_paise: number; to_pay_paise: number;
   low_stock: { item_id: string; name: string; qty: number; unit: string }[];
   by_shop: { shop_id: number; today_sales_paise: number; month_sales_paise: number; to_receive_paise: number; to_pay_paise: number }[];
+};
+type Coming = {
+  id: string; position: number; expected_date: string;
+  purchase: { id: string; supplier_bill_no: string | null; party: { name: string }; all: { deleted_at: string | null }[] };
 };
 type Inv = { id: string; created_at: string; doc_no: string; date: string; total_paise: number; status: string; party: { name: string } };
 
@@ -46,12 +53,15 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   let purQ = supabase.from('purchase').select('date, total_paise').is('deleted_at', null).gte('date', since);
   let lineQ = supabase.from('invoice_line').select('item_id, description, taxable_paise, invoice:invoice_id!inner(date, status, shop_id)')
     .gte('invoice.date', monthFrom).lt('invoice.date', monthTo).eq('invoice.status', 'active');
+  let comingQ = supabase.from('purchase_parcel')
+    .select('id, position, expected_date, purchase:purchase_id!inner(id, supplier_bill_no, party:party_id(name), all:purchase_parcel(deleted_at))')
+    .is('arrived_on', null).is('deleted_at', null).is('purchase.deleted_at', null);
   let topQ = supabase.from(shop ? 'party_shop_balance' : 'party_balance').select('party_id, balance_paise').gt('balance_paise', 0);
   if (shop) {
     dues = dues.eq('shop_id', shop); ledger = ledger.eq('shop_id', shop); invQ = invQ.eq('shop_id', shop);
-    purQ = purQ.eq('shop_id', shop); lineQ = lineQ.eq('invoice.shop_id', shop); topQ = topQ.eq('shop_id', shop);
+    purQ = purQ.eq('shop_id', shop); comingQ = comingQ.eq('purchase.shop_id', shop); lineQ = lineQ.eq('invoice.shop_id', shop); topQ = topQ.eq('shop_id', shop);
   }
-  const [shopDues, followLedger, shops, summary, invoices, purchases, lines, allReceived, stock, items, balances, parties] = await Promise.all([
+  const [shopDues, followLedger, shops, summary, invoices, purchases, lines, allReceived, stock, items, balances, parties, coming] = await Promise.all([
     q<{ party_id: string; balance_paise: number }[]>(dues),
     q<{ party_id: string; kind: string; source_id: string | null; date: string; created_at: string; debit_paise: number; credit_paise: number }[]>(ledger),
     getShops(),
@@ -64,6 +74,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     q<{ id: string; low_stock_qty: number }[]>(supabase.from('item').select('id, low_stock_qty').is('deleted_at', null)),
     q<{ party_id: string; balance_paise: number }[]>(topQ.order('balance_paise', { ascending: false }).limit(5)),
     q<{ id: string; name: string; phone: string | null }[]>(supabase.from('party').select('id, name, phone').is('deleted_at', null)),
+    q<Coming[]>(comingQ.order('expected_date').order('position').limit(50)),
   ]);
   const received = shop ? allReceived.filter((p) => p.shop_id === shop) : allReceived;
   // Money figures for the chosen shop, or both together.
@@ -142,6 +153,39 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         <span className="text-sm text-muted-foreground">{shop ? t('Showing one shop only') : t('Showing both shops together')}</span>
         <ShopFilter shops={shops} current={shop} href={(s) => (s ? `/?shop=${s}` : '/')} />
       </div>
+
+      {/* Parcels on the way from suppliers, soonest first */}
+      {coming.length > 0 && (
+        <section className="card space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="flex items-center gap-2 font-semibold"><Package className="size-4 text-gold" aria-hidden />{t('Parcels coming')}</h2>
+              <p className="text-sm text-muted-foreground">{t('Tick each parcel when it arrives.')}</p>
+            </div>
+            <span className="chip bg-hover-2 text-muted-foreground">{t('{n} on the way', { n: coming.length })}</span>
+          </div>
+          <div className="rows">
+            {coming.slice(0, 8).map((c) => {
+              const due = dueWords(today, c.expected_date);
+              const total = c.purchase.all.filter((p) => !p.deleted_at).length;
+              return (
+                <div key={c.id} className="row">
+                  <Link href={`/purchases/${c.purchase.id}`} className="min-w-0 flex-1">
+                    <span className="block truncate font-semibold">{c.purchase.party.name}</span>
+                    <span className="text-sm text-muted-foreground">
+                      {total > 1 ? t('Parcel {n} of {total}', { n: c.position, total }) : t('1 parcel')}
+                      {c.purchase.supplier_bill_no ? `, ${t('bill')} ${c.purchase.supplier_bill_no}` : ''}, {formatDate(c.expected_date)}
+                    </span>
+                  </Link>
+                  <span className={`chip ${due.late ? 'bg-pay-soft text-pay' : due.text === 'Today' ? 'bg-warn-soft text-warn' : 'bg-hover-2 text-muted-foreground'}`}>{t(due.text, { n: due.n })}</span>
+                  <ActionButton action={markParcelArrived} id={c.id} label={t('Arrived')} icon={<Check className="size-4" />} />
+                </div>
+              );
+            })}
+          </div>
+          {coming.length > 8 && <p className="text-sm text-muted-foreground">{t('{n} more parcels later.', { n: coming.length - 8 })}</p>}
+        </section>
+      )}
 
       {/* 2. Money */}
       <section className="space-y-3">
