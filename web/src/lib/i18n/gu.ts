@@ -350,6 +350,8 @@ export const GU: Record<string, string> = {
   'In {n} days': '{n} દિવસમાં',
   '1 day late': '1 દિવસ મોડું',
   '{n} days late': '{n} દિવસ મોડું',
+  'No parcels on the way. Add them when you save a purchase.': 'રસ્તામાં કોઈ પાર્સલ નથી. ખરીદી સેવ કરતી વખતે ઉમેરો.',
+  'Arrived in the last 30 days': 'છેલ્લા 30 દિવસમાં આવ્યા',
   'Optional': 'જરૂરી નથી',
   'Out': 'ગયું',
   'Out of stock': 'સ્ટૉક ખલાસ',

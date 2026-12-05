@@ -1,4 +1,4 @@
-import { BellRing, Boxes, FileSpreadsheet, HardHat, History, House, IndianRupee, ReceiptText, Settings, Truck, Users, Wallet } from 'lucide-react';
+import { BellRing, Boxes, FileSpreadsheet, HardHat, History, House, IndianRupee, Package, ReceiptText, Settings, Truck, Users, Wallet } from 'lucide-react';
 
 import { k } from '@/lib/i18n';
 
@@ -7,6 +7,7 @@ export const ALL = [
   { href: '/', label: k('Home'), icon: House },
   { href: '/invoices', label: k('Invoices'), icon: ReceiptText },
   { href: '/purchases', label: k('Purchases'), icon: Truck },
+  { href: '/parcels', label: k('Parcels'), icon: Package },
   { href: '/items', label: k('Items & Stock'), icon: Boxes },
   { href: '/parties', label: k('Parties'), icon: Users },
   { href: '/payments', label: k('Payments'), icon: IndianRupee },
@@ -18,6 +19,6 @@ export const ALL = [
   { href: '/settings', label: k('Settings'), icon: Settings },
 ];
 export const MOBILE_LEFT = [ALL[0], ALL[1]];
-export const MOBILE_RIGHT = [{ ...ALL[3], label: k('Stock') }, ALL[4]];
+export const MOBILE_RIGHT = [{ ...ALL[4], label: k('Stock') }, ALL[5]];
 
 export const MORE_LINKS = ALL.filter((l) => ![...MOBILE_LEFT, ...MOBILE_RIGHT].some((m) => m.href === l.href));

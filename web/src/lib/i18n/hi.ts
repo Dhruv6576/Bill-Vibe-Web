@@ -350,6 +350,8 @@ export const HI: Record<string, string> = {
   'In {n} days': '{n} दिन में',
   '1 day late': '1 दिन देर',
   '{n} days late': '{n} दिन देर',
+  'No parcels on the way. Add them when you save a purchase.': 'रास्ते में कोई पार्सल नहीं। खरीदी सेव करते समय जोड़ें।',
+  'Arrived in the last 30 days': 'पिछले 30 दिनों में आए',
   'Optional': 'ज़रूरी नहीं',
   'Out': 'गया',
   'Out of stock': 'स्टॉक ख़त्म',
