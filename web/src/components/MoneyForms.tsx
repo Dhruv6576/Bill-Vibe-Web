@@ -13,7 +13,7 @@ import { SHOP_TONE, shopLabel } from '@/components/Shop';
 import { useT } from '@/components/I18n';
 import { k } from '@/lib/i18n';
 import { todayIST } from '@/lib/fy';
-import { formatINR, rupeesToPaise } from '@/lib/gst';
+import { formatINR, groupINR, moneyTyping, rupeesToPaise } from '@/lib/gst';
 import type { Business, Party } from '@/lib/types';
 import { useSave } from '@/lib/useSave';
 
@@ -128,7 +128,7 @@ export function PaymentForm({ parties, defaults, shops, dues }: {
           <span className="flex items-center gap-1.5"><span className={`chip ${SHOP_TONE[s.id]}`}>{shopLabel(s)}</span>₹</span>
           <input inputMode="decimal" value={amounts[s.id] ?? ''} required={shown.length === 1} autoFocus={s.id === main && !!party}
             placeholder={s.id === main ? undefined : t('Only if paid to this shop')}
-            onChange={(e) => setAmounts({ ...amounts, [s.id]: e.target.value })} />
+            onChange={(e) => setAmounts({ ...amounts, [s.id]: groupINR(e.target.value) })} />
           {party && <span className="mt-1 text-xs text-muted-foreground">{owed(s.id) ? `${direction === 'in' ? t('Owes you') : t('You owe')} ${formatINR(owed(s.id))}` : t('Nothing due')}</span>}
         </label>
       ))}
@@ -198,7 +198,7 @@ export function TransferForm({ parties, defaults, shops }: { parties: Party[]; d
       </div>
       {/* Party transfers are always booked under H&D (shop 2). */}
       <input type="hidden" name="shop_id" value={shops.some((x) => x.id === 2) ? 2 : 1} />
-      <TextField label={t('Amount ₹')} name="amount" inputMode="decimal" required />
+      <TextField label={t('Amount ₹')} name="amount" inputMode="decimal" onChange={moneyTyping} required />
       <TextField label={t('Date')} name="date" type="date" defaultValue={todayIST()} required />
       <TextField label={t('Reference (UTR / cheque no.)')} name="reference" placeholder={t('Optional')} />
       <div className="sm:col-span-3"><TextField label={t('Note')} name="note" placeholder={t('Optional, e.g. advance for Diwali order')} /></div>
@@ -237,7 +237,7 @@ export function ExpenseForm({ categories, shops }: { categories: string[]; shops
         <input name="category" list="expense-categories" required placeholder="e.g. Electricity" />
         <datalist id="expense-categories">{categories.map((c) => <option key={c} value={c} />)}</datalist>
       </label>
-      <TextField label={t('Amount ₹')} name="amount" inputMode="decimal" required />
+      <TextField label={t('Amount ₹')} name="amount" inputMode="decimal" onChange={moneyTyping} required />
       <TextField label={t('Date')} name="date" type="date" defaultValue={todayIST()} required />
       <ModeSelect />
       <TextField label={t('Note')} name="note" placeholder={t('Optional')} />
@@ -274,7 +274,7 @@ export function CashSaleForm({ shops }: { shops: Shop[] }) {
         form.reset(); setPhotos([]); setId(crypto.randomUUID());
       }}
     >
-      <TextField label={t('Amount ₹')} name="amount" inputMode="decimal" required autoFocus />
+      <TextField label={t('Amount ₹')} name="amount" inputMode="decimal" onChange={moneyTyping} required autoFocus />
       <ModeSelect label={k('Received by')} />
       <TextField label={t('Date')} name="date" type="date" defaultValue={todayIST()} required />
       <div className="sm:col-span-3"><TextField label={t('Note')} name="note" placeholder={t('e.g. 2 SMPS 12V 2A, walk-in customer')} /></div>

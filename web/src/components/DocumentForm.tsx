@@ -12,7 +12,7 @@ import { SHOP_TONE, shopLabel } from '@/components/Shop';
 import { useT } from '@/components/I18n';
 import { SaveStatus } from '@/components/SaveStatus';
 import { todayIST } from '@/lib/fy';
-import { calcDocument, formatINR, GST_RATES, type GstRate, rupeesToPaise } from '@/lib/gst';
+import { calcDocument, formatINR, groupINR, GST_RATES, type GstRate, rupeesToPaise } from '@/lib/gst';
 import type { DocImages, DocRow, ItemWithStock, LastRates } from '@/lib/queries';
 import { formatDate } from '@/lib/month';
 import { addDays, daysBetween } from '@/lib/incoming';
@@ -36,7 +36,7 @@ type Form = {
 
 const DRAFT_KEY = 'draft:invoice';
 const SHOP_KEY = 'last-shop';
-const rs = (p: number) => (p ? String(p / 100) : '');
+const rs = (p: number) => (p ? groupINR(String(p / 100)) : '');
 const paise = (s: string) => { const p = rupeesToPaise(s || '0'); return Number.isFinite(p) ? p : 0; };
 const num = (s: string) => { const n = Number(s); return Number.isFinite(n) ? n : 0; };
 const newKey = () => crypto.randomUUID();
@@ -334,7 +334,7 @@ export function DocumentForm({ mode, parties, items, shops, doc, copyFrom, defau
                 <label className="field"><span>{t('Qty')} ({l.unit})</span>
                   <input inputMode="decimal" value={l.qty} onChange={(e) => setLine(l.key, { qty: e.target.value })} required /></label>
                 <label className="field"><span>{t('Rate ₹')}</span>
-                  <input inputMode="decimal" value={l.rate} onChange={(e) => setLine(l.key, { rate: e.target.value })} required />
+                  <input inputMode="decimal" value={l.rate} onChange={(e) => setLine(l.key, { rate: groupINR(e.target.value) })} required />
                   {(() => {
                     const last = lastRates[`${f.party_id}:${l.item_id}`];
                     if (!last) return null;
@@ -478,11 +478,11 @@ export function DocumentForm({ mode, parties, items, shops, doc, copyFrom, defau
         <h2 className="section-title">{t('Charges and notes')}</h2>
         <div className="card grid gap-4 sm:grid-cols-3">
           <label className="field"><span>{t('Freight / transport ₹')}</span>
-            <input inputMode="decimal" value={f.freight} onChange={(e) => set({ freight: e.target.value })} /></label>
+            <input inputMode="decimal" value={f.freight} onChange={(e) => set({ freight: groupINR(e.target.value) })} /></label>
           <label className="field"><span>{t('Packing ₹')}</span>
-            <input inputMode="decimal" value={f.packing} onChange={(e) => set({ packing: e.target.value })} /></label>
+            <input inputMode="decimal" value={f.packing} onChange={(e) => set({ packing: groupINR(e.target.value) })} /></label>
           <label className="field"><span>{t('Discount on whole bill ₹')}</span>
-            <input inputMode="decimal" value={f.bill_discount} onChange={(e) => set({ bill_discount: e.target.value })} /></label>
+            <input inputMode="decimal" value={f.bill_discount} onChange={(e) => set({ bill_discount: groupINR(e.target.value) })} /></label>
           <label className="field sm:col-span-3"><span>{t('Notes (printed on the bill)')}</span>
             <input value={f.notes} onChange={(e) => set({ notes: e.target.value })} placeholder={t('e.g. Transport: VRL, LR no. 1234')} /></label>
           {mode === 'purchase' && (

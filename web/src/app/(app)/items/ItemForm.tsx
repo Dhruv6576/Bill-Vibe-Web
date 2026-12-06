@@ -4,13 +4,13 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { formObject, TextField } from '@/components/fields';
 import { SaveStatus } from '@/components/SaveStatus';
-import { GST_RATES } from '@/lib/gst';
+import { groupINR, GST_RATES, moneyTyping } from '@/lib/gst';
 import type { Item } from '@/lib/types';
 import { useSave } from '@/lib/useSave';
 import { saveItem } from './actions';
 import { useT } from '@/components/I18n';
 
-const rupeeText = (p?: number) => (p ? String(p / 100) : '');
+const rupeeText = (p?: number) => (p ? groupINR(String(p / 100)) : '');
 
 export function ItemForm({ item }: { item?: Item }) {
   const t = useT();
@@ -25,7 +25,7 @@ export function ItemForm({ item }: { item?: Item }) {
     return (
       <label key={name} className={`field ${main ? 'rounded-xl border-2 border-gold/60 bg-gold/10 p-3' : 'p-3 opacity-80'}`}>
         <span className={main ? 'font-semibold text-gold' : ''}>{label} ₹ (before GST){main ? '' : ', optional'}</span>
-        <input name={name} defaultValue={value} inputMode="decimal" />
+        <input name={name} defaultValue={value} inputMode="decimal" onChange={moneyTyping} />
         <span className="mt-1 text-xs text-muted-foreground">
           {name === 'sale_rate' ? t('Filled in when you make an invoice.') : t('Filled in when you enter a purchase.')}
         </span>

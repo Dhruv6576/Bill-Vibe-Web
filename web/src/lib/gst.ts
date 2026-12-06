@@ -120,3 +120,23 @@ export function formatAmount(paise: number): string {
 export function formatINR(paise: number): string {
   return paise < 0 ? '-₹' + formatAmount(-paise) : '₹' + formatAmount(paise);
 }
+
+/** What the user typed in a money box, with Indian commas: "1500000" -> "15,00,000", "1234.5" -> "1,234.5". */
+export function groupINR(typed: string): string {
+  const clean = typed.replace(/[^\d.]/g, '');
+  const dot = clean.indexOf('.');
+  const whole = (dot < 0 ? clean : clean.slice(0, dot)).replace(/^0+(?=\d)/, '');
+  const frac = dot < 0 ? null : clean.slice(dot + 1).replace(/\./g, '').slice(0, 2);
+  const last3 = whole.slice(-3);
+  const rest = whole.slice(0, -3).replace(/\B(?=(\d{2})+(?!\d))/g, ',');
+  return (rest ? `${rest},${last3}` : last3) + (frac === null ? '' : `.${frac}`);
+}
+
+/** onChange for an uncontrolled money <input>: adds commas while typing and keeps the cursor in place. */
+export function moneyTyping(e: { currentTarget: HTMLInputElement }) {
+  const el = e.currentTarget;
+  const after = el.value.length - (el.selectionStart ?? el.value.length);
+  el.value = groupINR(el.value);
+  const pos = Math.max(0, el.value.length - after);
+  el.setSelectionRange(pos, pos);
+}

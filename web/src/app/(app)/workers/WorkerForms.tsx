@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { formObject, TextField } from '@/components/fields';
 import { SaveStatus } from '@/components/SaveStatus';
 import { todayIST } from '@/lib/fy';
-import { formatINR } from '@/lib/gst';
+import { formatINR, groupINR, moneyTyping } from '@/lib/gst';
 import { DAY_LABEL, type DayKind, type DayRow, type DayStatus, type Worker } from '@/lib/salary';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useSave } from '@/lib/useSave';
@@ -15,7 +15,7 @@ import { k } from '@/lib/i18n';
 import { useT } from '@/components/I18n';
 
 const WEEKDAYS = [k('Sunday'), k('Monday'), k('Tuesday'), k('Wednesday'), k('Thursday'), k('Friday'), k('Saturday')];
-const rupeeText = (p?: number) => (p ? String(p / 100) : '');
+const rupeeText = (p?: number) => (p ? groupINR(String(p / 100)) : '');
 const hhmm = (t?: string) => (t ? t.slice(0, 5) : '');
 
 export function WorkerForm({ worker }: { worker?: Worker }) {
@@ -36,7 +36,7 @@ export function WorkerForm({ worker }: { worker?: Worker }) {
       <TextField label={t('Mobile')} name="phone" defaultValue={worker?.phone ?? ''} inputMode="tel" />
       <label className="field rounded-xl border-2 border-gold/60 bg-gold/10 p-3">
         <span className="font-semibold text-gold">{t('Monthly salary ₹')}</span>
-        <input name="salary" defaultValue={rupeeText(Number(worker?.monthly_salary_paise ?? 0))} inputMode="decimal" required />
+        <input name="salary" defaultValue={rupeeText(Number(worker?.monthly_salary_paise ?? 0))} inputMode="decimal" onChange={moneyTyping} required />
       </label>
       <label className="field">
         <span>{t('Weekly off (paid)')}</span>
@@ -86,7 +86,7 @@ export function WorkerPaymentForm({ workerId, month, toPay }: { workerId: string
       </div>
       <label className="field">
         <span>{t('Amount ₹')}</span>
-        <input name="amount" inputMode="decimal" required defaultValue={kind === 'salary' && toPay > 0 ? String(toPay / 100) : ''} key={kind} />
+        <input name="amount" inputMode="decimal" onChange={moneyTyping} required defaultValue={kind === 'salary' && toPay > 0 ? groupINR(String(toPay / 100)) : ''} key={kind} />
         {kind === 'salary' && toPay > 0 && <span className="mt-1 text-xs text-muted-foreground">{t('Left to pay')} {formatINR(toPay)}</span>}
       </label>
       <TextField label={t('Date')} name="date" type="date" defaultValue={todayIST()} required />
@@ -110,23 +110,24 @@ export function WorkerPaymentForm({ workerId, month, toPay }: { workerId: string
 }
 
 // ---------- attendance calendar ----------
-const CELL: Record<DayStatus, { short: string; tone: string }> = {
-  present: { short: k('P'), tone: 'bg-receive-soft/60 text-receive border-receive/20' },
-  absent: { short: k('A'), tone: 'bg-pay-soft text-pay border-pay/40' },
-  half_day: { short: '½', tone: 'bg-warn-soft text-warn border-warn/40' },
-  short: { short: '−', tone: 'bg-warn-soft text-warn border-warn/40' },
-  overtime: { short: '+', tone: 'bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/40' },
-  paid_leave: { short: k('PL'), tone: 'bg-gold/15 text-gold border-gold/40' },
-  off: { short: k('Off'), tone: 'bg-hover-2 text-muted-foreground border-transparent' },
-  future: { short: '', tone: 'bg-transparent text-muted-foreground/70 border-dashed border-border' },
-  not_joined: { short: '', tone: 'bg-transparent text-muted-foreground/40 border-transparent' },
-  left: { short: '×', tone: 'bg-pay-soft/40 text-pay/70 border-transparent' }, // after leaving: never paid
+// Each status: cell tint, badge colour, short text (phone) and word (wider screens).
+const CELL: Record<DayStatus, { short: string; word: string; cell: string; badge: string }> = {
+  present: { short: k('P'), word: k('Present'), cell: 'bg-receive-soft/40 border-receive/25', badge: 'bg-receive text-white' },
+  absent: { short: k('A'), word: k('Absent'), cell: 'bg-pay-soft border-pay/40', badge: 'bg-pay text-white' },
+  half_day: { short: '½', word: k('Half day'), cell: 'bg-warn-soft border-warn/40', badge: 'bg-warn text-white' },
+  short: { short: '−', word: k('Short'), cell: 'bg-warn-soft border-warn/40', badge: 'bg-warn text-white' },
+  overtime: { short: '+', word: k('Overtime'), cell: 'bg-sky-500/10 border-sky-500/40', badge: 'bg-sky-600 text-white' },
+  paid_leave: { short: k('PL'), word: k('Paid leave'), cell: 'bg-gold/10 border-gold/40', badge: 'bg-[linear-gradient(180deg,var(--gold-1),var(--gold-2))] text-[#141311]' },
+  off: { short: k('Off'), word: k('Off'), cell: 'bg-hover-2 border-transparent', badge: 'bg-foreground/10 text-muted-foreground' },
+  future: { short: '', word: '', cell: 'bg-card border-border', badge: '' },
+  not_joined: { short: '', word: '', cell: 'bg-transparent border-transparent opacity-40', badge: '' },
+  left: { short: '×', word: k('Left'), cell: 'bg-pay-soft/30 border-transparent opacity-70', badge: 'bg-pay/20 text-pay' }, // after leaving: never paid
 };
 const DOW = [k('Sun'), k('Mon'), k('Tue'), k('Wed'), k('Thu'), k('Fri'), k('Sat')];
 const LEGEND: DayStatus[] = ['present', 'absent', 'half_day', 'short', 'overtime', 'paid_leave', 'off'];
 
 /** Month as a calendar. Tap a day to change it: the choice saves at once (hours on Save). */
-export function AttendanceCalendar({ workerId, rows, today }: { workerId: string; rows: DayRow[]; today: string }) {
+export function AttendanceCalendar({ workerId, rows, today, weeklyOff }: { workerId: string; rows: DayRow[]; today: string; weeklyOff: number | null }) {
   const t = useT();
   const save = useSave(setWorkerDay);
   const [open, setOpen] = useState<DayRow | null>(null);
@@ -151,32 +152,38 @@ export function AttendanceCalendar({ workerId, rows, today }: { workerId: string
 
   return (
     <div className="space-y-3">
-      <div className="rounded-2xl border bg-card p-2 sm:p-4">
-        <div className="grid grid-cols-7 gap-1 pb-1 text-center text-[11px] font-semibold text-muted-foreground uppercase sm:gap-2 sm:text-xs">
-          {DOW.map((d) => <div key={d}>{t(d)}</div>)}
+      <div className="mx-auto max-w-3xl rounded-2xl border bg-card p-2 sm:p-4">
+        <div className="grid grid-cols-7 gap-1 pb-1.5 text-center text-[11px] font-semibold text-muted-foreground uppercase sm:gap-2 sm:text-xs">
+          {DOW.map((d, i) => <div key={d} className={i === weeklyOff ? 'text-gold' : ''}>{t(d)}</div>)}
         </div>
         <div className="grid grid-cols-7 gap-1 sm:gap-2">
           {Array.from({ length: lead }, (_, i) => <div key={`b${i}`} />)}
           {rows.map((r) => {
-            const c = CELL[r.status];
+            // A future weekly off still reads "Off" (faded), so the month can be planned.
+            const futureOff = r.status === 'future' && new Date(`${r.date}T00:00:00Z`).getUTCDay() === weeklyOff;
+            const c = CELL[futureOff ? 'off' : r.status];
             const locked = r.status === 'not_joined' || r.status === 'left';
+            const hrs = r.hours && (r.status === 'short' || r.status === 'overtime') ? `${r.hours}h` : '';
             return (
               <button key={r.date} type="button" disabled={locked} onClick={() => pick(r)}
                 aria-label={`${dayName(r.date)}: ${t(DAY_LABEL[r.status])}${r.hours ? ` ${r.hours} h` : ''}`}
-                className={`relative flex aspect-square min-h-11 flex-col items-center justify-center rounded-xl border text-sm transition active:scale-95 sm:aspect-[4/3] ${c.tone} ${r.date === today ? 'ring-2 ring-gold ring-offset-1 ring-offset-card' : ''} ${locked ? 'cursor-default' : 'hover:brightness-110'}`}>
-                <span className="font-semibold tabular-nums leading-none text-foreground/90">{Number(r.date.slice(8))}</span>
-                <span className="mt-0.5 text-[10px] leading-none font-bold sm:text-xs">
-                  {t(c.short)}{r.hours && (r.status === 'short' || r.status === 'overtime') ? `${r.hours}h` : ''}
-                </span>
+                className={`flex h-14 flex-col justify-between rounded-xl border p-1 text-left transition active:scale-95 sm:h-[72px] sm:p-1.5 ${c.cell} ${futureOff ? 'opacity-60' : ''} ${r.date === today ? 'ring-2 ring-gold ring-offset-2 ring-offset-card' : ''} ${locked ? 'cursor-default' : 'hover:border-foreground/30'}`}>
+                <span className={`px-0.5 text-xs font-semibold tabular-nums sm:text-sm ${r.date === today ? 'text-gold' : ''}`}>{Number(r.date.slice(8))}</span>
+                {c.badge && (
+                  <span className={`rounded-md py-0.5 text-center text-[10px] leading-tight font-bold sm:text-[11px] ${c.badge}`}>
+                    <span className="sm:hidden">{t(c.short)}{hrs}</span>
+                    <span className="hidden sm:inline">{t(c.word)}{hrs ? ` ${hrs}` : ''}</span>
+                  </span>
+                )}
               </button>
             );
           })}
         </div>
       </div>
-      <div className="flex flex-wrap gap-x-3 gap-y-1.5 text-xs text-muted-foreground">
+      <div className="mx-auto flex max-w-3xl flex-wrap gap-x-3 gap-y-1.5 text-xs text-muted-foreground">
         {LEGEND.map((s) => (
           <span key={s} className="inline-flex items-center gap-1.5">
-            <span className={`grid h-5 min-w-5 place-items-center rounded-md border px-1 text-[10px] font-bold ${CELL[s].tone}`}>{t(CELL[s].short)}</span>{t(DAY_LABEL[s])}
+            <span className={`grid h-5 min-w-6 place-items-center rounded-md px-1 text-[10px] font-bold ${CELL[s].badge}`}>{t(CELL[s].short)}</span>{t(DAY_LABEL[s])}
           </span>
         ))}
       </div>
@@ -192,8 +199,8 @@ export function AttendanceCalendar({ workerId, rows, today }: { workerId: string
           <div className="grid grid-cols-2 gap-2">
             {CHOICES.map(([v, l]) => (
               <button key={v} type="button" disabled={save.state === 'saving'} onClick={() => choose(v, v === 'short' || v === 'overtime' ? h : '')}
-                className={`flex min-h-12 items-center gap-2 rounded-xl border px-3 text-left text-sm font-semibold ${kind === v ? `${CELL[v].tone} ring-2 ring-current` : 'border-border hover:bg-hover-2'}`}>
-                <span className={`grid size-7 shrink-0 place-items-center rounded-lg border text-xs ${CELL[v].tone}`}>{t(CELL[v].short)}</span>{t(l)}
+                className={`flex min-h-12 items-center gap-2 rounded-xl border px-3 text-left text-sm font-semibold ${kind === v ? `${CELL[v].cell} ring-2 ring-foreground/40` : 'border-border hover:bg-hover-2'}`}>
+                <span className={`grid size-7 shrink-0 place-items-center rounded-lg text-xs font-bold ${CELL[v].badge}`}>{t(CELL[v].short)}</span>{t(l)}
               </button>
             ))}
           </div>

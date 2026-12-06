@@ -1,4 +1,4 @@
-import { Clock3, IndianRupee, Phone } from 'lucide-react';
+import { Phone } from 'lucide-react';
 import { notFound } from 'next/navigation';
 import { ActionButton } from '@/components/ActionButton';
 import { Meta, MonthNav, PageHeader } from '@/components/kit';
@@ -13,7 +13,7 @@ import { k } from '@/lib/i18n';
 import { AttendanceCalendar, WorkerForm, WorkerLeaving, WorkerPaymentForm } from '../WorkerForms';
 import { getT } from '@/lib/i18n/server';
 
-const WEEKDAYS = [k('Sun'), k('Mon'), k('Tue'), k('Wed'), k('Thu'), k('Fri'), k('Sat')];
+const WEEKDAYS_LONG = [k('Sunday'), k('Monday'), k('Tuesday'), k('Wednesday'), k('Thursday'), k('Friday'), k('Saturday')];
 export default async function WorkerPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ month?: string }> }) {
   const t = await getT();
   const { id } = await params;
@@ -38,16 +38,36 @@ export default async function WorkerPage({ params, searchParams }: { params: Pro
     <div className="space-y-4">
       <PageHeader title={w.name} back={{ href: '/workers', label: t('Workers') }} />
 
-      {/* Who: avatar, salary, timings, call */}
-      <section className="card flex flex-wrap items-center gap-3 sm:gap-4">
-        <span className="grid size-12 shrink-0 place-items-center rounded-full bg-[linear-gradient(180deg,var(--gold-1),var(--gold-2))] text-lg font-bold text-[#141311]" aria-hidden>
-          {w.name.trim().charAt(0).toUpperCase()}
-        </span>
-        <div className="min-w-0 flex-1 space-y-0.5 text-sm text-muted-foreground">
-          <div className="flex items-center gap-1.5"><IndianRupee className="size-4" aria-hidden /><b className="text-foreground">{formatINR(Number(w.monthly_salary_paise))}</b> {t('a month')}</div>
-          <div className="flex items-center gap-1.5"><Clock3 className="size-4" aria-hidden />{clockTime(w.start_time)} – {clockTime(w.end_time)} · {w.weekly_off === null ? t('No weekly off') : t('{day} off', { day: t(WEEKDAYS[w.weekly_off]) })}</div>
+      {/* Who: avatar, call, and every pay fact */}
+      <section className="card space-y-4">
+        <div className="flex items-center gap-3">
+          <span className="grid size-12 shrink-0 place-items-center rounded-full bg-[linear-gradient(180deg,var(--gold-1),var(--gold-2))] text-lg font-bold text-[#141311]" aria-hidden>
+            {w.name.trim().charAt(0).toUpperCase()}
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className="truncate font-semibold">{w.name}{w.left_on && <span className="chip ml-2 bg-pay-soft text-pay">{t('Left')}</span>}</div>
+            <div className="text-sm text-muted-foreground">{w.phone ?? t('No mobile number')}</div>
+          </div>
+          {w.phone && <a href={`tel:${w.phone}`} className="btn"><Phone className="size-4" aria-hidden />{t('Call')}</a>}
         </div>
-        {w.phone && <a href={`tel:${w.phone}`} className="btn"><Phone className="size-4" aria-hidden />{t('Call')}</a>}
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm sm:grid-cols-4">
+          {([
+            [t('Monthly salary'), formatINR(Number(w.monthly_salary_paise)), true],
+            [t('One day ({month})', { month: monthLabel(month) }), `${formatINR(sheet.dayRate)} · ${sheet.rows.length} ${t('days')}`, true],
+            [t('One hour'), formatINR(sheet.hourRate), true],
+            [t('Shift'), `${clockTime(w.start_time)} – ${clockTime(w.end_time)} · ${sheet.shiftHours} h`, false],
+            [t('Weekly off (paid)'), w.weekly_off === null ? t('No weekly off') : t(WEEKDAYS_LONG[w.weekly_off]), false],
+            [t('Joined on'), formatDate(w.joined_on), false],
+            [t('Left on'), w.left_on ? formatDate(w.left_on) : '—', false],
+            [t('Working days this month'), `${c.present + c.half_day} / ${sheet.rows.filter((r) => r.status !== 'off' && r.status !== 'not_joined' && r.status !== 'left').length}`, false],
+          ] as const).map(([label, value, money]) => (
+            <div key={label} className="min-w-0">
+              <dt className="text-muted-foreground">{label}</dt>
+              <dd className={`truncate font-semibold ${money ? 'num text-base' : ''}`}>{value}</dd>
+            </div>
+          ))}
+        </dl>
+        {w.note && <p className="rounded-lg bg-muted px-3 py-2 text-sm">{w.note}</p>}
       </section>
 
       <MonthNav month={month} path={`/workers/${id}`} />
@@ -86,8 +106,7 @@ export default async function WorkerPage({ params, searchParams }: { params: Pro
           </div>
         </div>
         <p className="text-sm text-muted-foreground">{t('Every day counts as present. Tap a day only when something was different.')}</p>
-        <AttendanceCalendar workerId={w.id} rows={sheet.rows} today={today} />
-        <p className="text-xs text-muted-foreground">{t('One day')} {formatINR(sheet.dayRate)} ({sheet.rows.length} {t('days')}), {t('one hour')} {formatINR(sheet.hourRate)} ({sheet.shiftHours} h {t('shift')}).</p>
+        <AttendanceCalendar workerId={w.id} rows={sheet.rows} today={today} weeklyOff={w.weekly_off} />
       </section>
 
       <section className="space-y-3">

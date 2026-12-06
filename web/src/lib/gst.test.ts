@@ -88,3 +88,16 @@ test('formatAmount has no currency symbol (PDF fonts lack ₹)', () => {
   expect(formatAmount(12345678)).toBe('1,23,456.78');
   expect(formatAmount(-42)).toBe('-0.42');
 });
+
+import { groupINR } from './gst';
+test('money boxes get Indian commas while typing', () => {
+  expect(groupINR('15000')).toBe('15,000');
+  expect(groupINR('1500000')).toBe('15,00,000');
+  expect(groupINR('15,0000')).toBe('1,50,000');
+  expect(groupINR('1234.567')).toBe('1,234.56');
+  expect(groupINR('999')).toBe('999');
+  expect(groupINR('0.5')).toBe('0.5');
+  expect(groupINR('12.')).toBe('12.');
+  expect(groupINR('')).toBe('');
+  expect(groupINR('₹ 2,30,500.84')).toBe('2,30,500.84');
+});
