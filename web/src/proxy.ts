@@ -8,6 +8,11 @@ import { supabaseEnv } from './lib/supabase/server';
 // 2. Idle lock: after 5 minutes without a request, pages go to /lock (PIN) and APIs answer 401.
 // Real authorisation is RLS in the database; this is only the gate.
 export async function proxy(request: NextRequest) {
+  // Keep-awake ping (.github/workflows/keep-warm.yml): let it reach the page so that page's server function
+  // wakes up. It has no login, so the page sends it to /login and the database rules show it nothing.
+  if (request.method === 'HEAD' && request.headers.get('x-munim-warm') === '1' && !request.nextUrl.pathname.startsWith('/api/')) {
+    return NextResponse.next();
+  }
   let response = NextResponse.next({ request });
   const { url, key } = supabaseEnv();
   const supabase = createServerClient(url, key, {

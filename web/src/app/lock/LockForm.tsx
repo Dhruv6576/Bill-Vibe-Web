@@ -60,6 +60,12 @@ export function LockForm({ next, mode, fingerprint: anyPhone = false }: { next: 
     setFpBusy(false);
     box.current?.focus();
   }, [next, t, mine]);
+  // While the PIN is typed, wake the server function of the page that opens next (and Home), so it is
+  // ready the moment the PIN is accepted instead of taking seconds to start (see proxy.ts, keep-awake ping).
+  useEffect(() => {
+    for (const p of new Set([next, '/'])) fetch(p, { method: 'HEAD', headers: { 'x-munim-warm': '1' } }).catch(() => {});
+  }, [next]);
+
   // Ask by itself once per visit; after that only when the button is tapped.
   const asked = useRef(false);
   useEffect(() => {
