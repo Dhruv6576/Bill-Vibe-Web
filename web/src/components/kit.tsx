@@ -83,5 +83,5 @@ export function Stat({ label, children, tone = '' }: { label: string; children: 
 
 /** Small secondary facts under a row title, spaced apart. */
 export function Meta({ children }: { children: React.ReactNode }) {
-  return <span className="flex flex-wrap gap-x-3 text-sm text-muted-foreground">{children}</span>;
+  return <span className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-sm text-muted-foreground [&>*]:whitespace-nowrap [&>*:last-child]:whitespace-normal">{children}</span>;
 }

@@ -121,7 +121,7 @@ export default async function WorkerPage({ params, searchParams }: { params: Pro
                   <Meta><span>{formatDate(p.date)}</span><span className="capitalize">{p.mode}</span>{p.note && <span>{p.note}</span>}</Meta>
                 </span>
                 <span className="num font-semibold">{formatINR(Number(p.amount_paise))}</span>
-                <ActionButton action={deleteWorkerPayment} id={p.id} label={t('Delete')} danger quiet confirm={t('Delete this payment?')} />
+                <span className="row-actions"><ActionButton action={deleteWorkerPayment} id={p.id} label={t('Delete')} danger quiet confirm={t('Delete this payment?')} /></span>
               </div>
             ))}
           </div>

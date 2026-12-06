@@ -70,8 +70,10 @@ export default async function CashSalesPage({ searchParams }: { searchParams: Pr
                 <Meta><ShopTag shop={shopById.get(r.shop_id)} /><span>{formatDate(r.date)}</span><span className="whitespace-nowrap">{formatTime(r.created_at)}</span><span>{t(MODE[r.mode] ?? r.mode)}</span></Meta>
               </span>
               <span className="num font-semibold whitespace-nowrap text-receive">{formatINR(Number(r.amount_paise))}</span>
-              <ProofButton kind="cash_sale" id={r.id} count={proofs.get(r.id) ?? 0} />
-              <ActionButton action={deleteCashSale} id={r.id} label={t('Delete')} danger confirm={t('Delete this cash sale?')} quiet />
+              <span className="row-actions">
+                <ProofButton kind="cash_sale" id={r.id} count={proofs.get(r.id) ?? 0} />
+                <ActionButton action={deleteCashSale} id={r.id} label={t('Delete')} danger confirm={t('Delete this cash sale?')} quiet />
+              </span>
             </div>
           ))}
         </div>

@@ -155,8 +155,10 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
                     <Meta><ShopTag shop={shopById.get(r.shop_id)} /><span>{formatDate(r.date)}</span><span className="whitespace-nowrap">{formatTime(r.created_at)}</span><span>{t('Party transfer')}</span>{r.reference?.includes(', ') && <span>{t('Ref')} {r.reference.split(', ').slice(1).join(', ')}</span>}{r.note && <span className="text-foreground">{r.note}</span>}</Meta>
                   </span>
                   <span className="num font-semibold whitespace-nowrap text-gold">{formatINR(Number(r.amount_paise))}</span>
-                  <ProofButton kind="payment" id={r.id} count={proofs.get(r.id) ?? 0} />
-                  <ActionButton action={deletePayment} id={r.id} label={t('Delete')} danger confirm={t('Delete this transfer? Both parties\' balances go back.')} quiet />
+                  <span className="row-actions">
+                    <ProofButton kind="payment" id={r.id} count={proofs.get(r.id) ?? 0} />
+                    <ActionButton action={deletePayment} id={r.id} label={t('Delete')} danger confirm={t('Delete this transfer? Both parties\' balances go back.')} quiet />
+                  </span>
                 </div>
               );
             }
@@ -174,6 +176,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
                 <span className={`num font-semibold whitespace-nowrap ${inward ? 'text-receive' : 'text-pay'}`}>
                   {inward ? '+' : '−'}{formatINR(Number(r.amount_paise))}
                 </span>
+                <span className="row-actions">
                 {(() => {
                   const wa = waFor(r);
                   return wa ? (
@@ -183,6 +186,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
                 })()}
                 <ProofButton kind="payment" id={r.id} count={proofs.get(r.id) ?? 0} />
                 <ActionButton action={deletePayment} id={r.id} label={t('Delete')} danger confirm={t('Delete this payment?')} quiet />
+                </span>
               </div>
             );
           })}

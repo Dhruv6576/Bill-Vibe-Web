@@ -88,12 +88,14 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
                 <Meta><ShopTag shop={shopById.get(r.shop_id)} />{r.worker_id && <span className="chip bg-hover-2 text-foreground">{t('Workers')}</span>}<span>{formatDate(r.date)}</span><span className="whitespace-nowrap">{formatTime(r.created_at)}</span>{r.note && <span>{r.note}</span>}</Meta>
               </span>
               <span className="num font-semibold whitespace-nowrap">{formatINR(Number(r.amount_paise))}</span>
-              {r.worker_id
-                ? <ProofButton kind="worker_payment" id={r.id} count={workerProofs.get(r.id) ?? 0} />
-                : <ProofButton kind="expense" id={r.id} count={expProofs.get(r.id) ?? 0} />}
-              {r.worker_id
-                ? <Link href={`/workers/${r.worker_id}?month=${r.date.slice(0, 7)}`} className="btn btn-quiet">{t('Open worker')}</Link>
-                : <ActionButton action={deleteExpense} id={r.id} label={t('Delete')} danger confirm={t('Delete this expense?')} quiet />}
+              <span className="row-actions">
+                {r.worker_id
+                  ? <ProofButton kind="worker_payment" id={r.id} count={workerProofs.get(r.id) ?? 0} />
+                  : <ProofButton kind="expense" id={r.id} count={expProofs.get(r.id) ?? 0} />}
+                {r.worker_id
+                  ? <Link href={`/workers/${r.worker_id}?month=${r.date.slice(0, 7)}`} className="btn btn-quiet">{t('Open worker')}</Link>
+                  : <ActionButton action={deleteExpense} id={r.id} label={t('Delete')} danger confirm={t('Delete this expense?')} quiet />}
+              </span>
             </div>
           ))}
         </div>

@@ -222,6 +222,8 @@
   .rows { @apply divide-y overflow-hidden rounded-2xl border bg-card; }
   .row { @apply flex min-h-12 items-center gap-2.5 px-3 py-2 transition-colors sm:min-h-14 sm:gap-3 sm:px-5 sm:py-3; }
   a.row:hover { @apply bg-hover; }
+  /* Buttons of a list row: own line under the text on phones, inline on wider screens. */
+  .row-actions { @apply -mt-1 flex w-full items-center justify-end gap-1 sm:mt-0 sm:w-auto; }
 
   .table { @apply w-full border-collapse text-left text-sm; }
   .table th { @apply h-9 border-b px-2 sm:h-10 sm:px-3 text-left align-middle text-xs font-semibold tracking-wide whitespace-nowrap text-muted-foreground uppercase; }
