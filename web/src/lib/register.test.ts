@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { withRunningBalance } from './register';
+import { openingFor, withRunningBalance } from './register';
 
 test('running balance in date order, same-day rows in entry order', () => {
   const rows = withRunningBalance([
@@ -21,4 +21,12 @@ test('fractional quantities do not drift', () => {
 
 test('opening balance is added first', () => {
   expect(withRunningBalance([{ date: '2026-11-01', qty: -3, created_at: '1' }], 10)[0].balance).toBe(7);
+});
+
+test('opening balance per shop, or both together', () => {
+  const p = { opening_balance_paise: 5000, opening_balance_2_paise: -3000 };
+  expect(openingFor(p, 1)).toBe(5000);
+  expect(openingFor(p, 2)).toBe(-3000);
+  expect(openingFor(p)).toBe(2000);
+  expect(openingFor({ opening_balance_paise: 700 }, 2)).toBe(0);
 });

@@ -370,6 +370,7 @@ export const GU: Record<string, string> = {
   'Save cash sale': 'રોકડ વેચાણ સેવ કરો',
   'Show': 'બતાવો',
   'e.g. 2 SMPS 12V 2A, walk-in customer': 'જેમ કે 2 SMPS 12V 2A, સીધો ગ્રાહક',
+  'Opening balance in {shop}': '{shop} માં શરૂઆતનું બેલેન્સ',
   'Optional': 'જરૂરી નથી',
   'Out': 'ગયું',
   'Out of stock': 'સ્ટૉક ખલાસ',

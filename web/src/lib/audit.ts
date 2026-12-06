@@ -24,7 +24,7 @@ export const AREAS: Record<string, { label: string; tables: string[] }> = {
 const HIDDEN = new Set(['id', 'created_at', 'updated_at', 'fy', 'seq']);
 const FIELD: Record<string, string> = {
   doc_no: 'Number', party_id: 'Party', item_id: 'Item', place_of_supply: 'Place of supply', inter_state: 'Inter-state',
-  total_paise: 'Total', taxable_paise: 'Taxable value', amount_paise: 'Amount', opening_balance_paise: 'Opening balance',
+  total_paise: 'Total', taxable_paise: 'Taxable value', amount_paise: 'Amount', opening_balance_paise: 'Opening balance (shop 1)', opening_balance_2_paise: 'Opening balance (shop 2)',
   sale_rate_paise: 'Sale rate', purchase_rate_paise: 'Purchase rate', freight_paise: 'Freight', packing_paise: 'Packing',
   bill_discount_paise: 'Discount', round_off_paise: 'Round off', cgst_paise: 'CGST', sgst_paise: 'SGST', igst_paise: 'IGST',
   gst_rate: 'GST %', low_stock_qty: 'Low stock level', state_code: 'State', supplier_bill_no: 'Supplier bill no.',

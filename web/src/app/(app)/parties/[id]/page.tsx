@@ -1,4 +1,5 @@
 import { ArrowDownLeft, ArrowDownUp, ArrowLeftRight, ArrowUpRight, Phone, ReceiptText, Truck } from 'lucide-react';
+import { openingFor } from '@/lib/register';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Balance } from '@/components/Balance';
@@ -55,8 +56,8 @@ export default async function PartyPage({ params, searchParams }: { params: Prom
   const supabase = await createServerSupabase();
   const party = maybe(await supabase.from('party').select('*').eq('id', id).maybeSingle()) as Party | null;
   if (!party) notFound();
-  // The opening balance belongs to the first shop's book.
-  const opening = shop && shop !== 1 ? 0 : Number(party.opening_balance_paise);
+  // Each shop has its own opening balance; with no shop chosen, both together.
+  const opening = openingFor(party, shop);
   const [rows, shops, shopBal] = await Promise.all([
     getPartyLedger(id, opening, shop),
     getShops(),
@@ -99,7 +100,6 @@ export default async function PartyPage({ params, searchParams }: { params: Prom
             </Link>
           ))}
         </div>
-        <p className="mt-2 text-xs text-muted-foreground">{t('The opening balance counts under')} {shops[0]?.short_name || shops[0]?.name}.</p>
       </section>
 
       <div className="flex flex-wrap gap-2">
@@ -175,7 +175,7 @@ export default async function PartyPage({ params, searchParams }: { params: Prom
 
       <section className="space-y-3">
         <h2 className="section-title">{t('Party details')}</h2>
-        <PartyForm party={party} />
+        <PartyForm party={party} shops={shops} />
         <DeleteButton action={deleteParty} id={party.id} label={t('Delete party')} redirectTo="/parties" />
       </section>
     </div>

@@ -1,4 +1,5 @@
 import { renderToBuffer } from '@react-pdf/renderer';
+import { openingFor } from '@/lib/register';
 import { createElement } from 'react';
 import { maybe, must } from '@/lib/action';
 import { fyLabel, todayIST } from '@/lib/fy';
@@ -37,7 +38,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ partyId:
   const tag = new Map(shops.map((s) => [s.id, s.short_name || s.name]));
 
   const st = statementFor(ledger as { date: string; created_at: string; debit_paise: number; credit_paise: number; kind: string; ref: string; shop_id: number }[],
-    shop && shop !== 1 ? 0 : Number(party.opening_balance_paise), from, to);
+    openingFor(party, shop), from, to);
   const rows = st.rows.map((r) => ({
     date: r.date, particulars: `${shop ? '' : `[${tag.get(r.shop_id)}] `}${LABEL[r.kind] ?? r.kind} ${r.ref}`, debit: Number(r.debit_paise), credit: Number(r.credit_paise), balance: r.balance,
   }));

@@ -10,3 +10,10 @@ export function withRunningBalance<R extends { date: string; qty: number; create
     .sort((a, b) => a.date.localeCompare(b.date) || a.created_at.localeCompare(b.created_at))
     .map((r) => ({ ...r, balance: (balance = round3(balance + r.qty)) }));
 }
+
+/** A party's opening balance for one shop's book (1 = Shree Hari, 2 = H&D), or both together when no shop is chosen. */
+export function openingFor(party: { opening_balance_paise: number; opening_balance_2_paise?: number }, shop?: number | null): number {
+  const one = Number(party.opening_balance_paise ?? 0);
+  const two = Number(party.opening_balance_2_paise ?? 0);
+  return shop === 1 ? one : shop === 2 ? two : one + two;
+}

@@ -370,6 +370,7 @@ export const HI: Record<string, string> = {
   'Save cash sale': 'नकद बिक्री सेव करें',
   'Show': 'दिखाएं',
   'e.g. 2 SMPS 12V 2A, walk-in customer': 'जैसे 2 SMPS 12V 2A, सीधा ग्राहक',
+  'Opening balance in {shop}': '{shop} में शुरुआती बैलेंस',
   'Optional': 'ज़रूरी नहीं',
   'Out': 'गया',
   'Out of stock': 'स्टॉक ख़त्म',

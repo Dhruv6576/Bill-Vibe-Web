@@ -12,7 +12,9 @@ export type Business = {
 
 export type Party = {
   id: string; name: string; kind: 'customer' | 'supplier' | 'both'; gstin: string | null; state_code: string;
-  phone: string | null; address: string | null; opening_balance_paise: number; deleted_at: string | null;
+  phone: string | null; address: string | null; opening_balance_paise: number;
+  /** H&D (shop 2) opening balance; opening_balance_paise is Shree Hari's (shop 1). */
+  opening_balance_2_paise?: number; deleted_at: string | null;
 };
 
 export type Item = {

@@ -5,18 +5,19 @@ import { useState } from 'react';
 import { formObject, StateSelect, TextField } from '@/components/fields';
 import { SaveStatus } from '@/components/SaveStatus';
 import { stateFromGstin } from '@/lib/states';
-import type { Party } from '@/lib/types';
+import type { Business, Party } from '@/lib/types';
+import { shopLabel } from '@/components/Shop';
 import { useSave } from '@/lib/useSave';
 import { saveParty } from './actions';
 import { useT } from '@/components/I18n';
 
-export function PartyForm({ party }: { party?: Party }) {
+/** One opening balance per shop: shop 1 uses opening/opening_side, shop 2 opening_2/opening_2_side. */
+export function PartyForm({ party, shops = [] }: { party?: Party; shops?: Pick<Business, 'id' | 'name' | 'short_name'>[] }) {
   const t = useT();
   const router = useRouter();
   const save = useSave(saveParty);
   const [id] = useState(() => party?.id ?? crypto.randomUUID());
   const [stateCode, setStateCode] = useState(party?.state_code ?? '');
-  const opening = party?.opening_balance_paise ?? 0;
 
   return (
     <form
@@ -41,14 +42,23 @@ export function PartyForm({ party }: { party?: Party }) {
       <StateSelect key={stateCode} defaultValue={stateCode} />
       <TextField label={t('Phone')} name="phone" defaultValue={party?.phone ?? ''} inputMode="tel" />
       <TextField label={t('Address')} name="address" defaultValue={party?.address ?? ''} />
-      <TextField label={t('Opening balance ₹')} name="opening" defaultValue={opening ? (Math.abs(opening) / 100).toFixed(2) : ''} inputMode="decimal" />
-      <label className="field">
-        <span>{t('Opening balance is')}</span>
-        <select name="opening_side" defaultValue={opening < 0 ? 'pay' : 'receive'}>
-          <option value="receive">{t('They owe us (to receive)')}</option>
-          <option value="pay">{t('We owe them (to pay)')}</option>
-        </select>
-      </label>
+      {(shops.length > 1 ? shops.slice(0, 2) : [null]).map((s, i) => {
+        const opening = Number((i === 0 ? party?.opening_balance_paise : party?.opening_balance_2_paise) ?? 0);
+        const suffix = i === 0 ? '' : '_2';
+        return (
+          <fieldset key={i} className="grid gap-4 rounded-xl border border-border p-3 sm:col-span-2 sm:grid-cols-2">
+            {s && <legend className="px-1 text-sm font-semibold">{t('Opening balance in {shop}', { shop: shopLabel(s) })}</legend>}
+            <TextField label={t('Opening balance ₹')} name={`opening${suffix}`} defaultValue={opening ? (Math.abs(opening) / 100).toFixed(2) : ''} inputMode="decimal" placeholder="0" />
+            <label className="field">
+              <span>{t('Opening balance is')}</span>
+              <select name={`opening${suffix}_side`} defaultValue={opening < 0 ? 'pay' : 'receive'}>
+                <option value="receive">{t('They owe us (to receive)')}</option>
+                <option value="pay">{t('We owe them (to pay)')}</option>
+              </select>
+            </label>
+          </fieldset>
+        );
+      })}
       <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
         <button className="btn btn-primary" disabled={save.state === 'saving'}>{party ? t('Save changes') : t('Add party')}</button>
         <SaveStatus state={save.state} error={save.error} onRetry={save.retry} />

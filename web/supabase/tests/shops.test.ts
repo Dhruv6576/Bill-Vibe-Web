@@ -58,6 +58,13 @@ test('balances are kept per shop; the opening balance sits with shop 1; the tota
   expect(Number(total.b)).toBe(5000 + 11800 + 6000);
 });
 
+test('each shop has its own opening balance; H&D can be "we owe them"', async () => {
+  await ownerQuery(db, 'update party set opening_balance_2_paise = -3000 where id = $1', [party]);
+  expect(await shopBalances()).toEqual({ 1: 5000, 2: -3000 });
+  const [total] = await ownerQuery<{ b: string }>(db, 'select balance_paise b from party_balance where party_id = $1', [party]);
+  expect(Number(total.b)).toBe(2000);
+});
+
 test('dashboard splits sales and dues by shop', async () => {
   await save(1, 18);
   await save(2, 0);

@@ -99,11 +99,15 @@ export const partySchema = z
     address: optText,
     opening: rupees,
     opening_side: z.enum(['receive', 'pay']).default('receive'),
+    /** Second shop (H&D). */
+    opening_2: rupees,
+    opening_2_side: z.enum(['receive', 'pay']).default('receive'),
   })
-  .transform(({ opening, opening_side, ...p }) => ({
+  .transform(({ opening, opening_side, opening_2, opening_2_side, ...p }) => ({
     ...p,
     state_code: p.state_code || (p.gstin ? stateFromGstin(p.gstin) : ''),
     opening_balance_paise: opening_side === 'pay' ? -opening : opening,
+    opening_balance_2_paise: opening_2_side === 'pay' ? -opening_2 : opening_2,
   }))
   .refine((p) => GST_STATES.some((s) => s.code === p.state_code), { message: 'Choose a state', path: ['state_code'] })
   .refine((p) => !p.gstin || stateFromGstin(p.gstin) === p.state_code, {
