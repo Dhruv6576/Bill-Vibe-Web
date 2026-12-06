@@ -25,7 +25,9 @@ export async function saveTransfer(input: Record<string, string>) {
       p_id: t.id, p_date: t.date, p_from: t.from_party_id, p_to: t.to_party_id, p_amount_paise: t.amount_paise, p_reference: t.reference ?? '', p_shop: t.shop_id, p_note: t.note ?? '',
     }));
     revalidatePath('/', 'layout');
-    return { id: t.id };
+    // The proof photo goes on the "received from Party 1" row.
+    const row = maybe(await supabase.from('payment').select('id').eq('transfer_id', t.id).eq('direction', 'in').maybeSingle()) as { id: string } | null;
+    return { id: t.id, paymentId: row?.id ?? null };
   });
 }
 

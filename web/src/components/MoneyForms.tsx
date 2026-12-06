@@ -161,6 +161,8 @@ export function TransferForm({ parties, defaults, shops }: { parties: Party[]; d
   const [id] = useState(() => crypto.randomUUID());
   const [from, setFrom] = useState(defaults.from ?? '');
   const [to, setTo] = useState('');
+  const [photos, setPhotos] = useState<File[]>([]);
+  const [uploading, setUploading] = useState(false);
   const pick = (label: string, hint: string, value: string, set: (v: string) => void, other: string) => {
     const p = parties.find((x) => x.id === value);
     return p ? (
@@ -180,7 +182,14 @@ export function TransferForm({ parties, defaults, shops }: { parties: Party[]; d
       onSubmit={async (e) => {
         e.preventDefault();
         const r = await save.run({ ...formObject(e.currentTarget), id, from_party_id: from, to_party_id: to });
-        if (r.ok) router.replace('/payments');
+        if (!r.ok) return;
+        if (photos.length && r.data.paymentId) {
+          setUploading(true);
+          const err = await uploadProofs('payment', r.data.paymentId, photos);
+          setUploading(false);
+          if (err) toast.error(t('Payment saved, but the photo was not: {why}. Add it again from the 📎 on the payment.', { why: err }));
+        }
+        router.replace('/payments');
       }}
     >
       <p className="text-sm text-muted-foreground sm:col-span-3">
@@ -197,13 +206,20 @@ export function TransferForm({ parties, defaults, shops }: { parties: Party[]; d
       <TextField label={t('Date')} name="date" type="date" defaultValue={todayIST()} required />
       <TextField label={t('Reference (UTR / cheque no.)')} name="reference" placeholder={t('Optional')} />
       <div className="sm:col-span-3"><TextField label={t('Note')} name="note" placeholder={t('Optional, e.g. advance for Diwali order')} /></div>
+      <div className="sm:col-span-3">
+        <label className="btn cursor-pointer">
+          <Paperclip className="size-4" aria-hidden />{photos.length ? t('{n} proof photos added', { n: photos.length }) : t('Add proof photo (cheque, UPI screenshot)')}
+          <input type="file" accept="image/*" multiple className="sr-only" onChange={(e) => setPhotos(Array.from(e.target.files ?? []))} />
+        </label>
+        {photos.length > 0 && <button type="button" className="ml-2 text-sm text-muted-foreground underline" onClick={() => setPhotos([])}>{t('Remove')}</button>}
+      </div>
       {fromName && toName && (
         <p className="rounded-lg bg-muted px-3 py-2 text-sm sm:col-span-3">
           {t('{from} pays {to}. {from} owes you less; you owe {to} less.', { from: fromName, to: toName })}
         </p>
       )}
       <div className="flex flex-wrap items-center gap-3 sm:col-span-3">
-        <button className="btn btn-gold font-semibold" disabled={save.state === 'saving' || !from || !to}>{t('Save transfer')}</button>
+        <button className="btn btn-gold font-semibold" disabled={save.state === 'saving' || uploading || !from || !to}>{uploading ? t('Saving photo…') : t('Save transfer')}</button>
         <SaveStatus state={save.state} error={save.error} onRetry={save.retry} />
       </div>
     </form>

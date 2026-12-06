@@ -8,21 +8,22 @@ import { useT } from '@/components/I18n';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import type { ProofKind } from '@/lib/proofs';
 
-/** Shrinks a phone photo to about 1600 px JPEG (~150-300 KB) so 1 GB holds years of proofs. */
+/** Shrinks a phone photo to 1280 px grey JPEG (~60-150 KB): cheques, UPI screenshots and bills stay readable, 1 GB holds ~10,000. */
 export async function shrinkPhoto(file: File): Promise<Blob> {
   const bmp = await createImageBitmap(file);
-  const scale = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+  const scale = Math.min(1, 1280 / Math.max(bmp.width, bmp.height));
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(bmp.width * scale);
   canvas.height = Math.round(bmp.height * scale);
   const ctx = canvas.getContext('2d')!;
   ctx.fillStyle = '#fff';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.filter = 'grayscale(1) contrast(1.1)'; // proofs need text, not colour; grey JPEGs are much smaller
   ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
   bmp.close();
-  for (const q of [0.78, 0.68, 0.58, 0.48]) {
+  for (const q of [0.6, 0.5, 0.4]) {
     const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, 'image/jpeg', q));
-    if (blob && blob.size <= 800 * 1024) return blob;
+    if (blob && blob.size <= 250 * 1024) return blob;
   }
   throw new Error('Photo is too large');
 }
