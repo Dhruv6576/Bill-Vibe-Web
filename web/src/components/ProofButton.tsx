@@ -129,6 +129,7 @@ export function PhotoPicker({ photos, onChange, label }: { photos: File[]; onCha
   const t = useT();
   const urls = useMemo(() => photos.map((f) => URL.createObjectURL(f)), [photos]);
   useEffect(() => () => urls.forEach((u) => URL.revokeObjectURL(u)), [urls]);
+  const [big, setBig] = useState<number | null>(null); // which preview is open full size
   return (
     <div className="flex flex-wrap items-center gap-2">
       <label className="btn cursor-pointer">
@@ -138,12 +139,33 @@ export function PhotoPicker({ photos, onChange, label }: { photos: File[]; onCha
       </label>
       {urls.map((u, i) => (
         <span key={u} className="relative">
-          {/* eslint-disable-next-line @next/next/no-img-element -- local preview of a picked file */}
-          <img src={u} alt={t('Photo {n}', { n: i + 1 })} className="size-14 rounded-lg border object-cover" />
+          <button type="button" onClick={() => setBig(i)} aria-label={t('Open photo {n}', { n: i + 1 })} className="block rounded-lg">
+            {/* eslint-disable-next-line @next/next/no-img-element -- local preview of a picked file */}
+            <img src={u} alt={t('Photo {n}', { n: i + 1 })} className="size-14 rounded-lg border object-cover" />
+          </button>
           <button type="button" aria-label={t('Remove photo {n}', { n: i + 1 })} onClick={() => onChange(photos.filter((_, j) => j !== i))}
             className="absolute -top-1.5 -right-1.5 grid size-5 place-items-center rounded-full bg-foreground text-xs text-background shadow">×</button>
         </span>
       ))}
+      <Dialog open={big !== null} onOpenChange={(o) => !o && setBig(null)}>
+        <DialogContent className="max-w-[min(96vw,48rem)] p-3">
+          <DialogHeader>
+            <DialogTitle>{t('Photo {n}', { n: (big ?? 0) + 1 })}</DialogTitle>
+            <DialogDescription>{t('Not saved yet. It is uploaded when you save.')}</DialogDescription>
+          </DialogHeader>
+          {big !== null && urls[big] && (
+            <>
+              {/* eslint-disable-next-line @next/next/no-img-element -- local preview of a picked file */}
+              <img src={urls[big]} alt={t('Photo {n}', { n: big + 1 })} className="max-h-[75vh] w-full rounded-lg object-contain" />
+              <div className="flex justify-between gap-2">
+                <button type="button" className="btn" disabled={big === 0} onClick={() => setBig(big - 1)}>{t('Previous')}</button>
+                <button type="button" className="btn text-pay" onClick={() => { onChange(photos.filter((_, j) => j !== big)); setBig(null); }}>{t('Remove')}</button>
+                <button type="button" className="btn" disabled={big === urls.length - 1} onClick={() => setBig(big + 1)}>{t('Next')}</button>
+              </div>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
