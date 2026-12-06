@@ -2,6 +2,8 @@
 // style files, so the app still opens with no internet (showing the last copy).
 // Saving offline is handled by the page itself (src/lib/outbox.ts), not here.
 const CACHE = 'munim-pages-v1';
+// Added to a page served from the saved copy: tells the app to show its offline lock, and hides the page until unlocked.
+const COPY_MARK = '<script>window.__munimCopy=1</script><style id="munim-copy-hide">body{visibility:hidden}#offline-lock{visibility:visible}</style>';
 
 const OFFLINE_PAGE = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Munim: no internet</title>
@@ -41,7 +43,16 @@ async function page(req) {
     else if (res.ok && !res.redirected && !path.startsWith('/lock')) await cache.put(req, res.clone());
     return res;
   } catch {
-    return (await cache.match(req)) || (await cache.match(req, { ignoreSearch: true }))
-      || new Response(OFFLINE_PAGE, { headers: { 'content-type': 'text/html; charset=utf-8' } });
+    return savedCopy(cache, req);
   }
+}
+
+// No network. The lock page cannot work offline, so open the page it was protecting; the app locks it itself.
+async function savedCopy(cache, req) {
+  const url = new URL(req.url);
+  const target = url.pathname.startsWith('/lock') ? new URL(url.searchParams.get('next') || '/', url.origin).href : req;
+  const hit = (await cache.match(target)) || (await cache.match(target, { ignoreSearch: true }));
+  if (!hit) return new Response(OFFLINE_PAGE, { headers: { 'content-type': 'text/html; charset=utf-8' } });
+  const html = (await hit.text()).replace('<head>', '<head>' + COPY_MARK);
+  return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8' } });
 }

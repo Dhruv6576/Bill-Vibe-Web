@@ -12,9 +12,10 @@ export default async function LockPage({ searchParams }: { searchParams: Promise
   if (!data?.claims) redirect('/login');
   const sp = await searchParams;
   const next = safeNext(sp.next);
-  const [{ data: hasPin }, { data: business }] = await Promise.all([
+  const [{ data: hasPin }, { data: business }, { data: keys }] = await Promise.all([
     supabase.rpc('has_pin'),
     supabase.from('business_settings').select('name, contact_person').eq('id', 1).maybeSingle(),
+    supabase.rpc('passkey_list'),
   ]);
   const who = business?.contact_person?.split(' ')[0];
   // Forgot the PIN: unlock with the password instead, then set a new PIN in Settings.
@@ -28,7 +29,7 @@ export default async function LockPage({ searchParams }: { searchParams: Promise
         <p className="mt-1 text-sm text-muted-foreground">
           {usePassword ? t('Locked after 15 minutes of no use. Enter your password.') : t('Locked after 15 minutes of no use. Enter your PIN.')}
         </p>
-        <LockForm next={next} mode={usePassword ? 'password' : 'pin'} />
+        <LockForm next={next} mode={usePassword ? 'password' : 'pin'} fingerprint={!usePassword && Array.isArray(keys) && keys.length > 0} />
       </div>
       {hasPin && usePassword && <p className="max-w-xs text-center text-xs text-muted-foreground">{t('Forgot your PIN? After unlocking, go to Settings, App lock PIN, and choose “Use your password instead” to set a new one.')}</p>}
       {!hasPin && <p className="max-w-xs text-center text-xs text-muted-foreground">{t('Set a 4-digit PIN in Settings to unlock faster.')}</p>}

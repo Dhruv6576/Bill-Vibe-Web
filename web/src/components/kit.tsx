@@ -30,11 +30,11 @@ export function MonthNav({ month, path, keep = {} }: { month: string; path: stri
   };
   return (
     <nav aria-label="Month" className="inline-flex items-center rounded-full border bg-card">
-      <Link href={href(shiftMonth(month, -1))} aria-label="Previous month" className="grid size-10 place-items-center rounded-l-full hover:bg-hover-2">
+      <Link href={href(shiftMonth(month, -1))} prefetch aria-label="Previous month" className="grid size-10 place-items-center rounded-l-full hover:bg-hover-2">
         <ChevronLeft className="size-5" aria-hidden />
       </Link>
       <span className="min-w-36 px-2 text-center font-semibold">{monthLabel(month)}</span>
-      <Link href={href(shiftMonth(month, 1))} aria-label="Next month" className="grid size-10 place-items-center rounded-r-full hover:bg-hover-2">
+      <Link href={href(shiftMonth(month, 1))} prefetch aria-label="Next month" className="grid size-10 place-items-center rounded-r-full hover:bg-hover-2">
         <ChevronRight className="size-5" aria-hidden />
       </Link>
     </nav>
@@ -56,7 +56,7 @@ export function SearchBox({ q, placeholder, keep = {} }: { q: string; placeholde
 export function Seg({ items }: { items: { href: string; label: string; active: boolean }[] }) {
   return (
     <div className="seg">
-      {items.map((i) => <Link key={i.label} href={i.href} aria-current={i.active ? 'true' : undefined}>{i.label}</Link>)}
+      {items.map((i) => <Link key={i.label} href={i.href} prefetch aria-current={i.active ? 'true' : undefined}>{i.label}</Link>)}
     </div>
   );
 }

@@ -4,6 +4,7 @@ import { LockKeyhole } from 'lucide-react';
 import { useState } from 'react';
 import { SaveStatus } from '@/components/SaveStatus';
 import { useSave } from '@/lib/useSave';
+import { rememberPin } from '@/lib/deviceLock';
 import { resetPinWithPassword, setAppPin } from './actions';
 import { useT } from '@/components/I18n';
 
@@ -27,7 +28,7 @@ export function PinLock({ hasPin }: { hasPin: boolean }) {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     const r = forgot ? await reset.run({ password, pin }) : await save.run({ current, pin });
-    if (r.ok) { setCurrent(''); setPassword(''); setPin(''); setAgain(''); setForgot(false); }
+    if (r.ok) { await rememberPin(pin); setCurrent(''); setPassword(''); setPin(''); setAgain(''); setForgot(false); }
   };
   const box = (label: string, value: string, set: (v: string) => void, id: string) => (
     <label htmlFor={id} className="grid gap-1 text-sm">

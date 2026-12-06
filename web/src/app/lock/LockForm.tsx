@@ -1,11 +1,14 @@
 'use client';
 
-import { LoaderCircle } from 'lucide-react';
-import { useActionState, useEffect, useRef, useState } from 'react';
+import { startAuthentication } from '@simplewebauthn/browser';
+import { Fingerprint, LoaderCircle } from 'lucide-react';
+import { useActionState, useCallback, useEffect, useRef, useState } from 'react';
+import { dropStashedPin, rememberFingerprint, stashPin } from '@/lib/deviceLock';
 import { lockedLogout, unlockWithPassword, unlockWithPin } from './actions';
+import { fingerprintUnlockOptions, unlockWithFingerprint } from './fingerprint';
 import { useT } from '@/components/I18n';
 
-export function LockForm({ next, mode }: { next: string; mode: 'pin' | 'password' }) {
+export function LockForm({ next, mode, fingerprint = false }: { next: string; mode: 'pin' | 'password'; fingerprint?: boolean }) {
   const t = useT();
   const [error, action, pending] = useActionState(mode === 'pin' ? unlockWithPin : unlockWithPassword, null);
   const [pin, setPin] = useState('');
@@ -26,9 +29,48 @@ export function LockForm({ next, mode }: { next: string; mode: 'pin' | 'password
     return () => { window.removeEventListener('keydown', grab); window.removeEventListener('click', grab); };
   }, [mode]);
   useEffect(() => { if (!pending) box.current?.focus(); }, [pending]);
+  // The typed PIN's hash is kept aside for offline unlock; dropped when the server says it was wrong.
+  useEffect(() => { if (error || mode === 'password') dropStashedPin(); }, [error, mode]);
+
+  // Fingerprint first (when turned on); a wrong finger or cancel falls back to the PIN boxes below.
+  const [fpError, setFpError] = useState<string | null>(null);
+  const [fpBusy, setFpBusy] = useState(false);
+  const tryFingerprint = useCallback(async () => {
+    setFpBusy(true);
+    setFpError(null);
+    const o = await fingerprintUnlockOptions().catch(() => null);
+    if (!o?.ok) { setFpError(o?.error ?? t('Cannot reach the server. Check the internet and try again.')); setFpBusy(false); return; }
+    try {
+      const resp = await startAuthentication({ optionsJSON: o.data });
+      rememberFingerprint({ id: resp.id });
+      const r = await unlockWithFingerprint(resp, next);
+      // Full page load, like the PIN: the app opens fresh.
+      if ('go' in r) { window.location.assign(r.go); return; }
+      setFpError(r.error);
+    } catch {
+      setFpError(t('Fingerprint not accepted. Enter your PIN.'));
+    }
+    setFpBusy(false);
+    box.current?.focus();
+  }, [next, t]);
+  useEffect(() => {
+    if (!fingerprint || mode !== 'pin') return;
+    const id = setTimeout(tryFingerprint, 0);
+    return () => clearTimeout(id);
+  }, [fingerprint, mode, tryFingerprint]);
 
   return (
     <div className="mt-5 space-y-4">
+      {fingerprint && mode === 'pin' && (
+        <div className="space-y-2">
+          <button type="button" className="btn btn-gold mx-auto h-auto w-full flex-col gap-1 py-3 font-semibold" disabled={fpBusy} onClick={tryFingerprint}>
+            {fpBusy ? <LoaderCircle className="size-8 animate-spin" aria-hidden /> : <Fingerprint className="size-8" aria-hidden />}
+            {t('Unlock with fingerprint')}
+          </button>
+          {fpError && <p role="alert" className="rounded-xl bg-pay-soft px-3 py-2 text-sm text-pay">{fpError}</p>}
+          <p className="text-sm text-muted-foreground">{t('or enter your PIN')}</p>
+        </div>
+      )}
       <form ref={form} action={(fd) => { setPin(''); return action(fd); }} className="space-y-4">
         <input type="hidden" name="next" value={next} />
         {mode === 'pin' ? (
@@ -39,7 +81,7 @@ export function LockForm({ next, mode }: { next: string; mode: 'pin' | 'password
               onChange={(e) => {
                 const v = e.target.value.replace(/\D/g, '').slice(0, 4);
                 setPin(v);
-                if (v.length === 4) setTimeout(() => form.current?.requestSubmit());
+                if (v.length === 4) stashPin(v).finally(() => form.current?.requestSubmit());
               }}
               className="absolute inset-0 h-full w-full cursor-text opacity-0" />
             <span aria-hidden className="flex justify-center gap-3">

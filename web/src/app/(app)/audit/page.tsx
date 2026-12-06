@@ -55,7 +55,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
 
       <div className="flex flex-wrap gap-2 border-b pb-3">
         {Object.entries(AREAS).map(([k, v]) => (
-          <Link key={k} href={href({ area: k })}
+          <Link key={k} href={href({ area: k })} prefetch
             className={`rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors ${area === k ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-hover-2 hover:text-foreground'}`}>
             {v.label}
           </Link>

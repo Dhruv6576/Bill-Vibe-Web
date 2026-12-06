@@ -15,6 +15,12 @@ export function IdleLock() {
     let last = Date.now();
     let lastPing = Date.now();
     const lock = () => {
+      // No internet (or showing the copy saved on the phone): the server lock page cannot load, so lock on the spot.
+      if (!navigator.onLine || (window as { __munimCopy?: number }).__munimCopy) {
+        last = Date.now();
+        window.dispatchEvent(new Event('munim-offline-lock'));
+        return;
+      }
       // Full page load on purpose: drops every bit of on-screen data and client cache.
       // eslint-disable-next-line @next/next/no-location-assign-relative-destination
       window.location.href = `/lock?next=${encodeURIComponent(location.pathname + location.search)}`;

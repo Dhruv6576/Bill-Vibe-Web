@@ -7,6 +7,7 @@ import { Clock } from '@/components/Clock';
 import { IdleLock } from '@/components/IdleLock';
 import { NavProgress } from '@/components/NavProgress';
 import { OfflineBar } from '@/components/Offline';
+import { OfflineLock } from '@/components/OfflineLock';
 import { Suspense } from 'react';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { LanguageSwitch } from '@/components/I18n';
@@ -52,6 +53,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <ThemeToggle />
         </header>
         <OfflineBar />
+        <OfflineLock />
         {book?.is_test && (
           <div role="status" className="border-b border-warn/40 bg-warn-soft px-4 py-2 text-center text-sm font-semibold text-warn">
             {(await getT())('Test data: you are in the practice book. Nothing here touches the real accounts.')}

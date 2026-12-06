@@ -93,7 +93,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Sea
         <ShopFilter shops={shops} current={shop} href={(s) => href({ shop: s })} />
         <div className="flex flex-wrap items-center gap-1">
         {(['all', 'unpaid', 'partial', 'paid', 'cancelled'] as Tab[]).map((tb) => (
-          <Link key={tb} href={href({ status: tb === 'all' ? undefined : tb })}
+          <Link key={tb} href={href({ status: tb === 'all' ? undefined : tb })} prefetch
             className={`rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors ${tab === tb ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-hover-2 hover:text-foreground'}`}>
             {tb === 'all' ? t('All') : t(LABEL[tb])} <span className="opacity-70">({count(tb)})</span>
           </Link>
@@ -102,8 +102,8 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Sea
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        {all ? <Link href={href({ month: todayIST().slice(0, 7) })} className="btn">{t('This month only')}</Link> : <MonthNav month={month} path="/invoices" keep={{ q, status: tab === 'all' ? undefined : tab, shop: shop ? String(shop) : undefined }} />}
-        {!all && <Link href={href({ month: 'all' })} className="btn">{t('All time')}</Link>}
+        {all ? <Link href={href({ month: todayIST().slice(0, 7) })} prefetch className="btn">{t('This month only')}</Link> : <MonthNav month={month} path="/invoices" keep={{ q, status: tab === 'all' ? undefined : tab, shop: shop ? String(shop) : undefined }} />}
+        {!all && <Link href={href({ month: 'all' })} prefetch className="btn">{t('All time')}</Link>}
         <SearchBox q={q} placeholder={t('Search invoice no., party, phone, GSTIN')} keep={{ month: all ? 'all' : month, status: tab === 'all' ? undefined : tab, shop: shop ? String(shop) : undefined }} />
       </div>
 
