@@ -6,9 +6,11 @@ import { formObject, TextField } from '@/components/fields';
 import { SaveStatus } from '@/components/SaveStatus';
 import { todayIST } from '@/lib/fy';
 import { formatINR } from '@/lib/gst';
-import type { DayKind, DayStatus, Worker } from '@/lib/salary';
+import { DAY_LABEL, type DayKind, type DayRow, type DayStatus, type Worker } from '@/lib/salary';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useSave } from '@/lib/useSave';
-import { saveWorker, saveWorkerPayment, setWorkerDay } from './actions';
+import { markWorkerLeft, removeWorker, saveWorker, saveWorkerPayment, setWorkerDay, undoWorkerLeft } from './actions';
+import { formatDate as formatDateLong } from '@/lib/month';
 import { k } from '@/lib/i18n';
 import { useT } from '@/components/I18n';
 
@@ -61,33 +63,6 @@ const CHOICES: [DayKind, string][] = [
   ['overtime', k('Overtime (hours)')], ['paid_leave', k('Paid leave')],
 ];
 
-/** One day's status. Changing it saves at once; hours save when you leave the box or press Enter. */
-export function DayEditor({ workerId, date, status, hours }: { workerId: string; date: string; status: DayStatus; hours: number | null }) {
-  const t = useT();
-  const save = useSave(setWorkerDay);
-  const shown: DayKind = status === 'off' || status === 'future' ? 'present' : (status as DayKind);
-  const [kind, setKind] = useState<DayKind>(shown);
-  const [h, setH] = useState(hours ? String(hours) : '');
-  const needsHours = kind === 'short' || kind === 'overtime';
-  const run = async (k: DayKind, hrs: string) => {
-    await save.run({ worker_id: workerId, date, kind: k, hours: hrs });
-  };
-  return (
-    <div className="flex flex-wrap items-center gap-2">
-      <select aria-label={`Attendance on ${date}`} value={kind} className="input h-9 w-auto py-0 text-sm"
-        onChange={(e) => { const k = e.target.value as DayKind; setKind(k); if (k !== 'short' && k !== 'overtime') run(k, ''); }}>
-        {CHOICES.map(([v, l]) => <option key={v} value={v}>{t(l)}</option>)}
-      </select>
-      {needsHours && (
-        <input aria-label={t('Hours')} inputMode="decimal" placeholder={t('Hours')} value={h} className="input h-9 w-20 text-right text-sm"
-          onChange={(e) => setH(e.target.value)} onBlur={() => h && run(kind, h)} onKeyDown={(e) => { if (e.key === 'Enter' && h) run(kind, h); }} />
-      )}
-      {save.state === 'saving' && <span className="text-xs text-muted-foreground">{t('Saving…')}</span>}
-      {save.state === 'error' && <span className="text-xs text-pay">{save.error}</span>}
-    </div>
-  );
-}
-
 /** Advance (upaad) or salary payment against a month. */
 export function WorkerPaymentForm({ workerId, month, toPay }: { workerId: string; month: string; toPay: number }) {
   const t = useT();
@@ -131,5 +106,161 @@ export function WorkerPaymentForm({ workerId, month, toPay }: { workerId: string
         <SaveStatus state={save.state} error={save.error} onRetry={save.retry} />
       </div>
     </form>
+  );
+}
+
+// ---------- attendance calendar ----------
+const CELL: Record<DayStatus, { short: string; tone: string }> = {
+  present: { short: k('P'), tone: 'bg-receive-soft/60 text-receive border-receive/20' },
+  absent: { short: k('A'), tone: 'bg-pay-soft text-pay border-pay/40' },
+  half_day: { short: '½', tone: 'bg-warn-soft text-warn border-warn/40' },
+  short: { short: '−', tone: 'bg-warn-soft text-warn border-warn/40' },
+  overtime: { short: '+', tone: 'bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/40' },
+  paid_leave: { short: k('PL'), tone: 'bg-gold/15 text-gold border-gold/40' },
+  off: { short: k('Off'), tone: 'bg-hover-2 text-muted-foreground border-transparent' },
+  future: { short: '', tone: 'bg-transparent text-muted-foreground/70 border-dashed border-border' },
+  not_joined: { short: '', tone: 'bg-transparent text-muted-foreground/40 border-transparent' },
+  left: { short: '×', tone: 'bg-pay-soft/40 text-pay/70 border-transparent' }, // after leaving: never paid
+};
+const DOW = [k('Sun'), k('Mon'), k('Tue'), k('Wed'), k('Thu'), k('Fri'), k('Sat')];
+const LEGEND: DayStatus[] = ['present', 'absent', 'half_day', 'short', 'overtime', 'paid_leave', 'off'];
+
+/** Month as a calendar. Tap a day to change it: the choice saves at once (hours on Save). */
+export function AttendanceCalendar({ workerId, rows, today }: { workerId: string; rows: DayRow[]; today: string }) {
+  const t = useT();
+  const save = useSave(setWorkerDay);
+  const [open, setOpen] = useState<DayRow | null>(null);
+  const [kind, setKind] = useState<DayKind>('present');
+  const [h, setH] = useState('');
+  const lead = rows.length ? new Date(`${rows[0].date}T00:00:00Z`).getUTCDay() : 0;
+  const pick = (r: DayRow) => {
+    if (r.status === 'not_joined' || r.status === 'left') return;
+    setOpen(r);
+    setKind(r.status === 'off' || r.status === 'future' ? 'present' : (r.status as DayKind));
+    setH(r.hours ? String(r.hours) : '');
+  };
+  const choose = async (k: DayKind, hrs = '') => {
+    if (!open) return;
+    setKind(k);
+    if ((k === 'short' || k === 'overtime') && !hrs) return; // wait for hours
+    const r = await save.run({ worker_id: workerId, date: open.date, kind: k, hours: hrs });
+    if (r.ok) setOpen(null);
+  };
+  const needsHours = kind === 'short' || kind === 'overtime';
+  const dayName = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+
+  return (
+    <div className="space-y-3">
+      <div className="rounded-2xl border bg-card p-2 sm:p-4">
+        <div className="grid grid-cols-7 gap-1 pb-1 text-center text-[11px] font-semibold text-muted-foreground uppercase sm:gap-2 sm:text-xs">
+          {DOW.map((d) => <div key={d}>{t(d)}</div>)}
+        </div>
+        <div className="grid grid-cols-7 gap-1 sm:gap-2">
+          {Array.from({ length: lead }, (_, i) => <div key={`b${i}`} />)}
+          {rows.map((r) => {
+            const c = CELL[r.status];
+            const locked = r.status === 'not_joined' || r.status === 'left';
+            return (
+              <button key={r.date} type="button" disabled={locked} onClick={() => pick(r)}
+                aria-label={`${dayName(r.date)}: ${t(DAY_LABEL[r.status])}${r.hours ? ` ${r.hours} h` : ''}`}
+                className={`relative flex aspect-square min-h-11 flex-col items-center justify-center rounded-xl border text-sm transition active:scale-95 sm:aspect-[4/3] ${c.tone} ${r.date === today ? 'ring-2 ring-gold ring-offset-1 ring-offset-card' : ''} ${locked ? 'cursor-default' : 'hover:brightness-110'}`}>
+                <span className="font-semibold tabular-nums leading-none text-foreground/90">{Number(r.date.slice(8))}</span>
+                <span className="mt-0.5 text-[10px] leading-none font-bold sm:text-xs">
+                  {t(c.short)}{r.hours && (r.status === 'short' || r.status === 'overtime') ? `${r.hours}h` : ''}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      <div className="flex flex-wrap gap-x-3 gap-y-1.5 text-xs text-muted-foreground">
+        {LEGEND.map((s) => (
+          <span key={s} className="inline-flex items-center gap-1.5">
+            <span className={`grid h-5 min-w-5 place-items-center rounded-md border px-1 text-[10px] font-bold ${CELL[s].tone}`}>{t(CELL[s].short)}</span>{t(DAY_LABEL[s])}
+          </span>
+        ))}
+      </div>
+
+      <Dialog open={!!open} onOpenChange={(o) => !o && setOpen(null)}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>{open ? dayName(open.date) : ''}</DialogTitle>
+            <DialogDescription>
+              {open && open.status !== 'future' ? `${t(DAY_LABEL[open.status])}${open.hours ? ` ${open.hours} h` : ''} · ${formatINR(open.paise)}` : t('Tap what happened on this day.')}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid grid-cols-2 gap-2">
+            {CHOICES.map(([v, l]) => (
+              <button key={v} type="button" disabled={save.state === 'saving'} onClick={() => choose(v, v === 'short' || v === 'overtime' ? h : '')}
+                className={`flex min-h-12 items-center gap-2 rounded-xl border px-3 text-left text-sm font-semibold ${kind === v ? `${CELL[v].tone} ring-2 ring-current` : 'border-border hover:bg-hover-2'}`}>
+                <span className={`grid size-7 shrink-0 place-items-center rounded-lg border text-xs ${CELL[v].tone}`}>{t(CELL[v].short)}</span>{t(l)}
+              </button>
+            ))}
+          </div>
+          {needsHours && (
+            <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); if (h) choose(kind, h); }}>
+              <label className="field flex-1">
+                <span>{kind === 'short' ? t('Hours missed') : t('Extra hours')}</span>
+                <input autoFocus inputMode="decimal" value={h} onChange={(e) => setH(e.target.value)} placeholder="2" />
+              </label>
+              <button className="btn btn-primary h-10" disabled={!h || save.state === 'saving'}>{t('Save')}</button>
+            </form>
+          )}
+          {save.state === 'saving' && <p className="text-sm text-muted-foreground">{t('Saving…')}</p>}
+          {save.state === 'error' && <p className="text-sm text-pay">{save.error}</p>}
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+/** "He has gone" with the last working day; once he left: still-to-pay, settle and remove, or undo. */
+export function WorkerLeaving({ worker, owed }: { worker: Worker; owed: number }) {
+  const t = useT();
+  const router = useRouter();
+  const left = useSave(markWorkerLeft);
+  const back = useSave(undoWorkerLeft);
+  const remove = useSave(removeWorker);
+  const [date, setDate] = useState(todayIST());
+  const [asking, setAsking] = useState(false);
+  if (!worker.left_on) {
+    return (
+      <section className="card space-y-3">
+        <h2 className="font-semibold">{t('Has he left the job?')}</h2>
+        <p className="text-sm text-muted-foreground">{t('Choose his last working day. After it, every day is unpaid. What he earned until then stays to pay until you settle.')}</p>
+        <div className="flex flex-wrap items-end gap-2">
+          <label className="field"><span>{t('Last working day')}</span>
+            <input type="date" value={date} min={worker.joined_on} onChange={(e) => setDate(e.target.value)} /></label>
+          {asking ? (
+            <>
+              <button type="button" className="btn border-pay/40 text-pay" disabled={left.state === 'saving'} onClick={async () => { const r = await left.run({ id: worker.id, date }); if (r.ok) setAsking(false); }}>
+                {left.state === 'saving' ? t('Saving…') : t('Yes, he left')}
+              </button>
+              <button type="button" className="btn btn-quiet" onClick={() => setAsking(false)}>{t('Cancel')}</button>
+            </>
+          ) : <button type="button" className="btn" onClick={() => setAsking(true)}>{t('He left')}</button>}
+        </div>
+        {left.state === 'error' && <p className="text-sm text-pay">{left.error}</p>}
+      </section>
+    );
+  }
+  const settled = owed === 0;
+  return (
+    <section className={`card space-y-3 ${settled ? 'border-receive/40' : 'border-warn/40 bg-warn-soft/30'}`}>
+      <h2 className="font-semibold">{t('Left on {date}', { date: formatDateLong(worker.left_on) })}</h2>
+      <p className="text-sm text-muted-foreground">
+        {settled ? t('Fully settled. You can remove him from the list.')
+          : owed > 0 ? t('Still to pay him {amount}. Pay it as a salary payment, then remove him.', { amount: formatINR(owed) })
+          : t('He has {amount} extra advance. Settle it, then remove him.', { amount: formatINR(-owed) })}
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className="btn btn-primary" disabled={!settled || remove.state === 'saving'}
+          onClick={async () => { const r = await remove.run(worker.id); if (r.ok) router.push('/workers'); }}>
+          {remove.state === 'saving' ? t('Saving…') : t('Settled: remove worker')}
+        </button>
+        <button type="button" className="btn btn-quiet" disabled={back.state === 'saving'} onClick={() => back.run(worker.id)}>{t('He came back')}</button>
+      </div>
+      {(remove.state === 'error' || back.state === 'error') && <p className="text-sm text-pay">{remove.error ?? back.error}</p>}
+    </section>
   );
 }

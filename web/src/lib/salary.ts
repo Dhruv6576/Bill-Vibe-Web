@@ -85,3 +85,9 @@ export function monthBalance(w: Worker, month: string, days: WorkerDay[], paymen
   const paid = mine.filter((p) => p.kind === 'salary').reduce((t, p) => t + Number(p.amount_paise), 0);
   return { sheet, previous, advances, paid, toPay: previous + sheet.earned - advances - paid };
 }
+
+/** What is still owed to a worker who left, across all months (positive = we owe him, negative = extra advance). */
+export function settlement(w: Worker, days: WorkerDay[], payments: WorkerPayment[], today: string): number {
+  const last = [w.left_on ?? today, ...payments.map((p) => `${p.month}-01`)].map((d) => d.slice(0, 7)).sort().at(-1)!;
+  return monthBalance(w, last, days, payments, today).toPay;
+}

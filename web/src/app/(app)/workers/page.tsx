@@ -5,7 +5,7 @@ import { must } from '@/lib/action';
 import { todayIST } from '@/lib/fy';
 import { formatINR } from '@/lib/gst';
 import { clockTime, monthLabel } from '@/lib/month';
-import { monthBalance, type Worker, type WorkerDay, type WorkerPayment } from '@/lib/salary';
+import { DAY_LABEL, monthBalance, type Worker, type WorkerDay, type WorkerPayment } from '@/lib/salary';
 import { createServerSupabase } from '@/lib/supabase/server';
 import { getT } from '@/lib/i18n/server';
 
@@ -45,25 +45,36 @@ export default async function WorkersPage() {
           No workers yet. Add each worker with salary and timings; attendance then runs by itself.
         </Empty>
       ) : (
-        <div className="rows">
-          {rows.map(({ w, sheet, advances, toPay }) => (
-            <Link key={w.id} href={`/workers/${w.id}`} className="row">
-              <span className="min-w-0 flex-1">
-                <span className="block truncate font-semibold">{w.name}{w.left_on && <span className="chip ml-2 bg-hover-2 text-muted-foreground">{t('Left')}</span>}</span>
+        <div className="grid gap-3 md:grid-cols-2">
+          {rows.map(({ w, sheet, advances, toPay }) => {
+            const todayRow = sheet.rows.find((r) => r.date === today);
+            const pct = sheet.full ? Math.min(100, Math.round((sheet.earned / sheet.full) * 100)) : 0;
+            return (
+              <Link key={w.id} href={`/workers/${w.id}`} className="card flex flex-col gap-3 transition-colors hover:bg-hover">
+                <div className="flex items-center gap-3">
+                  <span className="grid size-11 shrink-0 place-items-center rounded-full bg-[linear-gradient(180deg,var(--gold-1),var(--gold-2))] font-bold text-[#141311]" aria-hidden>
+                    {w.name.trim().charAt(0).toUpperCase()}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-semibold">{w.name}{w.left_on && <span className="chip ml-2 bg-hover-2 text-muted-foreground">{t('Left')}</span>}</span>
+                    <span className="text-sm text-muted-foreground">{formatINR(Number(w.monthly_salary_paise))} · {clockTime(w.start_time)} – {clockTime(w.end_time)}</span>
+                  </span>
+                  <span className="text-right">
+                    <span className={`num block text-lg font-semibold ${toPay > 0 ? 'text-pay' : toPay < 0 ? 'text-warn' : ''}`}>{formatINR(Math.abs(toPay))}</span>
+                    <span className="text-xs text-muted-foreground">{toPay < 0 ? t('extra advance') : t('to pay')}</span>
+                  </span>
+                  <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden />
+                </div>
+                <div className="h-1.5 overflow-hidden rounded-full bg-hover-2" aria-hidden><div className="h-full rounded-full bg-[linear-gradient(90deg,var(--gold-1),var(--gold-2))]" style={{ width: `${pct}%` }} /></div>
                 <Meta>
-                  <span>{formatINR(Number(w.monthly_salary_paise))} a month</span>
-                  <span>{clockTime(w.start_time)} to {clockTime(w.end_time)}</span>
-                  {sheet.count.absent > 0 && <span className="text-pay">{sheet.count.absent} absent</span>}
+                  {todayRow && <span>{t('Today')}: <b className="text-foreground">{t(DAY_LABEL[todayRow.status])}</b></span>}
+                  <span>{t('Earned so far')} {formatINR(sheet.earned)}</span>
+                  {sheet.count.absent > 0 && <span className="text-pay">{sheet.count.absent} {t('absent')}</span>}
                   {advances > 0 && <span className="text-warn">{t('Advance')} {formatINR(advances)}</span>}
                 </Meta>
-              </span>
-              <span className="text-right">
-                <span className={`num block font-semibold ${toPay < 0 ? 'text-warn' : ''}`}>{formatINR(Math.abs(toPay))}</span>
-                <span className="text-xs text-muted-foreground">{toPay < 0 ? 'extra advance' : 'to pay'}</span>
-              </span>
-              <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden />
-            </Link>
-          ))}
+              </Link>
+            );
+          })}
         </div>
       )}
     </div>

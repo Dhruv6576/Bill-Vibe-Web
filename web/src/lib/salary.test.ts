@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { monthBalance, monthSheet, type Worker } from './salary';
+import { monthBalance, monthSheet, settlement, type Worker } from './salary';
 
 // ₹15,000 a month, 9 am to 7 pm (10 hours), Sunday off. November 2026 has 30 days: ₹500 a day, ₹50 an hour.
 const w: Worker = {
@@ -50,4 +50,11 @@ test('advances and payments; extra advance carries into the next month', () => {
   expect(dec.previous).toBe(200000);
   expect(dec.sheet.earned).toBe(Math.round(3 * 1500000 / 31));
   expect(dec.toPay).toBe(200000 + dec.sheet.earned - 100000);
+});
+
+test('settlement: a worker who left is owed until the last day, and a later payment settles it', () => {
+  const gone = { ...w, left_on: '2026-11-10' }; // 10 days at ₹500
+  expect(settlement(gone, [], [], '2026-12-06')).toBe(500000);
+  const pays = [{ date: '2026-12-06', month: '2026-12', kind: 'salary' as const, amount_paise: 500000 }];
+  expect(settlement(gone, [], pays, '2026-12-06')).toBe(0);
 });
