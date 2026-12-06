@@ -10,7 +10,6 @@ import { formObject, TextField } from '@/components/fields';
 import { Picker } from '@/components/Picker';
 import { SaveStatus } from '@/components/SaveStatus';
 import { SHOP_TONE, shopLabel } from '@/components/Shop';
-import { autoSplit } from '@/lib/allocation';
 import { useT } from '@/components/I18n';
 import { k } from '@/lib/i18n';
 import { todayIST } from '@/lib/fy';
@@ -56,7 +55,6 @@ function ShopSelect({ shops, defaultShop = 1 }: { shops: Shop[]; defaultShop?: n
 }
 
 const toPaise = (v: string) => { const p = rupeesToPaise(v || '0'); return Number.isFinite(p) ? p : 0; };
-const toRs = (p: number) => (p ? (p / 100).toFixed(2).replace(/\.00$/, '') : '');
 
 /** What a party owes each shop (balance, positive = they owe us) and their oldest unpaid bill there. Key "partyId:shopId". */
 export type PartyDues = Record<string, { balance: number; oldest: string | null }>;
@@ -72,21 +70,17 @@ export function PaymentForm({ parties, defaults, shops, dues }: {
   const [partyId, setPartyId] = useState(defaults.party ?? '');
   const [direction, setDirection] = useState<'in' | 'out'>(defaults.direction === 'out' ? 'out' : 'in');
   const [amounts, setAmounts] = useState<Record<number, string>>({});
-  const [total, setTotal] = useState('');
   const [photos, setPhotos] = useState<File[]>([]);
   const [uploading, setUploading] = useState(false);
   const party = parties.find((p) => p.id === partyId);
-  // Against one bill: only that bill's shop. Otherwise both shops, each with what is owed there.
+  // Against one bill: only that bill's shop. Otherwise both shops, H&D (shop 2) first: most payments go there,
+  // so Shree Hari stays faded until it is used.
   const fixedShop = (defaults.invoice || defaults.purchase) && defaults.shop ? Number(defaults.shop) : null;
-  const shown = fixedShop ? shops.filter((s) => s.id === fixedShop) : shops;
+  const shown = fixedShop ? shops.filter((s) => s.id === fixedShop) : [...shops].sort((a, b) => b.id - a.id);
+  const main = shown[0]?.id;
   const owed = (shop: number) => {
     const b = dues[`${partyId}:${shop}`]?.balance ?? 0;
     return Math.max(0, direction === 'in' ? b : -b);
-  };
-  const split = (v: string) => {
-    setTotal(v);
-    const parts = autoSplit(toPaise(v), shown.map((s) => ({ shop: s.id, due: owed(s.id), oldest: dues[`${partyId}:${s.id}`]?.oldest ?? null })));
-    setAmounts(Object.fromEntries(shown.map((s) => [s.id, toRs(parts[s.id] ?? 0)])));
   };
   const sum = shown.reduce((acc, s) => acc + toPaise(amounts[s.id] ?? ''), 0);
   return (
@@ -112,7 +106,7 @@ export function PaymentForm({ parties, defaults, shops, dues }: {
           {([['in', k('Money received'), k('from party'), 'has-checked:border-receive has-checked:bg-receive-soft has-checked:text-receive'],
             ['out', k('Money paid'), k('to party'), 'has-checked:border-pay has-checked:bg-pay-soft has-checked:text-pay']] as const).map(([v, label, hint, on]) => (
             <label key={v} className={`flex min-h-14 cursor-pointer items-center gap-3 rounded-lg border border-border bg-card px-3 ${on}`}>
-              <input type="radio" name="direction" value={v} checked={direction === v} onChange={() => { setDirection(v); setTotal(''); setAmounts({}); }} className="size-5 accent-primary" />
+              <input type="radio" name="direction" value={v} checked={direction === v} onChange={() => { setDirection(v); setAmounts({}); }} className="size-5 accent-primary" />
               <span><span className="block font-semibold">{t(label)}</span><span className="text-sm opacity-80">{t(hint)}</span></span>
             </label>
           ))}
@@ -126,20 +120,15 @@ export function PaymentForm({ parties, defaults, shops, dues }: {
             <button type="button" className="btn" onClick={() => setPartyId('')}>{t('Change')}</button>
           </div>
         ) : (
-          <Picker label={t('Party')} placeholder={t('Search party name')} options={parties.map((p) => ({ id: p.id, label: p.name, sub: p.phone ?? undefined }))} onPick={(id) => { setPartyId(id); setTotal(''); setAmounts({}); }} />
+          <Picker label={t('Party')} placeholder={t('Search party name')} options={parties.map((p) => ({ id: p.id, label: p.name, sub: p.phone ?? undefined }))} onPick={(id) => { setPartyId(id); setAmounts({}); }} />
         )}
       </div>
-      {shown.length > 1 && (
-        <label className="field">
-          <span>{t('Total amount ₹')}</span>
-          <input inputMode="decimal" value={total} onChange={(e) => split(e.target.value)} autoFocus={!!party} placeholder={t('Splits by oldest bills')} />
-        </label>
-      )}
       {shown.map((s) => (
-        <label key={s.id} className="field">
+        <label key={s.id} className={`field ${s.id !== main && !amounts[s.id] ? 'opacity-45 transition-opacity focus-within:opacity-100 hover:opacity-80' : ''}`}>
           <span className="flex items-center gap-1.5"><span className={`chip ${SHOP_TONE[s.id]}`}>{shopLabel(s)}</span>₹</span>
-          <input inputMode="decimal" value={amounts[s.id] ?? ''} required={shown.length === 1} autoFocus={shown.length === 1 && !!party}
-            onChange={(e) => { const next = { ...amounts, [s.id]: e.target.value }; setAmounts(next); setTotal(toRs(shown.reduce((acc, x) => acc + toPaise(next[x.id] ?? ''), 0))); }} />
+          <input inputMode="decimal" value={amounts[s.id] ?? ''} required={shown.length === 1} autoFocus={s.id === main && !!party}
+            placeholder={s.id === main ? undefined : t('Only if paid to this shop')}
+            onChange={(e) => setAmounts({ ...amounts, [s.id]: e.target.value })} />
           {party && <span className="mt-1 text-xs text-muted-foreground">{owed(s.id) ? `${direction === 'in' ? t('Owes you') : t('You owe')} ${formatINR(owed(s.id))}` : t('Nothing due')}</span>}
         </label>
       ))}
@@ -202,7 +191,7 @@ export function TransferForm({ parties, defaults, shops }: { parties: Party[]; d
         <ArrowRight className="mx-auto hidden size-5 text-gold sm:block" aria-hidden />
         {pick(t('Paid to (Party 2)'), t('Who got the money, e.g. your supplier'), to, setTo, from)}
       </div>
-      <div className="sm:col-span-3"><ShopSelect shops={shops} /></div>
+      <div className="sm:col-span-3"><ShopSelect shops={shops} defaultShop={2} /></div>
       <TextField label={t('Amount ₹')} name="amount" inputMode="decimal" required />
       <TextField label={t('Date')} name="date" type="date" defaultValue={todayIST()} required />
       <TextField label={t('Reference (UTR / cheque no.)')} name="reference" placeholder={t('Optional')} />

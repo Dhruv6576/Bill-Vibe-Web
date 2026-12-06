@@ -371,6 +371,7 @@ export const GU: Record<string, string> = {
   'Show': 'બતાવો',
   'e.g. 2 SMPS 12V 2A, walk-in customer': 'જેમ કે 2 SMPS 12V 2A, સીધો ગ્રાહક',
   'Opening balance in {shop}': '{shop} માં શરૂઆતનું બેલેન્સ',
+  'Only if paid to this shop': 'ફક્ત જો આ દુકાનમાં આપ્યા હોય',
   'Optional': 'જરૂરી નથી',
   'Out': 'ગયું',
   'Out of stock': 'સ્ટૉક ખલાસ',
