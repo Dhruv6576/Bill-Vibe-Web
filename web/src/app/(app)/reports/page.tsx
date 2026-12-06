@@ -144,7 +144,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
         </div>
       </section>
 
-      <section className="grid gap-4 lg:grid-cols-3">
+      <section className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <div className="card space-y-3"><h2 className="font-semibold">{t('Best customers')}</h2><RankBars items={topParties} empty={t('No sales this month.')} /></div>
         <div className="card space-y-3"><h2 className="font-semibold">{t('Best-selling items')}</h2><RankBars items={topItems} empty={t('No sales this month.')} /></div>
         <div className="card space-y-3"><h2 className="font-semibold">{t('Where the money went')}</h2><RankBars items={topCosts} empty={t('No expenses this month.')} /></div>
@@ -152,7 +152,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
 
       <section className="space-y-3">
         <h2 className="section-title">{t('GST for')} {monthLabel(month)}{gstShop ? ` · ${shopLabel(gstShop)}` : ''}</h2>
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <Stat label={t('GST on sales')}>{formatINR(tax(g.outward))}</Stat>
           <Stat label={t('GST credit (ITC)')}>{formatINR(tax(g.itc))}</Stat>
           <Stat label={tax(g.net) >= 0 ? t('GST to pay') : t('GST credit left')} tone={tax(g.net) >= 0 ? 'text-pay' : 'text-receive'}>{formatINR(Math.abs(tax(g.net)))}</Stat>

@@ -287,7 +287,7 @@ export function DocumentForm({ mode, parties, items, shops, doc, copyFrom, defau
             onPick={(id) => { const p = parties.find((x) => x.id === id); set({ party_id: id, place_of_supply: p?.state_code ?? f.place_of_supply }); }}
             empty={<>{t('No match.')} <Link href="/parties/new" className="font-medium text-primary underline">{t('Add a new party')}</Link></>} add={<Link href="/parties/new" className="font-medium text-primary underline">{t('Add a new party')}</Link>} />
         )}
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <label className="field">
             <span>{t('Date')}</span>
             <input type="date" required value={f.date} onChange={(e) => set({ date: e.target.value })} />
@@ -500,7 +500,7 @@ export function DocumentForm({ mode, parties, items, shops, doc, copyFrom, defau
       {/* 3. Charges */}
       <section className="space-y-3">
         <h2 className="section-title">{t('Charges and notes')}</h2>
-        <div className="card grid gap-4 sm:grid-cols-3">
+        <div className="card grid grid-cols-1 gap-4 sm:grid-cols-3">
           <label className="field"><span>{t('Freight / transport ₹')}</span>
             <input inputMode="decimal" value={f.freight} onChange={(e) => set({ freight: groupINR(e.target.value) })} /></label>
           <label className="field"><span>{t('Packing ₹')}</span>

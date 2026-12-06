@@ -57,10 +57,12 @@ function LockScreen() {
     box.current?.focus();
   }, [t]);
 
+  // Ask by itself once; after that only when the button is tapped.
+  const asked = useRef(false);
   useEffect(() => {
-    if (!hasFp) return;
-    const id = setTimeout(finger, 0);
-    return () => clearTimeout(id);
+    if (!hasFp || asked.current) return;
+    asked.current = true;
+    setTimeout(finger, 0);
   }, [hasFp, finger]);
 
   const check = async (v: string) => {

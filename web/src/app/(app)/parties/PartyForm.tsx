@@ -22,7 +22,7 @@ export function PartyForm({ party, shops = [] }: { party?: Party; shops?: Pick<B
 
   return (
     <form
-      className="card grid gap-4 sm:grid-cols-2"
+      className="card grid grid-cols-1 gap-4 sm:grid-cols-2"
       onSubmit={async (e) => {
         e.preventDefault();
         const r = await save.run({ id, input: formObject(e.currentTarget) });

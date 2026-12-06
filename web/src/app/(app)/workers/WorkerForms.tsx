@@ -27,7 +27,7 @@ export function WorkerForm({ worker }: { worker?: Worker }) {
   const [id] = useState(() => worker?.id ?? crypto.randomUUID());
   return (
     <form
-      className="card grid gap-4 sm:grid-cols-2"
+      className="card grid grid-cols-1 gap-4 sm:grid-cols-2"
       onSubmit={async (e) => {
         e.preventDefault();
         const r = await save.run({ id, input: formObject(e.currentTarget) });
@@ -73,7 +73,7 @@ export function WorkerPaymentForm({ workerId, month, toPay, shops }: { workerId:
   const [kind, setKind] = useState<'advance' | 'salary'>('advance');
   return (
     <form
-      className="card grid gap-4 sm:grid-cols-3"
+      className="card grid grid-cols-1 gap-4 sm:grid-cols-3"
       onSubmit={async (e) => {
         e.preventDefault();
         const form = e.currentTarget;

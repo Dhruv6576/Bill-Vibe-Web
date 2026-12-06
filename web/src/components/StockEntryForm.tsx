@@ -49,7 +49,7 @@ export function StockEntryForm({ item, showOpening }: { item: Item; showOpening:
       {kind && (
         <form
           key={kind}
-          className="card grid gap-4 sm:grid-cols-4"
+          className="card grid grid-cols-1 gap-4 sm:grid-cols-4"
           onSubmit={async (e) => {
             e.preventDefault();
             const form = e.currentTarget;

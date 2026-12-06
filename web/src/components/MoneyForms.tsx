@@ -92,7 +92,7 @@ export function PaymentForm({ parties, defaults, shops, dues }: {
   return (
     <form
       data-offline-ok
-      className="card grid gap-4 sm:grid-cols-3"
+      className="card grid grid-cols-1 gap-4 sm:grid-cols-3"
       onSubmit={async (e) => {
         e.preventDefault();
         const form = e.currentTarget;
@@ -187,7 +187,7 @@ export function TransferForm({ parties, defaults, shops }: { parties: Party[]; d
   const toName = parties.find((p) => p.id === to)?.name;
   return (
     <form
-      className="card grid gap-4 sm:grid-cols-3"
+      className="card grid grid-cols-1 gap-4 sm:grid-cols-3"
       onSubmit={async (e) => {
         e.preventDefault();
         const r = await save.run({ ...formObject(e.currentTarget), id, from_party_id: from, to_party_id: to });
@@ -239,7 +239,7 @@ export function ExpenseForm({ categories, shops }: { categories: string[]; shops
   return (
     <form
       data-offline-ok
-      className="card grid gap-4 sm:grid-cols-3"
+      className="card grid grid-cols-1 gap-4 sm:grid-cols-3"
       onSubmit={async (e) => {
         e.preventDefault();
         const form = e.currentTarget;
@@ -292,7 +292,7 @@ export function CashSaleForm({ shops, items = [] }: { shops: Shop[]; items?: Sal
   return (
     <form
       data-offline-ok
-      className="card grid gap-4 sm:grid-cols-3"
+      className="card grid grid-cols-1 gap-4 sm:grid-cols-3"
       onSubmit={async (e) => {
         e.preventDefault();
         const form = e.currentTarget;

@@ -3,7 +3,7 @@
 import { ChevronDown, Languages } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useRouter } from 'next/navigation';
-import { createContext, useContext } from 'react';
+import { createContext, useCallback, useContext } from 'react';
 import { type Lang, LANG_COOKIE, LANGS, type T, translate } from '@/lib/i18n';
 
 const LangContext = createContext<Lang>('en');
@@ -15,7 +15,8 @@ export function LangProvider({ lang, children }: { lang: Lang; children: React.R
 /** For client components: const t = useT(); t('Save'). */
 export function useT(): T {
   const lang = useContext(LangContext);
-  return (text, vars) => translate(lang, text, vars);
+  // Same function until the language changes, so effects that depend on it do not re-run on every redraw.
+  return useCallback<T>((text, vars) => translate(lang, text, vars), [lang]);
 }
 
 /** English / हिन्दी / ગુજરાતી. Remembered on this device; the page redraws in the new language. */

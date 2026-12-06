@@ -65,7 +65,7 @@ export function SettingsForm({ shop, initial, logoUrl, signatureUrl }: { shop: n
       </form>
 
       {b && (
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <ImageUpload shop={shop} kind="logo" label={t('Logo')} url={logoUrl} />
           <ImageUpload shop={shop} kind="signature" label={t('Signature')} url={signatureUrl} />
         </div>
@@ -76,7 +76,7 @@ export function SettingsForm({ shop, initial, logoUrl, signatureUrl }: { shop: n
 
 function Group({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   return (
-    <fieldset className="card grid gap-4 sm:grid-cols-2">
+    <fieldset className="card grid grid-cols-1 gap-4 sm:grid-cols-2">
       <legend className="sr-only">{title}</legend>
       <div className="sm:col-span-2">
         <h2 className="section-title">{title}</h2>

@@ -34,9 +34,9 @@ export default async function WorkersPage() {
 
       {rows.length > 0 && (
         <div className="grid grid-cols-3 gap-3">
-          <div className="card py-3"><div className="text-sm text-muted-foreground">{t('Earned so far')}</div><div className="num text-lg font-semibold">{formatINR(earned)}</div></div>
-          <div className="card py-3"><div className="text-sm text-muted-foreground">{t('Advances this month')}</div><div className="num text-lg font-semibold text-warn">{formatINR(total('advances'))}</div></div>
-          <div className="card py-3"><div className="text-sm text-muted-foreground">{t('Left to pay')}</div><div className="num text-lg font-semibold text-pay">{formatINR(total('toPay'))}</div></div>
+          <div className="card min-w-0 py-3"><div className="text-xs text-muted-foreground sm:text-sm">{t('Earned so far')}</div><div className="num text-base font-semibold sm:text-lg">{formatINR(earned)}</div></div>
+          <div className="card min-w-0 py-3"><div className="text-xs text-muted-foreground sm:text-sm">{t('Advances this month')}</div><div className="num text-base font-semibold sm:text-lg text-warn">{formatINR(total('advances'))}</div></div>
+          <div className="card min-w-0 py-3"><div className="text-xs text-muted-foreground sm:text-sm">{t('Left to pay')}</div><div className="num text-base font-semibold sm:text-lg text-pay">{formatINR(total('toPay'))}</div></div>
         </div>
       )}
 
@@ -45,7 +45,7 @@ export default async function WorkersPage() {
           No workers yet. Add each worker with salary and timings; attendance then runs by itself.
         </Empty>
       ) : (
-        <div className="grid gap-3 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           {rows.map(({ w, sheet, advances, toPay }) => {
             const todayRow = sheet.rows.find((r) => r.date === today);
             const pct = sheet.full ? Math.min(100, Math.round((sheet.earned / sheet.full) * 100)) : 0;
@@ -59,8 +59,8 @@ export default async function WorkersPage() {
                     <span className="block truncate font-semibold">{w.name}{w.left_on && <span className="chip ml-2 bg-hover-2 text-muted-foreground">{t('Left')}</span>}</span>
                     <span className="text-sm text-muted-foreground">{formatINR(Number(w.monthly_salary_paise))} · {clockTime(w.start_time)} – {clockTime(w.end_time)}</span>
                   </span>
-                  <span className="text-right">
-                    <span className={`num block text-lg font-semibold ${toPay > 0 ? 'text-pay' : toPay < 0 ? 'text-warn' : ''}`}>{formatINR(Math.abs(toPay))}</span>
+                  <span className="shrink-0 text-right">
+                    <span className={`num block text-base font-semibold sm:text-lg ${toPay > 0 ? 'text-pay' : toPay < 0 ? 'text-warn' : ''}`}>{formatINR(Math.abs(toPay))}</span>
                     <span className="text-xs text-muted-foreground">{toPay < 0 ? t('extra advance') : t('to pay')}</span>
                   </span>
                   <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden />

@@ -60,10 +60,12 @@ export function LockForm({ next, mode, fingerprint: anyPhone = false }: { next: 
     setFpBusy(false);
     box.current?.focus();
   }, [next, t, mine]);
+  // Ask by itself once per visit; after that only when the button is tapped.
+  const asked = useRef(false);
   useEffect(() => {
-    if (!fingerprint || mode !== 'pin') return;
-    const id = setTimeout(tryFingerprint, 0);
-    return () => clearTimeout(id);
+    if (!fingerprint || mode !== 'pin' || asked.current) return;
+    asked.current = true;
+    setTimeout(tryFingerprint, 0);
   }, [fingerprint, mode, tryFingerprint]);
 
   return (

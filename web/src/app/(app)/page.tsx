@@ -182,7 +182,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       {/* 2. Needs attention: always shown, with "all clear" when there is nothing. */}
       <section className="space-y-3">
         <SectionTitle title={t('Needs attention')} sub={t('Money that should have come in')} />
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           <section className={`card space-y-3 ${overdue.length ? 'border-pay/40' : ''}`}>
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
@@ -274,7 +274,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
             ))}
           </div>
         </section>
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           <Panel title={t('Where the money went')} sub={t('Expenses and worker pay, this month')} action={<Link href="/expenses" className="text-xs font-semibold text-gold hover:underline">{t('Expenses')}</Link>}>
             <RankBars items={ranked(byType)} empty={t('No expenses this month.')} />
           </Panel>
@@ -282,7 +282,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
             <RankBars items={ranked(byWho)} empty={t('Nothing paid out this month.')} />
           </Panel>
         </div>
-        <div className="grid gap-4 xl:grid-cols-12">
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
           <Panel className="xl:col-span-7" title={t('Sales and purchases')} sub={<>{t('Last 6 months, with GST. Sales total')} <b className="text-foreground">{shortINR(sixMonthSales)}</b></>}
             action={<Legend items={[{ label: t('Sales'), color: CHART_COLORS[0] }, { label: t('Purchases'), color: CHART_COLORS[2] }]} />}>
             <ColumnChart labels={monthNames} series={[
@@ -297,7 +297,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       </section>
 
       {/* 4. Parties and stock */}
-      <section className="grid gap-4 lg:grid-cols-2">
+      <section className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <div className="flex flex-col gap-3">
           <SectionTitle title={t('Who owes you most')} sub={t('Open balances, largest first')} />
           <Panel className="flex-1" title={t('Top balances')} sub={<>{t('Total to receive')} <b className="text-foreground">{formatINR(Number(money.to_receive_paise))}</b></>}

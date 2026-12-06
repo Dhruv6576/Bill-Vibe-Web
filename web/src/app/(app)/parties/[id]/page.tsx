@@ -97,7 +97,7 @@ export default async function PartyPage({ params, searchParams }: { params: Prom
       <section className={`rounded-2xl p-5 ${balance > 0 ? 'bg-receive-soft' : balance < 0 ? 'bg-pay-soft' : 'bg-card border border-border'}`}>
         <div className="text-muted-foreground">{shop ? t('Balance in this shop') : t('Total balance, both shops')}</div>
         <p className="num mt-1 text-[1.9rem] leading-tight"><Balance paise={balance} /></p>
-        <div className="mt-3 grid gap-2 sm:grid-cols-2">
+        <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
           {shops.map((s) => (
             <Link key={s.id} href={link({ order: sp.order, shop: shop === s.id ? undefined : s.id })}
               className={`flex items-center justify-between gap-2 rounded-xl px-3 py-2 ${shop === s.id ? 'bg-card ring-2 ring-gold' : 'bg-card/70 hover:bg-card'}`}>

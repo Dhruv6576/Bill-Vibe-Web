@@ -55,7 +55,7 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
       <PageHeader title={item.name} back={{ href: '/items', label: t('Items') }}
         sub={<>{item.kind === 'product' ? t('Finished product') : t('Component')}{item.hsn ? `, HSN ${item.hsn}` : ''}, GST {item.gst_rate}%</>} />
 
-      <section className="card grid gap-5 sm:grid-cols-[auto_1fr] sm:items-center">
+      <section className="card grid grid-cols-1 gap-5 sm:grid-cols-[auto_1fr] sm:items-center">
         <p className="text-muted-foreground">
           In stock: <strong className={`num block text-[2.4rem] leading-tight font-semibold ${tone}`}>{stock} {item.unit}</strong>
           {low && <span className="chip bg-warn-soft text-warn">{t('At or below warning level (')}{Number(item.low_stock_qty)})</span>}
