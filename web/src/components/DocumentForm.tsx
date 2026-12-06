@@ -32,6 +32,8 @@ type Form = {
   shop_id: number; show_amounts: boolean; show_bank: boolean; parcels: Parcels | null;
   /** Purchases: the day each parcel on the way should arrive. */
   arrivals: string[];
+  /** Invoices: the day the money should be in ('' = none). */
+  due_date: string;
 };
 
 const DRAFT_KEY = 'draft:invoice';
@@ -48,6 +50,7 @@ function fromDoc(doc: DocRow): Form {
     bill_discount: rs(doc.bill_discount_paise), notes: doc.notes ?? '',
     shop_id: doc.shop_id ?? 1, show_amounts: doc.show_amounts ?? true, show_bank: doc.show_bank ?? true, parcels: doc.parcels ?? null,
     arrivals: (doc.incoming ?? []).map((p) => p.expected_date),
+    due_date: doc.due_date ?? '',
     lines: doc.lines.map((l) => ({
       key: newKey(), item_id: l.item_id, description: l.description, hsn: l.hsn ?? '', qty: String(Number(l.qty)), unit: l.unit,
       rate: rs(l.rate_paise), discount_pct: String(Number(l.discount_pct)), gst_rate: String(l.gst_rate), itc_eligible: l.itc_eligible ?? true,
@@ -58,7 +61,7 @@ function fromDoc(doc: DocRow): Form {
 const emptyForm = (party?: Party): Form => ({
   id: crypto.randomUUID(), date: todayIST(), party_id: party?.id ?? '', place_of_supply: party?.state_code ?? '',
   supplier_bill_no: '', freight: '', packing: '', bill_discount: '', notes: '', lines: [],
-  shop_id: 1, show_amounts: true, show_bank: true, parcels: null, arrivals: [],
+  shop_id: 1, show_amounts: true, show_bank: true, parcels: null, arrivals: [], due_date: '',
 });
 
 function readDraft(): Form | null {
@@ -163,6 +166,7 @@ export function DocumentForm({ mode, parties, items, shops, doc, copyFrom, defau
       lines: f.lines.map((l) => ({ ...l, gst_rate: noGst ? '0' : l.gst_rate, itc_eligible: mode === 'purchase' ? l.itc_eligible : undefined })),
       parcels: mode === 'invoice' ? f.parcels : null,
       arrivals: mode === 'purchase' ? f.arrivals : [],
+      due_date: mode === 'invoice' ? f.due_date : '',
     });
     if (!r.ok) return;
     if (useDraft) writeDraft(null);
@@ -188,7 +192,7 @@ export function DocumentForm({ mode, parties, items, shops, doc, copyFrom, defau
     status: 'active', freight_paise: paise(f.freight), packing_paise: paise(f.packing), bill_discount_paise: paise(f.bill_discount),
     taxable_paise: totals?.taxablePaise ?? 0, cgst_paise: totals?.cgst ?? 0, sgst_paise: totals?.sgst ?? 0, igst_paise: totals?.igst ?? 0,
     round_off_paise: totals?.roundOffPaise ?? 0, total_paise: totals?.totalPaise ?? 0, notes: f.notes || null,
-    shop_id: f.shop_id, show_amounts: f.show_amounts, show_bank: f.show_bank, parcels: f.parcels,
+    shop_id: f.shop_id, show_amounts: f.show_amounts, show_bank: f.show_bank, parcels: f.parcels, due_date: f.due_date || null,
     party: party as Party,
     lines: totals ? f.lines.map((l, i) => ({
       item_id: l.item_id, description: l.description, hsn: l.hsn || null, qty: num(l.qty), unit: l.unit, rate_paise: paise(l.rate),
@@ -224,7 +228,7 @@ export function DocumentForm({ mode, parties, items, shops, doc, copyFrom, defau
       {draft && (
         <div role="status" className="flex flex-wrap items-center gap-3 rounded-xl border border-warn/40 bg-warn-soft p-4">
           <span className="min-w-0 flex-1 text-warn">{t('You have an unsaved invoice from before.')}</span>
-          <button type="button" className="btn btn-primary" onClick={() => { setF({ ...draft, shop_id: draft.shop_id ?? 1, show_amounts: draft.show_amounts ?? true, show_bank: draft.show_bank ?? true, parcels: draft.parcels ?? null, arrivals: draft.arrivals ?? [] }); setDraft(null); }}>{t('Restore it')}</button>
+          <button type="button" className="btn btn-primary" onClick={() => { setF({ ...draft, shop_id: draft.shop_id ?? 1, show_amounts: draft.show_amounts ?? true, show_bank: draft.show_bank ?? true, parcels: draft.parcels ?? null, arrivals: draft.arrivals ?? [], due_date: draft.due_date ?? '' }); setDraft(null); }}>{t('Restore it')}</button>
           <button type="button" className="btn" onClick={() => { writeDraft(null); setDraft(null); }}>{t('Discard')}</button>
         </div>
       )}
@@ -272,13 +276,14 @@ export function DocumentForm({ mode, parties, items, shops, doc, copyFrom, defau
             <div className="min-w-0 flex-1">
               <div className="text-sm text-muted-foreground">{who}</div>
               <div className="text-lg font-semibold">{party.name}</div>
-              <div className="text-sm text-muted-foreground">{party.gstin ? `${t('GSTIN')} ${party.gstin}` : t('No GSTIN')}{party.state_code ? `, ${stateName(party.state_code)}` : ''}</div>
+              {/* H&D (no GST) bills: the party's GSTIN is not shown anywhere. */}
+              <div className="text-sm text-muted-foreground">{noGst ? (party.state_code ? stateName(party.state_code) : '') : <>{party.gstin ? `${t('GSTIN')} ${party.gstin}` : t('No GSTIN')}{party.state_code ? `, ${stateName(party.state_code)}` : ''}</>}</div>
             </div>
             <button type="button" className="btn" onClick={() => set({ party_id: '' })}>{t('Change')}</button>
           </div>
         ) : (
           <Picker label={who} placeholder={mode === 'invoice' ? t('Search customer name') : t('Search supplier name')} autoFocus={!doc}
-            options={parties.map((p) => ({ id: p.id, label: p.name, sub: [p.gstin ?? t('No GSTIN'), p.phone].filter(Boolean).join(', ') }))}
+            options={parties.map((p) => ({ id: p.id, label: p.name, sub: [noGst ? null : p.gstin ?? t('No GSTIN'), p.phone].filter(Boolean).join(', ') }))}
             onPick={(id) => { const p = parties.find((x) => x.id === id); set({ party_id: id, place_of_supply: p?.state_code ?? f.place_of_supply }); }}
             empty={<>{t('No match.')} <Link href="/parties/new" className="font-medium text-primary underline">{t('Add a new party')}</Link></>} add={<Link href="/parties/new" className="font-medium text-primary underline">{t('Add a new party')}</Link>} />
         )}
@@ -304,6 +309,23 @@ export function DocumentForm({ mode, parties, items, shops, doc, copyFrom, defau
           ) : f.place_of_supply ? (
             <div className="flex items-end text-muted-foreground sm:pb-3">{interState ? t('IGST: other state') : t('CGST + SGST: same state')}</div>
           ) : null}
+          {/* Payment due: after this day, if money is still due on this bill, Home lists it. */}
+          {mode === 'invoice' && (
+            <div className="flex flex-wrap items-end gap-3 sm:col-span-3">
+              <label className="field w-36"><span>{t('Payment due in (days)')}</span>
+                <input inputMode="numeric" placeholder={t('No due date')} value={f.due_date ? String(daysBetween(f.date, f.due_date)) : ''}
+                  onChange={(e) => { const v = e.target.value.replace(/\D/g, ''); set({ due_date: v === '' ? '' : addDays(f.date, Math.min(3650, num(v))) }); }} /></label>
+              <label className="field w-44"><span>{t('or due date')}</span>
+                <input type="date" min={f.date} value={f.due_date} onChange={(e) => set({ due_date: e.target.value })} /></label>
+              <div className="seg" role="group" aria-label={t('Payment due in (days)')}>
+                {[0, 15, 30, 45, 60].map((n) => {
+                  const v = n ? addDays(f.date, n) : '';
+                  return <a key={n} href="#" aria-current={f.due_date === v ? 'true' : undefined} onClick={(e) => { e.preventDefault(); set({ due_date: v }); }}>{n ? t('{n} days', { n }) : t('None')}</a>;
+                })}
+              </div>
+              <p className="w-full text-xs text-muted-foreground">{f.due_date ? t('If money is still due after {date}, Home shows this bill as not settled.', { date: formatDate(f.due_date) }) : t('Optional. Set it to get a reminder on Home when the money does not come in time.')}</p>
+            </div>
+          )}
         </div>
       </section>
 

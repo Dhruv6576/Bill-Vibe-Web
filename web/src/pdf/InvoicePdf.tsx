@@ -48,12 +48,13 @@ export function InvoicePdf({ doc, business: b, logo, signature, upiQr }: Invoice
             <Text style={{ fontSize: 11.5, fontWeight: 700, marginBottom: 2 }}>{doc.party.name}</Text>
             {doc.party.address && <Text>{doc.party.address}</Text>}
             <Text>{stateName(doc.party.state_code)} ({doc.party.state_code})</Text>
-            <Text style={s.semi}>{doc.party.gstin ? `GSTIN ${doc.party.gstin}` : 'Unregistered (no GSTIN)'}</Text>
+            {gst && <Text style={s.semi}>{doc.party.gstin ? `GSTIN ${doc.party.gstin}` : 'Unregistered (no GSTIN)'}</Text>}
             {doc.party.phone && <Text style={s.muted}>Phone {doc.party.phone}</Text>}
           </View>
           <View style={{ width: 205, borderLeftWidth: 2.5, borderColor: C.gold, paddingLeft: 10 }}>
             <Field label="Invoice no." value={doc.doc_no ?? ''} strong />
             <Field label="Date" value={pdfDate(doc.date)} />
+            {doc.due_date && <Field label="Payment due" value={pdfDate(doc.due_date)} />}
             {doc.created_at && <Field label="Time" value={formatTime(doc.created_at)} />}
             <Field label="Place of supply" value={`${stateName(doc.place_of_supply ?? '')} (${doc.place_of_supply})`} />
             {gst && money && <Field label="Tax" value={doc.inter_state ? 'IGST' : 'CGST + SGST'} />}

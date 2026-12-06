@@ -1,4 +1,4 @@
-import { ArrowDownLeft, CircleCheck, PackagePlus, Plus, TriangleAlert } from 'lucide-react';
+import { ArrowDownLeft, CalendarClock, CircleCheck, PackagePlus, Plus, TriangleAlert } from 'lucide-react';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { CHART_COLORS, ColumnChart, Donut, KpiStrip, Legend, Panel, RankBars } from '@/components/charts';
@@ -13,6 +13,7 @@ import type { T } from '@/lib/i18n';
 import { safeShop, shopLabel } from '@/components/Shop';
 import { ShopFilter } from '@/components/ShopFilter';
 import { followUps } from '@/lib/followup';
+import { allocateAll, type LedgerLite, overdueBills } from '@/lib/allocation';
 import { reminderMessage, waLink } from '@/lib/receipt';
 import { BellRing, MessageCircle } from 'lucide-react';
 import { createServerSupabase } from '@/lib/supabase/server';
@@ -46,12 +47,13 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   let purQ = supabase.from('purchase').select('date, total_paise').is('deleted_at', null).gte('date', since);
   let lineQ = supabase.from('invoice_line').select('item_id, description, taxable_paise, invoice:invoice_id!inner(date, status, shop_id)')
     .gte('invoice.date', monthFrom).lt('invoice.date', monthTo).eq('invoice.status', 'active');
+  let lateQ = supabase.from('invoice').select('id, party_id, shop_id, doc_no, due_date').eq('status', 'active').lt('due_date', today);
   let topQ = supabase.from(shop ? 'party_shop_balance' : 'party_balance').select('party_id, balance_paise').gt('balance_paise', 0);
   if (shop) {
     dues = dues.eq('shop_id', shop); ledger = ledger.eq('shop_id', shop); invQ = invQ.eq('shop_id', shop);
-    purQ = purQ.eq('shop_id', shop); lineQ = lineQ.eq('invoice.shop_id', shop); topQ = topQ.eq('shop_id', shop);
+    purQ = purQ.eq('shop_id', shop); lineQ = lineQ.eq('invoice.shop_id', shop); topQ = topQ.eq('shop_id', shop); lateQ = lateQ.eq('shop_id', shop);
   }
-  const [shopDues, followLedger, shops, summary, invoices, purchases, lines, allReceived, stock, items, balances, parties, cashSales, paidOut, spent, workerPaid] = await Promise.all([
+  const [shopDues, followLedger, shops, summary, invoices, purchases, lines, allReceived, stock, items, balances, parties, cashSales, paidOut, spent, workerPaid, lateBills] = await Promise.all([
     q<{ party_id: string; balance_paise: number }[]>(dues),
     q<{ party_id: string; kind: string; source_id: string | null; date: string; created_at: string; debit_paise: number; credit_paise: number }[]>(ledger),
     getShops(),
@@ -70,7 +72,14 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     q<{ amount_paise: number; shop_id: number; party_id: string }[]>(supabase.from('payment').select('amount_paise, shop_id, party_id').eq('direction', 'out').neq('mode', 'transfer').is('deleted_at', null).gte('date', monthFrom).lt('date', monthTo)),
     q<{ amount_paise: number; shop_id: number; category: string }[]>(supabase.from('expense').select('amount_paise, shop_id, category').is('deleted_at', null).gte('date', monthFrom).lt('date', monthTo)),
     q<{ amount_paise: number; shop_id: number; kind: string; worker_id: string; worker: { name: string } }[]>(supabase.from('worker_payment').select('amount_paise, shop_id, kind, worker_id, worker:worker_id(name)').is('deleted_at', null).gte('date', monthFrom).lt('date', monthTo)),
+    // Bills past their payment due date (still to check which are unpaid).
+    q<{ id: string; party_id: string; shop_id: number; doc_no: string; due_date: string }[]>(lateQ),
   ]);
+  // Unpaid part of each late bill: payments settle a party's bills oldest first, per shop.
+  const lateLedger = lateBills.length
+    ? await q<(LedgerLite & { party_id: string })[]>(supabase.from('party_ledger').select('party_id, shop_id, kind, source_id, date, created_at, debit_paise, credit_paise').in('party_id', [...new Set(lateBills.map((b) => b.party_id))]))
+    : [];
+  const overdue = overdueBills(lateBills, allocateAll(lateLedger), today);
   const received = [...allReceived, ...cashSales].filter((p) => !shop || p.shop_id === shop);
   // Money figures for the chosen shop, or both together.
   const money = shop ? { ...summary, ...(summary.by_shop.find((b) => b.shop_id === shop) ?? { today_sales_paise: 0, month_sales_paise: 0, to_receive_paise: 0, to_pay_paise: 0 }) } : summary;
@@ -168,7 +177,77 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         <ShopFilter shops={shops} current={shop} href={(s) => (s ? `/?shop=${s}` : '/')} />
       </div>
 
-      {/* 2. Money */}
+
+      {/* 2. Needs attention: always shown, with "all clear" when there is nothing. */}
+      <section className="space-y-3">
+        <SectionTitle title={t('Needs attention')} sub={t('Money that should have come in')} />
+        <div className="grid gap-4 lg:grid-cols-2">
+          <section className={`card space-y-3 ${overdue.length ? 'border-pay/40' : ''}`}>
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <h2 className="flex items-center gap-2 font-semibold"><CalendarClock className={`size-4 ${overdue.length ? 'text-pay' : 'text-receive'}`} aria-hidden />{t('Payment overdue')}</h2>
+                <p className="text-sm text-muted-foreground">
+                  {overdue.length ? t('{n} bills past their due date, {amount} not settled.', { n: overdue.length, amount: formatINR(overdue.reduce((a, o) => a + o.due, 0)) }) : t('Bills with a payment due date show here once the date passes.')}
+                </p>
+              </div>
+              {overdue.length > 6 && <Link href="/invoices" className="btn">{t('See all')}</Link>}
+            </div>
+            {overdue.length === 0 ? <AllClear text={t('No overdue bills.')} /> : (
+              <div className="rows">
+                {overdue.slice(0, 6).map((o) => (
+                  <Link key={o.id} href={`/invoices/${o.id}`} className="row">
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-semibold">{partyById.get(o.party_id)?.name ?? t('Party')}</span>
+                      <span className="block truncate text-sm text-muted-foreground">{o.doc_no} · {t('due {date}', { date: formatDate(o.due_date) })}</span>
+                    </span>
+                    <span className={`chip ${o.days > 30 ? 'bg-pay-soft text-pay' : 'bg-warn-soft text-warn'}`}>{o.days === 1 ? t('1 day late') : t('{n} days late', { n: o.days })}</span>
+                    <span className="num font-semibold whitespace-nowrap text-pay">{formatINR(o.due)}</span>
+                  </Link>
+                ))}
+              </div>
+            )}
+          </section>
+          <section className={`card space-y-3 ${chase.length ? 'border-warn/40' : ''}`}>
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <h2 className="flex items-center gap-2 font-semibold"><BellRing className={`size-4 ${chase.length ? 'text-warn' : 'text-receive'}`} aria-hidden />{t('Follow up: no payment for 15 days or more')}</h2>
+                <p className="text-sm text-muted-foreground">
+                  {chase.length ? t('{n} parties owe {amount} and have not paid lately.', { n: chase.length, amount: formatINR(chase.reduce((sum, f) => sum + f.due, 0)) }) : t('Parties who owe money and have not paid for 15 days show here.')}
+                </p>
+              </div>
+              <Link href="/reminders" className="btn">{t('See all')}</Link>
+            </div>
+            {chase.length === 0 ? <AllClear text={t('No reminders. Everyone has paid recently.')} /> : (
+              <div className="rows">
+                {chase.slice(0, 6).map((f) => {
+                  const p = partyById.get(f.party_id)!;
+                  const wa = waLink(p.phone, reminderMessage({
+                    party: p.name, duePaise: f.due, bills: 0, oldest: null, upiId: business.upi_id,
+                    business: { name: business.name, phone: business.phone ?? null },
+                  }));
+                  return (
+                    <div key={f.party_id} className="row">
+                      <Link href={`/parties/${f.party_id}`} className="min-w-0 flex-1">
+                        <span className="block truncate font-semibold">{p.name}</span>
+                        <span className="block truncate text-sm text-muted-foreground">
+                          {f.paidBefore ? t('No payment for {days} days (last on {date})', { days: f.days, date: formatDate(f.since) }) : t('Never paid. First bill {days} days ago ({date})', { days: f.days, date: formatDate(f.since) })}
+                        </span>
+                      </Link>
+                      <span className="num font-semibold whitespace-nowrap text-receive">{formatINR(f.due)}</span>
+                      {wa ? (
+                        <a href={wa} target="_blank" rel="noopener" aria-label={`Send WhatsApp reminder to ${p.name}`}
+                          className="grid size-9 shrink-0 place-items-center rounded-full text-[#25D366] hover:bg-[#25D366]/15"><MessageCircle className="size-5" /></a>
+                      ) : <Link href={`/parties/${f.party_id}`} className="shrink-0 text-xs text-muted-foreground underline">{t('Add mobile')}</Link>}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        </div>
+      </section>
+
+      {/* 3. Money */}
       <section className="space-y-3">
         <SectionTitle title={t('Your money')} sub={t('This month, and what is still open')} />
         <KpiStrip items={[
@@ -177,42 +256,6 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           { label: t('To receive'), value: formatINR(Number(money.to_receive_paise)), help: split('to_receive_paise'), href: '/reminders' },
           { label: t('To pay'), value: formatINR(Number(money.to_pay_paise)), help: split('to_pay_paise'), tone: 'loss', href: '/parties?kind=supplier' },
         ]} />
-        {chase.length > 0 && (
-          <section className="card space-y-3 border-warn/40">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h2 className="flex items-center gap-2 font-semibold"><BellRing className="size-4 text-warn" aria-hidden />{t('Follow up: no payment for 15 days or more')}</h2>
-                <p className="text-sm text-muted-foreground">{t('{n} parties owe {amount} and have not paid lately.', { n: chase.length, amount: formatINR(chase.reduce((sum, f) => sum + f.due, 0)) })}</p>
-              </div>
-              <Link href="/reminders" className="btn">{t('See all')}</Link>
-            </div>
-            <div className="rows">
-              {chase.slice(0, 6).map((f) => {
-                const p = partyById.get(f.party_id)!;
-                const wa = waLink(p.phone, reminderMessage({
-                  party: p.name, duePaise: f.due, bills: 0, oldest: null, upiId: business.upi_id,
-                  business: { name: business.name, phone: business.phone ?? null },
-                }));
-                return (
-                  <div key={f.party_id} className="row">
-                    <Link href={`/parties/${f.party_id}`} className="min-w-0 flex-1">
-                      <span className="block truncate font-semibold">{p.name}</span>
-                      <span className="text-sm text-muted-foreground">
-                        {f.paidBefore ? t('No payment for {days} days (last on {date})', { days: f.days, date: formatDate(f.since) }) : t('Never paid. First bill {days} days ago ({date})', { days: f.days, date: formatDate(f.since) })}
-                      </span>
-                    </Link>
-                    <span className={`chip ${f.days > 60 ? 'bg-pay-soft text-pay' : f.days > 30 ? 'bg-warn-soft text-warn' : 'bg-hover-2 text-muted-foreground'}`}>{t('{n} days', { n: f.days })}</span>
-                    <span className="num font-semibold whitespace-nowrap text-receive">{formatINR(f.due)}</span>
-                    {wa ? (
-                      <a href={wa} target="_blank" rel="noopener" aria-label={`Send WhatsApp reminder to ${p.name}`}
-                        className="grid size-9 shrink-0 place-items-center rounded-full text-[#25D366] hover:bg-[#25D366]/15"><MessageCircle className="size-5" /></a>
-                    ) : <Link href={`/parties/${f.party_id}`} className="shrink-0 text-xs text-muted-foreground underline">{t('Add mobile')}</Link>}
-                  </div>
-                );
-              })}
-            </div>
-          </section>
-        )}
         <section className="card space-y-3">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="font-semibold">{t('Money this month')}</h2>
@@ -252,7 +295,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         </div>
       </section>
 
-      {/* 3. Parties and stock */}
+      {/* 4. Parties and stock */}
       <section className="grid gap-4 lg:grid-cols-2">
         <div className="flex flex-col gap-3">
           <SectionTitle title={t('Who owes you most')} sub={t('Open balances, largest first')} />
@@ -274,7 +317,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         </div>
       </section>
 
-      {/* 4. Recent invoices */}
+      {/* 5. Recent invoices */}
       <section className="space-y-3">
         <SectionTitle title={t('Recent invoices')} sub={t('The latest bills you made')} action={<Link href="/invoices" className="text-xs font-semibold text-gold hover:underline">{t('View all')}</Link>} />
         <div className="overflow-hidden rounded-[20px] border bg-card">
@@ -306,6 +349,15 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         </div>
       </section>
     </div>
+  );
+}
+
+/** Empty state for a reminder card: a calm tick instead of hiding the card. */
+function AllClear({ text }: { text: string }) {
+  return (
+    <p className="flex items-center gap-2 rounded-xl bg-receive-soft/50 px-3 py-3 text-sm font-medium text-receive">
+      <CircleCheck className="size-4 shrink-0" aria-hidden />{text}
+    </p>
   );
 }
 

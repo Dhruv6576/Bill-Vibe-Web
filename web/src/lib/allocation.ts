@@ -83,3 +83,19 @@ export function oldestUnpaid(rows: (LedgerLite & { party_id: string })[]): Map<s
   }
   return out;
 }
+
+export type Overdue = { id: string; party_id: string; doc_no: string; due_date: string; due: number; days: number };
+
+/** Bills past their payment due date with money still unpaid, longest late first. */
+export function overdueBills(
+  bills: { id: string; party_id: string; doc_no: string; due_date: string | null }[],
+  alloc: Map<string, InvoiceStatus>, today: string,
+): Overdue[] {
+  const out: Overdue[] = [];
+  for (const b of bills) {
+    const due = alloc.get(b.id)?.due ?? 0;
+    if (!b.due_date || b.due_date >= today || due <= 0) continue;
+    out.push({ id: b.id, party_id: b.party_id, doc_no: b.doc_no, due_date: b.due_date, due, days: Math.round((Date.parse(today) - Date.parse(b.due_date)) / 86_400_000) });
+  }
+  return out.sort((a, b) => b.days - a.days || b.due - a.due);
+}

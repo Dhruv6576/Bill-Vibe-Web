@@ -242,3 +242,23 @@ describe('app payload builder against the real database', () => {
     expect(await stock(itemB)).toBe(500);
   });
 });
+
+describe('invoice payment due date', () => {
+  const due = async (id: string) => (await ownerQuery<{ d: string | null }>(db, 'select due_date::text d from invoice where id = $1', [id]))[0].d;
+  test('saved, changed on edit, and cleared', async () => {
+    const id = randomUUID();
+    const ls = lines([itemA, 1]);
+    const save = (d: string | null) => ownerQuery(db, 'select * from save_invoice($1, $2, $3)', [id, { ...header(ls), due_date: d }, JSON.stringify(ls)]);
+    await save('2026-12-30');
+    expect(await due(id)).toBe('2026-12-30');
+    await save('2027-01-15');
+    expect(await due(id)).toBe('2027-01-15');
+    await save(null);
+    expect(await due(id)).toBeNull();
+  });
+  test('cannot be before the bill date', async () => {
+    const ls = lines([itemA, 1]);
+    await expect(ownerQuery(db, 'select * from save_invoice($1, $2, $3)', [randomUUID(), { ...header(ls), due_date: '2026-11-01' }, JSON.stringify(ls)]))
+      .rejects.toThrow(/invoice_due_after_date/);
+  });
+});

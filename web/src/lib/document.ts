@@ -36,10 +36,13 @@ export const docInputSchema = z.object({
   show_amounts: z.boolean().default(true),
   /** false = leave the bank details and UPI QR code off the invoice. */
   show_bank: z.boolean().default(true),
+  /** Invoices only: the day the money should be in. Empty = no due date. */
+  due_date: isoDate.nullish().or(z.literal('')).transform((v) => v || null),
   /** Purchases only: the day each parcel on the way should arrive, one per parcel. */
   arrivals: z.array(isoDate).max(50, 'At most 50 parcels').default([]),
   parcels: z.array(z.array(z.object({ line: z.number().int().min(1), qty: z.number().positive() }))).nullish().transform((v) => (v?.length ? v : null)),
-}).refine((d) => !d.parcels || !parcelProblem(d.lines.map((l) => l.qty), d.parcels), {
+}).refine((d) => !d.due_date || d.due_date >= d.date, { error: 'Payment due date cannot be before the bill date', path: ['due_date'] })
+  .refine((d) => !d.parcels || !parcelProblem(d.lines.map((l) => l.qty), d.parcels), {
   error: (iss) => { const d = iss.input as DocInputRaw; return `Parcels: ${parcelProblem(d.lines.map((l) => Number(l.qty)), d.parcels!)}`; },
 });
 type DocInputRaw = { lines: { qty: unknown }[]; parcels: { line: number; qty: number }[][] };
@@ -77,6 +80,7 @@ export function buildDocPayload(input: DocInput, businessStateCode: string, noGs
     show_amounts: input.show_amounts,
     show_bank: input.show_bank,
     parcels: input.parcels,
+    due_date: input.due_date,
   };
   const lines = input.lines.map((l, i) => ({
     item_id: l.item_id,

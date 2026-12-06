@@ -2,13 +2,19 @@
 
 import { startAuthentication } from '@simplewebauthn/browser';
 import { Fingerprint, LoaderCircle } from 'lucide-react';
-import { useActionState, useCallback, useEffect, useRef, useState } from 'react';
-import { dropStashedPin, rememberFingerprint, stashPin } from '@/lib/deviceLock';
+import { useActionState, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { dropStashedPin, offlineFingerprints, rememberFingerprint, stashPin } from '@/lib/deviceLock';
 import { lockedLogout, unlockWithPassword, unlockWithPin } from './actions';
 import { fingerprintUnlockOptions, unlockWithFingerprint } from './fingerprint';
 import { useT } from '@/components/I18n';
 
-export function LockForm({ next, mode, fingerprint = false }: { next: string; mode: 'pin' | 'password'; fingerprint?: boolean }) {
+const noop = () => () => {};
+
+export function LockForm({ next, mode, fingerprint: anyPhone = false }: { next: string; mode: 'pin' | 'password'; fingerprint?: boolean }) {
+  // Fingerprint only on a device where it was turned on (kept in this browser). A laptop without it
+  // never gets the fingerprint prompt: just the PIN or password.
+  const mine = useSyncExternalStore(noop, () => offlineFingerprints().map((k) => k.id).join(','), () => '');
+  const fingerprint = anyPhone && mine !== '';
   const t = useT();
   const [error, action, pending] = useActionState(mode === 'pin' ? unlockWithPin : unlockWithPassword, null);
   const [pin, setPin] = useState('');
@@ -41,7 +47,8 @@ export function LockForm({ next, mode, fingerprint = false }: { next: string; mo
     const o = await fingerprintUnlockOptions().catch(() => null);
     if (!o?.ok) { setFpError(o?.error ?? t('Cannot reach the server. Check the internet and try again.')); setFpBusy(false); return; }
     try {
-      const resp = await startAuthentication({ optionsJSON: o.data });
+      const ids = mine.split(',');
+      const resp = await startAuthentication({ optionsJSON: { ...o.data, allowCredentials: o.data.allowCredentials?.filter((c) => ids.includes(c.id)) } });
       rememberFingerprint({ id: resp.id });
       const r = await unlockWithFingerprint(resp, next);
       // Full page load, like the PIN: the app opens fresh.
@@ -52,7 +59,7 @@ export function LockForm({ next, mode, fingerprint = false }: { next: string; mo
     }
     setFpBusy(false);
     box.current?.focus();
-  }, [next, t]);
+  }, [next, t, mine]);
   useEffect(() => {
     if (!fingerprint || mode !== 'pin') return;
     const id = setTimeout(tryFingerprint, 0);

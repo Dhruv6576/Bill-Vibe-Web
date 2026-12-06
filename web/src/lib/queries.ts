@@ -95,6 +95,8 @@ export type DocRow = {
   freight_paise: number; packing_paise: number; bill_discount_paise: number; taxable_paise: number;
   cgst_paise: number; sgst_paise: number; igst_paise: number; round_off_paise: number; total_paise: number; notes: string | null;
   show_amounts?: boolean; show_bank?: boolean; parcels?: Parcels | null;
+  /** Invoices only: the day the money should be in. */
+  due_date?: string | null;
   /** Purchases only: parcels on the way and when each should arrive. */
   incoming?: Incoming[];
   party: Party; lines: DocLineRow[];

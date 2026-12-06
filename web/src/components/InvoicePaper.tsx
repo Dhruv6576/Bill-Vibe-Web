@@ -67,7 +67,7 @@ export function InvoicePaper({ doc, business: b, logoUrl, signatureUrl, upiQr, d
               <div className="text-[15px] font-bold">{doc.party.name}</div>
               {doc.party.address && <div>{doc.party.address}</div>}
               <div>{stateName(doc.party.state_code)} ({doc.party.state_code})</div>
-              <div className="font-semibold">{doc.party.gstin ? `GSTIN ${doc.party.gstin}` : 'Unregistered (no GSTIN)'}</div>
+              {gst && <div className="font-semibold">{doc.party.gstin ? `GSTIN ${doc.party.gstin}` : 'Unregistered (no GSTIN)'}</div>}
               {doc.party.phone && <div className="text-[#6b645a]">Phone {doc.party.phone}</div>}
             </>
           ) : <div className="text-[#9a9387] italic">Choose a customer</div>}
@@ -75,6 +75,7 @@ export function InvoicePaper({ doc, business: b, logoUrl, signatureUrl, upiQr, d
         <div className="w-[270px] border-l-[3px] border-[#b8862b] pl-3">
           <Field label="Invoice no." value={doc.doc_no || (draft ? 'Given on save' : '')} strong />
           <Field label="Date" value={pdfDate(doc.date)} />
+          {doc.due_date && <Field label="Payment due" value={pdfDate(doc.due_date)} />}
           {doc.created_at && <Field label="Time" value={formatTime(doc.created_at)} />}
           <Field label="Place of supply" value={doc.place_of_supply ? `${stateName(doc.place_of_supply)} (${doc.place_of_supply})` : '—'} />
           {gst && money && <Field label="Tax" value={doc.inter_state ? 'IGST' : 'CGST + SGST'} />}

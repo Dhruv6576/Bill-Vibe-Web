@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { allocateAll, allocateParty, autoSplit, type LedgerLite, oldestUnpaid, unpaidByParty } from './allocation';
+import { describe, expect, it, test } from 'vitest';
+import { allocateAll, allocateParty, autoSplit, type LedgerLite, oldestUnpaid, overdueBills, unpaidByParty } from './allocation';
 
 const inv = (id: string, date: string, amt: number): LedgerLite => ({ kind: 'invoice', source_id: id, date, debit_paise: amt, credit_paise: 0, created_at: `${date}T10:00:00Z` });
 const pay = (date: string, amt: number): LedgerLite => ({ kind: 'payment_in', source_id: `p-${date}-${amt}`, date, debit_paise: 0, credit_paise: amt, created_at: `${date}T11:00:00Z` });
@@ -68,4 +68,21 @@ describe('autoSplit', () => {
     expect(m.get('x:1')).toBe('2026-11-01');
     expect(m.get('x:2')).toBe('2026-09-01');
   });
+});
+
+test('overdue: only bills past the due date with money still unpaid, longest late first', () => {
+  const alloc = new Map([
+    ['a', { paid: 0, due: 500, status: 'unpaid' as const }],
+    ['b', { paid: 100, due: 900, status: 'partial' as const }],
+    ['c', { paid: 1000, due: 0, status: 'paid' as const }],
+    ['d', { paid: 0, due: 300, status: 'unpaid' as const }],
+  ]);
+  const bills = [
+    { id: 'a', party_id: 'p', doc_no: 'A', due_date: '2026-12-01' },
+    { id: 'b', party_id: 'q', doc_no: 'B', due_date: '2026-11-20' },
+    { id: 'c', party_id: 'p', doc_no: 'C', due_date: '2026-11-01' }, // paid
+    { id: 'd', party_id: 'p', doc_no: 'D', due_date: '2026-12-06' }, // due today: not late yet
+    { id: 'e', party_id: 'p', doc_no: 'E', due_date: null },
+  ];
+  expect(overdueBills(bills, alloc, '2026-12-06').map((o) => [o.doc_no, o.due, o.days])).toEqual([['B', 900, 16], ['A', 500, 5]]);
 });

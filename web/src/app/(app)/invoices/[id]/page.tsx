@@ -8,6 +8,7 @@ import { InvoicePaper } from '@/components/InvoicePaper';
 import { PageHeader } from '@/components/kit';
 import { SharePdfButton } from '@/components/SharePdfButton';
 import { must } from '@/lib/action';
+import { todayIST } from '@/lib/fy';
 import { allocateParty, type LedgerLite } from '@/lib/allocation';
 import { formatINR } from '@/lib/gst';
 import { formatDate, formatDateTime } from '@/lib/month';
@@ -49,14 +50,15 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
   const upiQr = business.upi_id && !cancelled && alloc.due > 0 && doc.show_amounts !== false && doc.show_bank !== false
     ? await QRCode.toDataURL(upiUri({ upiId: business.upi_id, payeeName: business.name, amountPaise: total, note: doc.doc_no }), { margin: 1 })
     : undefined;
-  const pdf = `/api/pdf/invoice/${id}`;
+  // The link changes whenever the invoice changes (edit, cancel, restore), so no old copy of the PDF is ever shown.
+  const pdf = `/api/pdf/invoice/${id}?v=${encodeURIComponent((doc as { updated_at?: string }).updated_at ?? '')}`;
   const message = invoiceMessage({ party: doc.party.name, docNo: doc.doc_no!, date: doc.date, totalPaise: total, duePaise: cancelled ? 0 : alloc.due, business: { name: business.name, phone: business.phone ?? null } });
   const filename = `${doc.doc_no!.replaceAll('/', '-')}.pdf`;
 
   return (
     <div className="space-y-4">
       <PageHeader back={{ href: '/invoices', label: t('Invoices') }} title={<>{t('Invoice')} <span className="font-mono">{doc.doc_no}</span></>}
-        sub={<span className="flex flex-wrap items-center gap-2"><ShopTag shop={business} />{formatDate(doc.date)}{doc.created_at && <span className="text-xs">{t('Made {when}', { when: formatDateTime(doc.created_at) })}</span>}{doc.show_amounts === false && <span className="chip bg-hover-2 text-muted-foreground">{t('Printed without prices')}</span>}{doc.show_bank === false && <span className="chip bg-hover-2 text-muted-foreground">{t('No bank details or QR')}</span>}<span className={`chip ${PILL[status][1]}`}>{t(PILL[status][0])}</span></span>} />
+        sub={<span className="flex flex-wrap items-center gap-2"><ShopTag shop={business} />{formatDate(doc.date)}{doc.created_at && <span className="text-xs">{t('Made {when}', { when: formatDateTime(doc.created_at) })}</span>}{doc.show_amounts === false && <span className="chip bg-hover-2 text-muted-foreground">{t('Printed without prices')}</span>}{doc.show_bank === false && <span className="chip bg-hover-2 text-muted-foreground">{t('No bank details or QR')}</span>}<span className={`chip ${PILL[status][1]}`}>{t(PILL[status][0])}</span>{doc.due_date && !cancelled && alloc.due > 0 && <span className={`chip ${doc.due_date < todayIST() ? 'bg-pay-soft text-pay' : 'bg-hover-2 text-muted-foreground'}`}>{doc.due_date < todayIST() ? t('Overdue since {date}', { date: formatDate(doc.due_date) }) : t('Payment due {date}', { date: formatDate(doc.due_date) })}</span>}</span>} />
 
       <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
         {/* The invoice paper */}
@@ -80,7 +82,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
               </dl>
             )}
             <div className="grid gap-2">
-              <SharePdfButton url={pdf} filename={filename} label={t('Share on WhatsApp')} text={message}
+              <SharePdfButton key={pdf} url={pdf} filename={filename} label={t('Share on WhatsApp')} text={message}
                 wa={waLink(doc.party.phone, message)} />
               <div className="grid grid-cols-2 gap-2">
                 <a href={pdf} download={filename} className="btn"><Download />{t('Download')}</a>

@@ -14,7 +14,7 @@ import { getT } from '@/lib/i18n/server';
 import { k } from '@/lib/i18n';
 
 type Search = Promise<{ month?: string; q?: string; status?: string; sort?: string; dir?: string; shop?: string }>;
-type Row = { id: string; shop_id: number; created_at: string; doc_no: string; date: string; total_paise: number; status: string; party_id: string; party: { name: string; gstin: string | null; phone: string | null } };
+type Row = { id: string; shop_id: number; created_at: string; updated_at: string; doc_no: string; date: string; total_paise: number; status: string; party_id: string; party: { name: string; gstin: string | null; phone: string | null } };
 type Tab = 'all' | 'unpaid' | 'partial' | 'paid' | 'cancelled';
 
 const PILL: Record<string, string> = {
@@ -37,7 +37,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Sea
   const shopById = new Map(shops.map((s) => [s.id, s]));
 
   const supabase = await createServerSupabase();
-  let query = supabase.from('invoice').select('id, shop_id, created_at, doc_no, date, total_paise, status, party_id, party:party_id!inner(name, gstin, phone)');
+  let query = supabase.from('invoice').select('id, shop_id, created_at, updated_at, doc_no, date, total_paise, status, party_id, party:party_id!inner(name, gstin, phone)');
   if (shop) query = query.eq('shop_id', shop);
   if (!all) { const { from, to } = monthRange(month); query = query.gte('date', from).lt('date', to); }
   const rows = must(await query.order('date', { ascending: false }).order('seq', { ascending: false })) as unknown as Row[];
@@ -136,7 +136,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Sea
                     </td>
                     <td className="max-w-[260px]">
                       <Link href={`/parties/${r.party_id}`} className="block truncate font-medium hover:text-gold">{r.party.name}</Link>
-                      <div className="truncate text-xs text-muted-foreground">{r.party.gstin ?? r.party.phone ?? t('No GSTIN')}</div>
+                      <div className="truncate text-xs text-muted-foreground">{shopById.get(r.shop_id)?.gst_registered === false ? (r.party.phone ?? '') : (r.party.gstin ?? r.party.phone ?? t('No GSTIN'))}</div>
                     </td>
                     <td className={`num text-right font-semibold ${st === 'cancelled' ? 'text-muted-foreground line-through' : ''}`}>{formatINR(Number(r.total_paise))}</td>
                     <td className={`num text-right text-sm ${due > 0 ? 'font-semibold text-pay' : 'text-muted-foreground'}`}>{st === 'cancelled' ? '—' : formatINR(due)}</td>
@@ -147,7 +147,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Sea
                           <Link href={`/payments?new=1&party=${r.party_id}&direction=in&invoice=${r.id}&shop=${r.shop_id}`} title={t('Receive payment')} aria-label={`Receive payment for ${r.doc_no}`}
                             className="grid size-8 place-items-center rounded-full text-receive hover:bg-receive-soft"><ArrowDownLeft className="size-4" /></Link>
                         )}
-                        <a href={`/api/pdf/invoice/${r.id}`} target="_blank" rel="noopener" title={t('Open PDF')} aria-label={`Open PDF of ${r.doc_no}`}
+                        <a href={`/api/pdf/invoice/${r.id}?v=${encodeURIComponent(r.updated_at)}`} target="_blank" rel="noopener" title={t('Open PDF')} aria-label={`Open PDF of ${r.doc_no}`}
                           className="grid size-8 place-items-center rounded-full text-muted-foreground hover:bg-hover-2 hover:text-foreground"><FileText className="size-4" /></a>
                         <Link href={`/invoices/${r.id}`} title={t('View')} aria-label={`View ${r.doc_no}`}
                           className="grid size-8 place-items-center rounded-full text-muted-foreground hover:bg-hover-2 hover:text-foreground"><Eye className="size-4" /></Link>
