@@ -7,6 +7,10 @@ const nextConfig: NextConfig = {
   // (30 s when only partly loaded). Every save calls revalidatePath, which clears this cache, so after a change
   // the next page is always fresh. Data changed on another phone can show up to a minute late.
   experimental: { staleTimes: { dynamic: 30, static: 60 } },
+  // Offline helper: always fetch the newest version of it.
+  async headers() {
+    return [{ source: '/sw.js', headers: [{ key: 'Cache-Control', value: 'no-cache, no-store, must-revalidate' }] }];
+  },
   turbopack: {
     // Pin root to web/: the old Vite app at repo root has its own lockfile and postcss.config.js.
     root: __dirname,

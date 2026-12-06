@@ -20,7 +20,7 @@ export function ActionButton({ action, id, label, confirm, danger, quiet, icon }
 
   return (
     <>
-      <button type="button" className={`btn ${quiet ? `btn-quiet ${danger ? 'text-pay hover:bg-pay/10' : ''}` : danger ? 'border-pay/40 text-pay hover:bg-pay/10' : ''}`}
+      <button type="button" className={`btn needs-net ${quiet ? `btn-quiet ${danger ? 'text-pay hover:bg-pay/10' : ''}` : danger ? 'border-pay/40 text-pay hover:bg-pay/10' : ''}`}
         disabled={busy} onClick={() => (confirm ? setAsking(true) : go())}>
         {icon}{busy && !asking ? t('Working…') : label}
       </button>

@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { OutboxList } from '@/components/Offline';
 import { ActionButton } from '@/components/ActionButton';
 import { ExpenseForm } from '@/components/MoneyForms';
 import { Empty, Meta, MonthNav, PageHeader } from '@/components/kit';
@@ -79,6 +80,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
         )}
       </div>
 
+      <OutboxList kind="expense" />
       {rows.length === 0 ? <Empty>{t('No expenses in this month.')}</Empty> : (
         <div className="rows">
           {rows.map((r) => (

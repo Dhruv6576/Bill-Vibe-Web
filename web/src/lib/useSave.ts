@@ -24,7 +24,9 @@ export function useSave<A, T>(action: (a: A) => Promise<SaveResult<T>>) {
           setState(out.ok ? 'saved' : 'error');
           if (!out.ok) setError(out.error);
           // Pop-up notice as well as the inline status, so the result is seen even after scrolling.
-          if (out.ok) toast.success('Saved'); else toast.error(`Not saved: ${out.error}`);
+          const queued = out.ok && !!(out.data as { queued?: boolean } | null)?.queued;
+          if (queued) toast.success('Saved on this phone. It uploads by itself when the internet is back.');
+          else if (out.ok) toast.success('Saved'); else toast.error(`Not saved: ${out.error}`);
           return out;
         })
         .finally(() => { inFlight.current = null; });

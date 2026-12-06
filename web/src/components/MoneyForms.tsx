@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { toast } from 'sonner';
 import { PhotoPicker, uploadProofs } from '@/components/ProofButton';
@@ -16,6 +16,7 @@ import { todayIST } from '@/lib/fy';
 import { formatINR, groupINR, moneyTyping, rupeesToPaise } from '@/lib/gst';
 import type { Business, Party } from '@/lib/types';
 import { useSave } from '@/lib/useSave';
+import { offlineFirst } from '@/lib/outbox';
 
 const MODES = [['cash', k('Cash')], ['upi', 'UPI'], ['bank', k('Bank transfer')], ['cheque', k('Cheque')]] as const;
 
@@ -65,8 +66,13 @@ export function PaymentForm({ parties, defaults, shops, dues }: {
 }) {
   const router = useRouter();
   const t = useT();
-  const save = useSave(savePayment);
-  const [ids] = useState(() => [crypto.randomUUID(), crypto.randomUUID()]); // same ids on retry = no duplicate payment
+  // With no internet the payment is kept on the phone and uploads later (src/lib/outbox.ts).
+  const offline = useMemo(() => offlineFirst('payment', savePayment, (i) => ({
+    title: `${i.direction === 'out' ? '−' : '+'} ${parties.find((p) => p.id === i.party_id)?.name ?? ''}`,
+    amount: toPaise(i.amount_1) + toPaise(i.amount_2),
+  })), [parties]);
+  const save = useSave(offline);
+  const [ids, setIds] = useState(() => [crypto.randomUUID(), crypto.randomUUID()]); // same ids on retry = no duplicate payment
   const [partyId, setPartyId] = useState(defaults.party ?? '');
   const [direction, setDirection] = useState<'in' | 'out'>(defaults.direction === 'out' ? 'out' : 'in');
   const [amounts, setAmounts] = useState<Record<number, string>>({});
@@ -85,11 +91,18 @@ export function PaymentForm({ parties, defaults, shops, dues }: {
   const sum = shown.reduce((acc, s) => acc + toPaise(amounts[s.id] ?? ''), 0);
   return (
     <form
+      data-offline-ok
       className="card grid gap-4 sm:grid-cols-3"
       onSubmit={async (e) => {
         e.preventDefault();
-        const r = await save.run({ ...formObject(e.currentTarget), id: ids[0], id2: ids[1], amount_1: amounts[1] ?? '', amount_2: amounts[2] ?? '' });
+        const form = e.currentTarget;
+        const r = await save.run({ ...formObject(form), id: ids[0], id2: ids[1], amount_1: amounts[1] ?? '', amount_2: amounts[2] ?? '' });
         if (!r.ok) return;
+        if (r.data.queued) {
+          if (photos.length) toast.warning(t('Photos need internet. Add them from the 📎 after it uploads.'));
+          form.reset(); setPartyId(''); setAmounts({}); setPhotos([]); setIds([crypto.randomUUID(), crypto.randomUUID()]);
+          return;
+        }
         if (photos.length) {
           // The payment is saved; a failed photo only needs re-adding from the 📎 on the payment.
           setUploading(true);
@@ -220,10 +233,12 @@ export function TransferForm({ parties, defaults, shops }: { parties: Party[]; d
 
 export function ExpenseForm({ categories, shops }: { categories: string[]; shops: Shop[] }) {
   const t = useT();
-  const save = useSave(saveExpense);
+  const offline = useMemo(() => offlineFirst('expense', saveExpense, (i) => ({ title: i.category, amount: toPaise(i.amount) })), []);
+  const save = useSave(offline);
   const [id, setId] = useState(() => crypto.randomUUID()); // new id only after a successful save
   return (
     <form
+      data-offline-ok
       className="card grid gap-4 sm:grid-cols-3"
       onSubmit={async (e) => {
         e.preventDefault();
@@ -256,7 +271,11 @@ export type SaleItem = { id: string; name: string; unit: string; sale_rate_paise
 
 export function CashSaleForm({ shops, items = [] }: { shops: Shop[]; items?: SaleItem[] }) {
   const t = useT();
-  const save = useSave(saveCashSale);
+  const offline = useMemo(() => offlineFirst('cash_sale', saveCashSale, (i) => {
+    const it = items.find((x) => x.id === i.item_id);
+    return { title: it ? `${it.name} × ${i.qty} ${it.unit}` : i.note || 'Cash sale', amount: toPaise(i.amount) };
+  }), [items]);
+  const save = useSave(offline);
   const [id, setId] = useState(() => crypto.randomUUID()); // new id only after a successful save
   const [photos, setPhotos] = useState<File[]>([]);
   const [uploading, setUploading] = useState(false);
@@ -272,13 +291,15 @@ export function CashSaleForm({ shops, items = [] }: { shops: Shop[]; items?: Sal
   };
   return (
     <form
+      data-offline-ok
       className="card grid gap-4 sm:grid-cols-3"
       onSubmit={async (e) => {
         e.preventDefault();
         const form = e.currentTarget;
         const r = await save.run({ ...formObject(form), id, item_id: itemId, qty: itemId ? qty : '', amount });
         if (!r.ok) return;
-        if (photos.length) {
+        if (photos.length && r.data.queued) toast.warning(t('Photos need internet. Add them from the 📎 after it uploads.'));
+        else if (photos.length) {
           setUploading(true);
           const err = await uploadProofs('cash_sale', r.data.id, photos);
           setUploading(false);

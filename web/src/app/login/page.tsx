@@ -3,7 +3,7 @@
 import { LoaderCircle } from 'lucide-react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { Suspense, useActionState } from 'react';
+import { Suspense, useActionState, useEffect } from 'react';
 import { AppLogo } from '@/components/Brand';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -19,6 +19,8 @@ export default function LoginPage() {
 function Login() {
   const t = useT();
   const [error, action, pending] = useActionState(signIn, null);
+  // Logged out: drop the page copies kept on this phone for offline use (entries waiting to upload stay).
+  useEffect(() => { globalThis.caches?.delete('munim-pages-v1').catch(() => {}); }, []);
   const reason = useSearchParams().get('reason');
   const notice = reason === 'pin' ? t('Too many wrong PINs. Log in with your password.')
     : reason === 'link' ? t('That reset link has expired or was already used. Ask for a new one.') : null;

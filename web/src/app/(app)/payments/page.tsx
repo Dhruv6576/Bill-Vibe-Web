@@ -1,5 +1,6 @@
 import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, CircleCheck, MessageCircle, Plus } from 'lucide-react';
 import Link from 'next/link';
+import { OutboxList } from '@/components/Offline';
 import { ActionButton } from '@/components/ActionButton';
 import { PaymentForm, TransferForm } from '@/components/MoneyForms';
 import { Empty, Meta, MonthNav, PageHeader } from '@/components/kit';
@@ -136,6 +137,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
         </div>
       </div>
 
+      <OutboxList kind="payment" />
       {list.length === 0 ? <Empty>{t('No payments in this month.')}</Empty> : (
         <div className="rows">
           {list.map((r) => {

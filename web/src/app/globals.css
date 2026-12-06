@@ -223,6 +223,8 @@
   .row { @apply flex min-h-12 items-center gap-2.5 px-3 py-2 transition-colors sm:min-h-14 sm:gap-3 sm:px-5 sm:py-3; }
   a.row:hover { @apply bg-hover; }
   /* Buttons of a list row: own line under the text on phones, inline on wider screens. */
+  /* No internet: save buttons that need the server switch off (forms marked data-offline-ok still save, on the phone). */
+  [data-offline] form:not([data-offline-ok]) button:not([type="button"]), [data-offline] .needs-net { @apply pointer-events-none opacity-40; }
   .row-actions { @apply -mt-1 flex w-full items-center justify-end gap-1 sm:mt-0 sm:w-auto; }
 
   .table { @apply w-full border-collapse text-left text-sm; }

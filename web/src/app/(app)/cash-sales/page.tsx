@@ -1,4 +1,5 @@
 import { ActionButton } from '@/components/ActionButton';
+import { OutboxList } from '@/components/Offline';
 import { CashSaleForm, type SaleItem } from '@/components/MoneyForms';
 import { Empty, Meta, MonthNav, PageHeader } from '@/components/kit';
 import { ProofButton } from '@/components/ProofButton';
@@ -60,6 +61,7 @@ export default async function CashSalesPage({ searchParams }: { searchParams: Pr
         )}
       </div>
 
+      <OutboxList kind="cash_sale" />
       {rows.length === 0 ? <Empty>{t('No cash sales in this month.')}</Empty> : (
         <div className="rows">
           {rows.map((r) => (
