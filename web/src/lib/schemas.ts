@@ -173,7 +173,13 @@ export const expenseSchema = z
 
 /** Money from a one-time customer who is not a party. */
 export const cashSaleSchema = z
-  .object({ id: uuid, date: isoDate, amount, mode, note: optText, shop_id: shopId })
+  .object({
+    id: uuid, date: isoDate, amount, mode, note: optText, shop_id: shopId,
+    /** Optional: what was sold, and how many. */
+    item_id: z.string().optional().transform((v) => v || null).pipe(z.uuid().nullable()),
+    qty: z.string().optional().transform((v) => (v?.trim() ? Number(v) : null)).refine((v) => v === null || (Number.isFinite(v) && v > 0), 'Quantity must be more than 0'),
+  })
+  .refine((c) => (c.item_id === null) === (c.qty === null), { message: 'Enter how many were sold', path: ['qty'] })
   .transform(({ amount, ...e }) => ({ ...e, amount_paise: amount }));
 
 // ---------- workers ----------
@@ -217,5 +223,7 @@ export const workerPaymentSchema = z
     amount,
     mode,
     note: optText,
+    /** Which shop's money paid him (H&D unless chosen). */
+    shop_id: z.coerce.number().int().refine((n) => n === 1 || n === 2, 'Choose a shop').default(2),
   })
   .transform(({ amount, ...p }) => ({ ...p, amount_paise: amount }));

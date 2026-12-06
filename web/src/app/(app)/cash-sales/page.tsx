@@ -1,5 +1,5 @@
 import { ActionButton } from '@/components/ActionButton';
-import { CashSaleForm } from '@/components/MoneyForms';
+import { CashSaleForm, type SaleItem } from '@/components/MoneyForms';
 import { Empty, Meta, MonthNav, PageHeader } from '@/components/kit';
 import { ProofButton } from '@/components/ProofButton';
 import { safeShop, ShopTag } from '@/components/Shop';
@@ -13,7 +13,7 @@ import { getShops, proofCounts } from '@/lib/queries';
 import { createServerSupabase } from '@/lib/supabase/server';
 import { deleteCashSale } from '../payments/actions';
 
-type Row = { id: string; shop_id: number; created_at: string; date: string; amount_paise: number; mode: string; note: string | null };
+type Row = { id: string; shop_id: number; created_at: string; date: string; amount_paise: number; mode: string; note: string | null; qty: number | null; item: { name: string; unit: string } | null };
 const MODE: Record<string, string> = { cash: 'Cash', upi: 'UPI', bank: 'Bank transfer', cheque: 'Cheque' };
 
 // Money from one-time customers who are not parties. Only money: stock does not change.
@@ -24,11 +24,12 @@ export default async function CashSalesPage({ searchParams }: { searchParams: Pr
   const { from, to } = monthRange(month);
   const shop = safeShop(params.shop);
   const supabase = await createServerSupabase();
-  let query = supabase.from('cash_sale').select('id, shop_id, created_at, date, amount_paise, mode, note').is('deleted_at', null).gte('date', from).lt('date', to);
+  let query = supabase.from('cash_sale').select('id, shop_id, created_at, date, amount_paise, mode, note, qty, item:item_id(name, unit)').is('deleted_at', null).gte('date', from).lt('date', to);
   if (shop) query = query.eq('shop_id', shop);
-  const [rows, shops] = await Promise.all([
-    query.order('date', { ascending: false }).order('created_at', { ascending: false }).then((r) => must(r) as Row[]),
+  const [rows, shops, items] = await Promise.all([
+    query.order('date', { ascending: false }).order('created_at', { ascending: false }).then((r) => must(r) as unknown as Row[]),
     getShops(),
+    supabase.from('item').select('id, name, unit, sale_rate_paise').is('deleted_at', null).eq('kind', 'product').order('name').then((r) => must(r) as SaleItem[]),
   ]);
   const proofs = await proofCounts('cash_sale', rows.map((r) => r.id));
   const shopById = new Map(shops.map((s) => [s.id, s]));
@@ -41,7 +42,7 @@ export default async function CashSalesPage({ searchParams }: { searchParams: Pr
 
       <section className="space-y-3">
         <h2 className="section-title">{t('Add a cash sale')}</h2>
-        <CashSaleForm shops={shops} />
+        <CashSaleForm shops={shops} items={items} />
       </section>
 
       <ShopFilter shops={shops} current={shop} href={(s) => `/cash-sales?month=${month}${s ? `&shop=${s}` : ''}`} />
@@ -64,7 +65,8 @@ export default async function CashSalesPage({ searchParams }: { searchParams: Pr
           {rows.map((r) => (
             <div key={r.id} className="row flex-wrap">
               <span className="min-w-0 flex-1">
-                <span className="block truncate font-semibold">{r.note || t('Cash sale')}</span>
+                <span className="block truncate font-semibold">{r.item ? `${r.item.name} × ${Number(r.qty)} ${r.item.unit}` : r.note || t('Cash sale')}</span>
+                {r.item && r.note && <span className="block truncate text-sm text-muted-foreground">{r.note}</span>}
                 <Meta><ShopTag shop={shopById.get(r.shop_id)} /><span>{formatDate(r.date)}</span><span className="whitespace-nowrap">{formatTime(r.created_at)}</span><span>{t(MODE[r.mode] ?? r.mode)}</span></Meta>
               </span>
               <span className="num font-semibold whitespace-nowrap text-receive">{formatINR(Number(r.amount_paise))}</span>

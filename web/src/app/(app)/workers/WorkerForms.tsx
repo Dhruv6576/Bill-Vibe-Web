@@ -6,6 +6,7 @@ import { formObject, TextField } from '@/components/fields';
 import { SaveStatus } from '@/components/SaveStatus';
 import { todayIST } from '@/lib/fy';
 import { formatINR, groupINR, moneyTyping } from '@/lib/gst';
+import type { Business } from '@/lib/types';
 import { DAY_LABEL, type DayKind, type DayRow, type DayStatus, type Worker } from '@/lib/salary';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useSave } from '@/lib/useSave';
@@ -13,6 +14,7 @@ import { markWorkerLeft, removeWorker, saveWorker, saveWorkerPayment, setWorkerD
 import { formatDate as formatDateLong } from '@/lib/month';
 import { k } from '@/lib/i18n';
 import { useT } from '@/components/I18n';
+import { ShopSelect } from '@/components/MoneyForms';
 
 const WEEKDAYS = [k('Sunday'), k('Monday'), k('Tuesday'), k('Wednesday'), k('Thursday'), k('Friday'), k('Saturday')];
 const rupeeText = (p?: number) => (p ? groupINR(String(p / 100)) : '');
@@ -64,7 +66,7 @@ const CHOICES: [DayKind, string][] = [
 ];
 
 /** Advance (upaad) or salary payment against a month. */
-export function WorkerPaymentForm({ workerId, month, toPay }: { workerId: string; month: string; toPay: number }) {
+export function WorkerPaymentForm({ workerId, month, toPay, shops }: { workerId: string; month: string; toPay: number; shops: Pick<Business, 'id' | 'name' | 'short_name'>[] }) {
   const t = useT();
   const save = useSave(saveWorkerPayment);
   const [id, setId] = useState(() => crypto.randomUUID());
@@ -101,6 +103,7 @@ export function WorkerPaymentForm({ workerId, month, toPay }: { workerId: string
         </select>
       </label>
       <div className="sm:col-span-2"><TextField label={t('Note')} name="note" placeholder={t('Optional')} /></div>
+      <div className="sm:col-span-3"><ShopSelect shops={shops} defaultShop={2} /></div>
       <div className="flex flex-wrap items-center gap-3 sm:col-span-3">
         <button className="btn btn-gold font-semibold" disabled={save.state === 'saving'}>{t('Save')} {kind === 'advance' ? 'advance' : 'salary payment'}</button>
         <SaveStatus state={save.state} error={save.error} onRetry={save.retry} />

@@ -37,8 +37,8 @@ const PICKED: Record<number, string> = {
   2: 'has-checked:bg-sky-500/15 has-checked:text-sky-700 dark:has-checked:text-sky-300',
 };
 
-/** Shop pills for one-shop entries (expense, party transfer). Sends shop_id. */
-function ShopSelect({ shops, defaultShop = 1 }: { shops: Shop[]; defaultShop?: number }) {
+/** Shop pills for one-shop entries (expense, cash sale, worker pay). Sends shop_id. */
+export function ShopSelect({ shops, defaultShop = 1 }: { shops: Shop[]; defaultShop?: number }) {
   const t = useT();
   return (
     <fieldset>
@@ -241,7 +241,7 @@ export function ExpenseForm({ categories, shops }: { categories: string[]; shops
       <TextField label={t('Date')} name="date" type="date" defaultValue={todayIST()} required />
       <ModeSelect />
       <TextField label={t('Note')} name="note" placeholder={t('Optional')} />
-      <div className="sm:col-span-2"><ShopSelect shops={shops} /></div>
+      <div className="sm:col-span-2"><ShopSelect shops={shops} defaultShop={2} /></div>
       <div className="flex flex-wrap items-center gap-3 sm:col-span-3">
         <button className="btn btn-primary" disabled={save.state === 'saving'}>{t('Save expense')}</button>
         <SaveStatus state={save.state} error={save.error} onRetry={save.retry} />
@@ -251,19 +251,32 @@ export function ExpenseForm({ categories, shops }: { categories: string[]; shops
 }
 
 /** Money from a one-time customer (not a party): amount, how paid, note, shop, optional photo. Stock does not change. */
-export function CashSaleForm({ shops }: { shops: Shop[] }) {
+/** Item for a cash sale: name, unit and normal sale rate. */
+export type SaleItem = { id: string; name: string; unit: string; sale_rate_paise: number };
+
+export function CashSaleForm({ shops, items = [] }: { shops: Shop[]; items?: SaleItem[] }) {
   const t = useT();
   const save = useSave(saveCashSale);
   const [id, setId] = useState(() => crypto.randomUUID()); // new id only after a successful save
   const [photos, setPhotos] = useState<File[]>([]);
   const [uploading, setUploading] = useState(false);
+  // Product, quantity and amount: picking a product and quantity fills the amount at its sale rate (still editable).
+  const [itemId, setItemId] = useState('');
+  const [qty, setQty] = useState('');
+  const [amount, setAmount] = useState('');
+  const item = items.find((i) => i.id === itemId);
+  const fill = (iid: string, q: string) => {
+    const it = items.find((i) => i.id === iid);
+    const n = Number(q);
+    if (it && n > 0 && it.sale_rate_paise) setAmount(groupINR(String(Math.round(n * Number(it.sale_rate_paise)) / 100)));
+  };
   return (
     <form
       className="card grid gap-4 sm:grid-cols-3"
       onSubmit={async (e) => {
         e.preventDefault();
         const form = e.currentTarget;
-        const r = await save.run({ ...formObject(form), id });
+        const r = await save.run({ ...formObject(form), id, item_id: itemId, qty: itemId ? qty : '', amount });
         if (!r.ok) return;
         if (photos.length) {
           setUploading(true);
@@ -271,14 +284,29 @@ export function CashSaleForm({ shops }: { shops: Shop[] }) {
           setUploading(false);
           if (err) toast.error(t('Cash sale saved, but the photo was not: {why}. Add it again from the 📎 on the sale.', { why: err }));
         }
-        form.reset(); setPhotos([]); setId(crypto.randomUUID());
+        form.reset(); setPhotos([]); setItemId(''); setQty(''); setAmount(''); setId(crypto.randomUUID());
       }}
     >
-      <TextField label={t('Amount ₹')} name="amount" inputMode="decimal" onChange={moneyTyping} required autoFocus />
+      <label className="field sm:col-span-2">
+        <span>{t('Product sold (optional)')}</span>
+        <select value={itemId} onChange={(e) => { setItemId(e.target.value); fill(e.target.value, qty || '1'); if (!qty && e.target.value) setQty('1'); }}>
+          <option value="">{t('No product, money only')}</option>
+          {items.map((i) => <option key={i.id} value={i.id}>{i.name}{i.sale_rate_paise ? ` · ${formatINR(Number(i.sale_rate_paise))}` : ''}</option>)}
+        </select>
+      </label>
+      <label className="field">
+        <span>{t('Quantity')}{item ? ` (${item.unit})` : ''}</span>
+        <input inputMode="decimal" value={qty} disabled={!itemId} required={!!itemId} onChange={(e) => { setQty(e.target.value); fill(itemId, e.target.value); }} />
+      </label>
+      <label className="field">
+        <span>{t('Amount ₹')}</span>
+        <input inputMode="decimal" value={amount} required onChange={(e) => setAmount(groupINR(e.target.value))} />
+        {item && Number(qty) > 0 && <span className="mt-1 text-xs text-muted-foreground">{t('{rate} each', { rate: formatINR(Math.round(rupeesToPaise(amount || '0') / Number(qty))) })}</span>}
+      </label>
       <ModeSelect label={k('Received by')} />
       <TextField label={t('Date')} name="date" type="date" defaultValue={todayIST()} required />
       <div className="sm:col-span-3"><TextField label={t('Note')} name="note" placeholder={t('e.g. 2 SMPS 12V 2A, walk-in customer')} /></div>
-      <ShopSelect shops={shops} />
+      <ShopSelect shops={shops} defaultShop={2} />
       <div className="sm:col-span-2 sm:self-end">
         <PhotoPicker photos={photos} onChange={setPhotos} label={t('Add photo (optional)')} />
       </div>

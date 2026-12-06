@@ -8,6 +8,7 @@ import { formatINR } from '@/lib/gst';
 import { clockTime, formatDate, monthLabel, safeMonth } from '@/lib/month';
 import { monthBalance, settlement, type Worker, type WorkerDay, type WorkerPayment } from '@/lib/salary';
 import { createServerSupabase } from '@/lib/supabase/server';
+import { getShops } from '@/lib/queries';
 import { deleteWorkerPayment } from '../actions';
 import { k } from '@/lib/i18n';
 import { AttendanceCalendar, WorkerForm, WorkerLeaving, WorkerPaymentForm } from '../WorkerForms';
@@ -125,7 +126,7 @@ export default async function WorkerPage({ params, searchParams }: { params: Pro
             ))}
           </div>
         )}
-        <WorkerPaymentForm workerId={w.id} month={month} toPay={toPay} />
+        <WorkerPaymentForm workerId={w.id} month={month} toPay={toPay} shops={await getShops()} />
       </section>
 
       <WorkerLeaving worker={w} owed={settlement(w, days, payments, today)} />

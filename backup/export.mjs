@@ -46,7 +46,7 @@ for (const book of books) {
     from purchase_line l join purchase u on u.id = l.purchase_id join party p on p.id = u.party_id
     where l.book_id = $1 order by u.date, l.position`, b);
   const expenses = await q(`select date, shop_id, category, amount_paise, mode, note, deleted_at from expense where book_id = $1 order by date`, b);
-  const cashSales = await q(`select date, shop_id, amount_paise, mode, note, deleted_at from cash_sale where book_id = $1 order by date`, b);
+  const cashSales = await q(`select c.date, c.shop_id, c.amount_paise, c.mode, c.note, c.qty, i.name as item, c.deleted_at from cash_sale c left join item i on i.id = c.item_id where c.book_id = $1 order by c.date`, b);
   const items = await q(`
     select i.name, i.kind, i.unit, i.hsn, i.gst_rate, i.sale_rate_paise, i.purchase_rate_paise, coalesce(s.qty, 0) as stock, i.deleted_at
     from item i left join item_stock s on s.item_id = i.id where i.book_id = $1 order by i.name`, b);
@@ -55,7 +55,7 @@ for (const book of books) {
     from stock_movement m join item i on i.id = m.item_id where m.book_id = $1 order by m.date, m.created_at`, b);
   const workers = await q(`select name, phone, monthly_salary_paise, start_time, end_time, weekly_off, joined_on, left_on, note, deleted_at from worker where book_id = $1 order by name`, b);
   const workerDays = await q(`select w.name, d.date, d.kind, d.hours, d.note from worker_day d join worker w on w.id = d.worker_id where d.book_id = $1 order by d.date, w.name`, b);
-  const workerPays = await q(`select w.name, p.date, p.month, p.kind, p.amount_paise, p.mode, p.note, p.deleted_at from worker_payment p join worker w on w.id = p.worker_id where p.book_id = $1 order by p.date`, b);
+  const workerPays = await q(`select w.name, p.date, p.month, p.kind, p.amount_paise, p.mode, p.note, p.shop_id, p.deleted_at from worker_payment p join worker w on w.id = p.worker_id where p.book_id = $1 order by p.date`, b);
 
   const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   const owe = (v) => (v > 0 ? 'They owe us' : v < 0 ? 'We owe them' : 'Settled');
@@ -109,7 +109,7 @@ for (const book of books) {
       Date: e.date, Shop: shopName[e.shop_id], Category: e.category, 'Amount (₹)': rs(e.amount_paise), Mode: e.mode, Note: e.note, Deleted: e.deleted_at ? 'Yes' : '',
     }))],
     ['Cash sales', cashSales.map((c) => ({
-      Date: c.date, Shop: shopName[c.shop_id], 'Amount (₹)': rs(c.amount_paise), Mode: c.mode, Note: c.note, Deleted: c.deleted_at ? 'Yes' : '',
+      Date: c.date, Shop: shopName[c.shop_id], Item: c.item, Qty: c.qty === null ? '' : Number(c.qty), 'Amount (₹)': rs(c.amount_paise), Mode: c.mode, Note: c.note, Deleted: c.deleted_at ? 'Yes' : '',
     }))],
     ['Items and stock', items.map((i) => ({
       Item: i.name, Type: i.kind === 'product' ? 'Product' : 'Component', Unit: i.unit, HSN: i.hsn, 'GST %': i.gst_rate,
@@ -122,7 +122,7 @@ for (const book of books) {
     }))],
     ['Attendance changes', workerDays.map((d) => ({ Worker: d.name, Date: d.date, What: d.kind, Hours: d.hours == null ? null : Number(d.hours), Note: d.note }))],
     ['Worker payments', workerPays.map((p) => ({
-      Worker: p.name, Date: p.date, 'Salary month': p.month, Type: p.kind === 'advance' ? 'Advance (upaad)' : 'Salary', 'Amount (₹)': rs(p.amount_paise),
+      Worker: p.name, Shop: shopName[p.shop_id], Date: p.date, 'Salary month': p.month, Type: p.kind === 'advance' ? 'Advance (upaad)' : 'Salary', 'Amount (₹)': rs(p.amount_paise),
       Mode: p.mode, Note: p.note, Deleted: p.deleted_at ? 'Yes' : '',
     }))],
     ['Shops', shops.map((s) => ({

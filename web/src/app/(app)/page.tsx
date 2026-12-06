@@ -51,7 +51,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     dues = dues.eq('shop_id', shop); ledger = ledger.eq('shop_id', shop); invQ = invQ.eq('shop_id', shop);
     purQ = purQ.eq('shop_id', shop); lineQ = lineQ.eq('invoice.shop_id', shop); topQ = topQ.eq('shop_id', shop);
   }
-  const [shopDues, followLedger, shops, summary, invoices, purchases, lines, allReceived, stock, items, balances, parties, cashSales] = await Promise.all([
+  const [shopDues, followLedger, shops, summary, invoices, purchases, lines, allReceived, stock, items, balances, parties, cashSales, paidOut, spent, workerPaid] = await Promise.all([
     q<{ party_id: string; balance_paise: number }[]>(dues),
     q<{ party_id: string; kind: string; source_id: string | null; date: string; created_at: string; debit_paise: number; credit_paise: number }[]>(ledger),
     getShops(),
@@ -66,6 +66,10 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     q<{ id: string; name: string; phone: string | null }[]>(supabase.from('party').select('id, name, phone').is('deleted_at', null)),
     // Cash sales to walk-in customers count as money received too.
     q<{ amount_paise: number; shop_id: number }[]>(supabase.from('cash_sale').select('amount_paise, shop_id').is('deleted_at', null).gte('date', monthFrom).lt('date', monthTo)),
+    // Money out this month: paid to parties, expenses, worker salary and advances.
+    q<{ amount_paise: number; shop_id: number; party_id: string }[]>(supabase.from('payment').select('amount_paise, shop_id, party_id').eq('direction', 'out').neq('mode', 'transfer').is('deleted_at', null).gte('date', monthFrom).lt('date', monthTo)),
+    q<{ amount_paise: number; shop_id: number; category: string }[]>(supabase.from('expense').select('amount_paise, shop_id, category').is('deleted_at', null).gte('date', monthFrom).lt('date', monthTo)),
+    q<{ amount_paise: number; shop_id: number; kind: string; worker_id: string; worker: { name: string } }[]>(supabase.from('worker_payment').select('amount_paise, shop_id, kind, worker_id, worker:worker_id(name)').is('deleted_at', null).gte('date', monthFrom).lt('date', monthTo)),
   ]);
   const received = [...allReceived, ...cashSales].filter((p) => !shop || p.shop_id === shop);
   // Money figures for the chosen shop, or both together.
@@ -108,6 +112,25 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const chase = followUps(followLedger, dueByParty, today).filter((f) => partyById.has(f.party_id));
 
   const receivedMonth = received.reduce((s, p) => s + Number(p.amount_paise), 0);
+
+  // Money in and out this month, per shop: received - paid to parties - expenses (incl. worker pay) = left.
+  const sum = (rows: { amount_paise: number; shop_id: number }[], id: number) => rows.filter((x) => x.shop_id === id).reduce((t, x) => t + Number(x.amount_paise), 0);
+  const flow = shops.filter((x) => !shop || x.id === shop).map((x) => {
+    const inn = sum(allReceived, x.id) + sum(cashSales, x.id);
+    const toParties = sum(paidOut, x.id);
+    const costs = sum(spent, x.id) + sum(workerPaid, x.id);
+    return { shop: x, inn, toParties, costs, left: inn - toParties - costs };
+  });
+  // Where the money went (expenses and worker pay), and who got the most (workers and parties paid).
+  const mine = <R extends { shop_id: number }>(rows: R[]) => rows.filter((x) => !shop || x.shop_id === shop);
+  const add = (m: Map<string, { value: number; href?: string }>, key: string, v: number, href?: string) => m.set(key, { value: (m.get(key)?.value ?? 0) + v, href });
+  const byType = new Map<string, { value: number; href?: string }>();
+  for (const e of mine(spent)) add(byType, e.category, Number(e.amount_paise), '/expenses');
+  for (const w of mine(workerPaid)) add(byType, w.kind === 'salary' ? t('Worker salary') : t('Worker advance (upaad)'), Number(w.amount_paise), '/workers');
+  const byWho = new Map<string, { value: number; href?: string }>();
+  for (const w of mine(workerPaid)) add(byWho, w.worker.name, Number(w.amount_paise), `/workers/${w.worker_id}`);
+  for (const pp of mine(paidOut)) add(byWho, partyById.get(pp.party_id)?.name ?? t('Party'), Number(pp.amount_paise), `/parties/${pp.party_id}`);
+  const ranked = (m: Map<string, { value: number; href?: string }>) => [...m].map(([label, v]) => ({ label, ...v })).sort((a, b) => b.value - a.value).slice(0, 6);
   const firstName = (business.contact_person ?? '').trim().split(/\s+/)[0] || business.name;
   const needs = summary.low_stock.length;
 
@@ -190,6 +213,31 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
             </div>
           </section>
         )}
+        <section className="card space-y-3">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="font-semibold">{t('Money this month')}</h2>
+            <span className="text-sm text-muted-foreground">{t('Received, minus paid out and expenses')}</span>
+          </div>
+          <div className={`grid gap-3 ${flow.length > 1 ? 'md:grid-cols-2' : ''}`}>
+            {flow.map((f) => (
+              <div key={f.shop.id} className="space-y-1.5 rounded-xl border p-3 text-sm">
+                <div className="mb-1 font-semibold">{shopLabel(f.shop)}</div>
+                <div className="flex justify-between"><span className="text-muted-foreground">{t('Received (payments and cash sales)')}</span><span className="num text-receive">+{formatINR(f.inn)}</span></div>
+                <div className="flex justify-between"><span className="text-muted-foreground">{t('Paid to parties')}</span><span className="num">−{formatINR(f.toParties)}</span></div>
+                <div className="flex justify-between"><span className="text-muted-foreground">{t('Expenses and worker pay')}</span><span className="num text-pay">−{formatINR(f.costs)}</span></div>
+                <div className="flex justify-between border-t pt-1.5 text-base font-semibold"><span>{t('Left this month')}</span><span className={`num ${f.left < 0 ? 'text-pay' : 'text-receive'}`}>{formatINR(f.left)}</span></div>
+              </div>
+            ))}
+          </div>
+        </section>
+        <div className="grid gap-4 lg:grid-cols-2">
+          <Panel title={t('Where the money went')} sub={t('Expenses and worker pay, this month')} action={<Link href="/expenses" className="text-xs font-semibold text-gold hover:underline">{t('Expenses')}</Link>}>
+            <RankBars items={ranked(byType)} empty={t('No expenses this month.')} />
+          </Panel>
+          <Panel title={t('Who got the most')} sub={t('Workers and parties you paid, this month')}>
+            <RankBars items={ranked(byWho)} empty={t('Nothing paid out this month.')} />
+          </Panel>
+        </div>
         <div className="grid gap-4 xl:grid-cols-12">
           <Panel className="xl:col-span-7" title={t('Sales and purchases')} sub={<>{t('Last 6 months, with GST. Sales total')} <b className="text-foreground">{shortINR(sixMonthSales)}</b></>}
             action={<Legend items={[{ label: t('Sales'), color: CHART_COLORS[0] }, { label: t('Purchases'), color: CHART_COLORS[2] }]} />}>

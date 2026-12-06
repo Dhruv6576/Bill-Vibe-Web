@@ -19,7 +19,7 @@ type Row = {
   /** Set for advances and salary paid to a worker: those are kept on the worker's page and only shown here. */
   worker_id?: string;
 };
-type WorkerPay = { id: string; worker_id: string; created_at: string; date: string; kind: 'advance' | 'salary'; amount_paise: number; mode: string; note: string | null; worker: { name: string } };
+type WorkerPay = { id: string; worker_id: string; shop_id: number; created_at: string; date: string; kind: 'advance' | 'salary'; amount_paise: number; mode: string; note: string | null; worker: { name: string } };
 
 export default async function ExpensesPage({ searchParams }: { searchParams: Promise<{ month?: string; shop?: string }> }) {
   const t = await getT();
@@ -30,17 +30,18 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
   const supabase = await createServerSupabase();
   let query = supabase.from('expense').select('id, shop_id, created_at, date, category, amount_paise, mode, note').is('deleted_at', null).gte('date', from).lt('date', to);
   if (shop) query = query.eq('shop_id', shop);
+  const workerQ = supabase.from('worker_payment').select('id, worker_id, shop_id, created_at, date, kind, amount_paise, mode, note, worker:worker_id!inner(name)')
+    .is('deleted_at', null).gte('date', from).lt('date', to);
   const [expenses, workerPays, all, shops] = await Promise.all([
     query.order('date', { ascending: false }).then((r) => must(r) as Row[]),
-    // Worker salary and advances (by the date the money went out). They belong to no shop, so only under All shops.
-    shop ? Promise.resolve([] as WorkerPay[]) : supabase.from('worker_payment').select('id, worker_id, created_at, date, kind, amount_paise, mode, note, worker:worker_id!inner(name)')
-      .is('deleted_at', null).gte('date', from).lt('date', to).then((r) => must(r) as unknown as WorkerPay[]),
+    // Worker salary and advances, by the date the money went out and the shop that paid.
+    (shop ? workerQ.eq('shop_id', shop) : workerQ).then((r) => must(r) as unknown as WorkerPay[]),
     supabase.from('expense').select('category').is('deleted_at', null).then((r) => must(r) as { category: string }[]),
     getShops(),
   ]);
   const shopById = new Map(shops.map((s) => [s.id, s]));
   const rows: Row[] = [...expenses, ...workerPays.map((p) => ({
-    id: p.id, shop_id: 0, created_at: p.created_at, date: p.date, mode: p.mode, amount_paise: p.amount_paise, worker_id: p.worker_id,
+    id: p.id, shop_id: p.shop_id, created_at: p.created_at, date: p.date, mode: p.mode, amount_paise: p.amount_paise, worker_id: p.worker_id,
     category: p.kind === 'salary' ? t('Worker salary') : t('Worker advance (upaad)'), note: [p.worker.name, p.note].filter(Boolean).join(', '),
   }))].sort((a, b) => b.date.localeCompare(a.date) || b.created_at.localeCompare(a.created_at));
   const [expProofs, workerProofs] = await Promise.all([proofCounts('expense', expenses.map((e) => e.id)), proofCounts('worker_payment', workerPays.map((w) => w.id))]);
@@ -84,7 +85,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
             <div key={r.id} className="row flex-wrap">
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-semibold">{r.category}</span>
-                <Meta>{r.worker_id ? <span className="chip bg-hover-2 text-foreground">{t('Workers')}</span> : <ShopTag shop={shopById.get(r.shop_id)} />}<span>{formatDate(r.date)}</span><span className="whitespace-nowrap">{formatTime(r.created_at)}</span>{r.note && <span>{r.note}</span>}</Meta>
+                <Meta><ShopTag shop={shopById.get(r.shop_id)} />{r.worker_id && <span className="chip bg-hover-2 text-foreground">{t('Workers')}</span>}<span>{formatDate(r.date)}</span><span className="whitespace-nowrap">{formatTime(r.created_at)}</span>{r.note && <span>{r.note}</span>}</Meta>
               </span>
               <span className="num font-semibold whitespace-nowrap">{formatINR(Number(r.amount_paise))}</span>
               {r.worker_id
