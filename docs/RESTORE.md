@@ -9,7 +9,7 @@ The data is kept safe three ways:
 
    - **Proofs/**: every proof photo (cheque, UPI screenshot, bill) attached in the app, named like `2026-12-05 P.TEK AQUA payment 1a2b3c4d.jpg`. Photos are only added, never removed from Drive. This needs the Supabase S3 key: run `setup-proof-backup.ps1` once (instructions at the top of that file).
 
-   **daily** keeps the last 31 days. **monthly** keeps the copy from the 1st of every month, forever. GitHub emails you if a night fails.
+   Folders: **Munim backups / 2026 / 12 December /** with three folders inside: **Excel**, **Database** and **Logins**. Every day is kept, forever (about 0.5 GB a year). GitHub emails you if a night fails.
 
    The files are not encrypted, by the owner's choice, so he can open them himself. Anyone who can open that Drive folder can read the business data, so do not share the folder.
 2. **Download any time.** In the app, go to Settings → Download full backup (Excel).
@@ -19,7 +19,7 @@ The data is kept safe three ways:
 
 1. **Make the owner's own Google sign-in key** (next section).
 2. **Run the setup script** on the computer: `powershell -ExecutionPolicy Bypass -File .\setup-backup.ps1`. It connects the Drive with that key (sign in as **bharatbhalala59@gmail.com**, press Allow) and saves both GitHub secrets. With `drive.file`, the backup job can see only the files it creates, and nothing else in the Drive.
-3. **Test it.** Go to GitHub → Actions → "Nightly database backup" → Run workflow. It should finish green, and Drive should show **Munim backups/daily** with the three files. Open the Excel file and check the numbers match the app.
+3. **Test it.** Go to GitHub → Actions → "Nightly database backup" → Run workflow. It should finish green, and Drive should show **Munim backups/<year>/<month>** with the Excel, Database and Logins folders. Open the Excel file and check the numbers match the app.
 
 ## Own Google sign-in key (do this once)
 

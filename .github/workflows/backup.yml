@@ -3,7 +3,7 @@
 #                                   expenses, stock, workers, attendance, salary and advances (amounts in rupees)
 #   munim-database-YYYY-MM-DD.sql   the full database as SQL text: rebuilds the whole app (see docs/RESTORE.md)
 #   munim-logins-YYYY-MM-DD.sql     the login accounts, so the restored app keeps the same owners
-# Drive: "Munim backups/daily" keeps 31 days; "Munim backups/monthly" keeps the 1st of every month forever.
+# Drive: "Munim backups/<year>/<MM Month>/" with Excel, Database and Logins folders; every day is kept (about 0.5 GB a year).
 # Secrets (repo Settings -> Secrets and variables -> Actions):
 #   SUPABASE_DB_URL  Supabase "Session pooler" connection string (port 5432), with the database password
 #   RCLONE_CONFIG    contents of rclone.conf with a remote named [gdrive] (the owner's Google Drive, scope drive.file)
@@ -63,13 +63,28 @@ jobs:
           set -euo pipefail
           test -n "$RCLONE_CONFIG_TEXT"
           mkdir -p ~/.config/rclone && printf '%s\n' "$RCLONE_CONFIG_TEXT" > ~/.config/rclone/rclone.conf
+          root="gdrive:Munim backups"
+          # Drive layout: Munim backups/<year>/<MM Month>/{Excel,Database,Logins}/ ; every day is kept.
+          folder() { echo "$root/${1:0:4}/$(date -d "$1" +'%m %B')"; }
+          kind() { case "$1" in Munim-backup-*) echo Excel;; munim-database-*) echo Database;; munim-logins-*) echo Logins;; esac; }
+          # Older runs wrote to "daily" and "monthly": move those files into the new layout once.
+          for old in daily monthly; do
+            for f in $(rclone lsf "$root/$old" --files-only 2>/dev/null || true); do
+              d=$(echo "$f" | grep -oE '[0-9]{4}-[0-9]{2}-[0-9]{2}') || continue
+              rclone moveto "$root/$old/$f" "$(folder "$d")/$(kind "$f")/$f"
+            done
+            rclone rmdir "$root/$old" 2>/dev/null || true
+          done
           day=$(TZ=Asia/Kolkata date +%F)
-          rclone copy out "gdrive:Munim backups/daily"
-          if [ "$(TZ=Asia/Kolkata date +%d)" = "01" ]; then rclone copy out "gdrive:Munim backups/monthly"; fi
-          rclone delete "gdrive:Munim backups/daily" --min-age 31d
+          dest=$(folder "$day")
+          rclone copy out "$dest/Excel" --include 'Munim-backup-*'
+          rclone copy out "$dest/Database" --include 'munim-database-*'
+          rclone copy out "$dest/Logins" --include 'munim-logins-*'
           # Check it really arrived.
-          rclone lsf "gdrive:Munim backups/daily" | grep -q "munim-database-$day.sql" || { echo "::error::Backup not found in Drive"; exit 1; }
-          rclone lsf "gdrive:Munim backups/daily" | grep -q "Munim-backup-$day" || { echo "::error::Excel backup not found in Drive"; exit 1; }
+          rclone lsf "$dest/Database" | grep -q "munim-database-$day.sql" || { echo "::error::Database backup not found in Drive"; exit 1; }
+          rclone lsf "$dest/Excel" | grep -q "Munim-backup-$day" || { echo "::error::Excel backup not found in Drive"; exit 1; }
+          rclone lsf "$dest/Logins" | grep -q "munim-logins-$day.sql" || { echo "::error::Logins backup not found in Drive"; exit 1; }
+          echo "Saved to $dest"
 
       # Proof photos (cheque, UPI screenshot, bill) go to "Munim backups/Proofs", named by date, party and type.
       # Copy only adds: a photo removed in the app stays in Drive. Needs the Supabase S3 access key (docs/RESTORE.md).
