@@ -2,9 +2,9 @@
 
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { ArrowRight, Paperclip } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { toast } from 'sonner';
-import { uploadProofs } from '@/components/ProofButton';
+import { PhotoPicker, uploadProofs } from '@/components/ProofButton';
 import { saveCashSale, saveExpense, savePayment, saveTransfer } from '@/app/(app)/payments/actions';
 import { formObject, TextField } from '@/components/fields';
 import { Picker } from '@/components/Picker';
@@ -137,11 +137,7 @@ export function PaymentForm({ parties, defaults, shops, dues }: {
       <TextField label={t('Reference (UTR / cheque no.)')} name="reference" placeholder={t('Optional')} />
       <div className="sm:col-span-3"><TextField label={t('Note')} name="note" placeholder={t('Optional, e.g. advance for Diwali order')} /></div>
       <div className="sm:col-span-3">
-        <label className="btn cursor-pointer">
-          <Paperclip className="size-4" aria-hidden />{photos.length ? t('{n} proof photos added', { n: photos.length }) : t('Add proof photo (cheque, UPI screenshot)')}
-          <input type="file" accept="image/*" multiple className="sr-only" onChange={(e) => { setPhotos(Array.from(e.target.files ?? [])); }} />
-        </label>
-        {photos.length > 0 && <button type="button" className="ml-2 text-sm text-muted-foreground underline" onClick={() => setPhotos([])}>{t('Remove')}</button>}
+        <PhotoPicker photos={photos} onChange={setPhotos} label={t('Add proof photo (cheque, UPI screenshot)')} />
       </div>
       <input type="hidden" name="invoice_id" value={defaults.invoice ?? ''} />
       <input type="hidden" name="purchase_id" value={defaults.purchase ?? ''} />
@@ -207,11 +203,7 @@ export function TransferForm({ parties, defaults, shops }: { parties: Party[]; d
       <TextField label={t('Reference (UTR / cheque no.)')} name="reference" placeholder={t('Optional')} />
       <div className="sm:col-span-3"><TextField label={t('Note')} name="note" placeholder={t('Optional, e.g. advance for Diwali order')} /></div>
       <div className="sm:col-span-3">
-        <label className="btn cursor-pointer">
-          <Paperclip className="size-4" aria-hidden />{photos.length ? t('{n} proof photos added', { n: photos.length }) : t('Add proof photo (cheque, UPI screenshot)')}
-          <input type="file" accept="image/*" multiple className="sr-only" onChange={(e) => setPhotos(Array.from(e.target.files ?? []))} />
-        </label>
-        {photos.length > 0 && <button type="button" className="ml-2 text-sm text-muted-foreground underline" onClick={() => setPhotos([])}>{t('Remove')}</button>}
+        <PhotoPicker photos={photos} onChange={setPhotos} label={t('Add proof photo (cheque, UPI screenshot)')} />
       </div>
       {fromName && toName && (
         <p className="rounded-lg bg-muted px-3 py-2 text-sm sm:col-span-3">
@@ -288,11 +280,7 @@ export function CashSaleForm({ shops }: { shops: Shop[] }) {
       <div className="sm:col-span-3"><TextField label={t('Note')} name="note" placeholder={t('e.g. 2 SMPS 12V 2A, walk-in customer')} /></div>
       <ShopSelect shops={shops} />
       <div className="sm:col-span-2 sm:self-end">
-        <label className="btn cursor-pointer">
-          <Paperclip className="size-4" aria-hidden />{photos.length ? t('{n} proof photos added', { n: photos.length }) : t('Add photo (optional)')}
-          <input type="file" accept="image/*" multiple className="sr-only" onChange={(e) => setPhotos(Array.from(e.target.files ?? []))} />
-        </label>
-        {photos.length > 0 && <button type="button" className="ml-2 text-sm text-muted-foreground underline" onClick={() => setPhotos([])}>{t('Remove')}</button>}
+        <PhotoPicker photos={photos} onChange={setPhotos} label={t('Add photo (optional)')} />
       </div>
       <div className="flex flex-wrap items-center gap-3 sm:col-span-3">
         <button className="btn btn-primary" disabled={save.state === 'saving' || uploading}>{uploading ? t('Saving photo…') : t('Save cash sale')}</button>

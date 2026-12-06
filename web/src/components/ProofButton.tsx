@@ -1,7 +1,7 @@
 'use client';
 
 import { Camera, ImagePlus, LoaderCircle, Paperclip, Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { addProof, listProofs, type Proof, removeProof } from '@/app/(app)/proofs/actions';
 import { useT } from '@/components/I18n';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -121,5 +121,29 @@ export function ProofButton({ kind, id, count, label }: { kind: ProofKind; id: s
         </DialogContent>
       </Dialog>
     </>
+  );
+}
+
+/** Photo picker for a form that is not saved yet: button plus small previews, each removable. Picking again adds more. */
+export function PhotoPicker({ photos, onChange, label }: { photos: File[]; onChange: (files: File[]) => void; label: string }) {
+  const t = useT();
+  const urls = useMemo(() => photos.map((f) => URL.createObjectURL(f)), [photos]);
+  useEffect(() => () => urls.forEach((u) => URL.revokeObjectURL(u)), [urls]);
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <label className="btn cursor-pointer">
+        <Paperclip className="size-4" aria-hidden />{photos.length ? t('Add more photos') : label}
+        <input type="file" accept="image/*" multiple className="sr-only"
+          onChange={(e) => { onChange([...photos, ...Array.from(e.target.files ?? [])]); e.target.value = ''; }} />
+      </label>
+      {urls.map((u, i) => (
+        <span key={u} className="relative">
+          {/* eslint-disable-next-line @next/next/no-img-element -- local preview of a picked file */}
+          <img src={u} alt={t('Photo {n}', { n: i + 1 })} className="size-14 rounded-lg border object-cover" />
+          <button type="button" aria-label={t('Remove photo {n}', { n: i + 1 })} onClick={() => onChange(photos.filter((_, j) => j !== i))}
+            className="absolute -top-1.5 -right-1.5 grid size-5 place-items-center rounded-full bg-foreground text-xs text-background shadow">×</button>
+        </span>
+      ))}
+    </div>
   );
 }

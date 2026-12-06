@@ -1,12 +1,12 @@
 'use client';
 
-import { Columns2, Eye, Package, Paperclip, PencilLine, TriangleAlert, X, ZoomIn, ZoomOut } from 'lucide-react';
+import { Columns2, Eye, Package, PencilLine, TriangleAlert, X, ZoomIn, ZoomOut } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { InvoicePaper, PaperFrame } from '@/components/InvoicePaper';
 import { Picker } from '@/components/Picker';
-import { uploadProofs } from '@/components/ProofButton';
+import { PhotoPicker, uploadProofs } from '@/components/ProofButton';
 import { toast } from 'sonner';
 import { SHOP_TONE, shopLabel } from '@/components/Shop';
 import { useT } from '@/components/I18n';
@@ -487,11 +487,7 @@ export function DocumentForm({ mode, parties, items, shops, doc, copyFrom, defau
             <input value={f.notes} onChange={(e) => set({ notes: e.target.value })} placeholder={t('e.g. Transport: VRL, LR no. 1234')} /></label>
           {mode === 'purchase' && (
             <div className="sm:col-span-3">
-              <label className="btn cursor-pointer">
-                <Paperclip className="size-4" aria-hidden />{photos.length ? t('{n} proof photos added', { n: photos.length }) : t('Add photo of the supplier bill')}
-                <input type="file" accept="image/*" multiple className="sr-only" onChange={(e) => setPhotos(Array.from(e.target.files ?? []))} />
-              </label>
-              {photos.length > 0 && <button type="button" className="ml-2 text-sm text-muted-foreground underline" onClick={() => setPhotos([])}>{t('Remove')}</button>}
+              <PhotoPicker photos={photos} onChange={setPhotos} label={t('Add photo of the supplier bill')} />
             </div>
           )}
         </div>
