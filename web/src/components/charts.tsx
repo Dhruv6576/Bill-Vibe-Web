@@ -159,13 +159,13 @@ export function RankBars({ items, format = formatINR, empty }: {
 /** The KPI strip: several big numbers in one rounded band. */
 export function KpiStrip({ items }: { items: { label: string; value: string; help?: string; tone?: 'gold' | 'gain' | 'loss'; href?: string }[] }) {
   return (
-    <div className="anim-rise grid gap-x-6 gap-y-4 rounded-[20px] border bg-gradient-to-b from-card to-[#FBF8F2] px-6 py-4 sm:grid-cols-2 lg:grid-cols-4 dark:to-card">
+    <div className="anim-rise grid grid-cols-2 gap-x-4 gap-y-4 rounded-[20px] border bg-gradient-to-b from-card to-[#FBF8F2] px-4 py-4 sm:gap-x-6 sm:px-6 lg:grid-cols-4 dark:to-card">
       {items.map((k, i) => {
         const body = (
           <>
             <span className={`text-[0.82rem] font-semibold ${k.tone === 'gain' ? 'text-receive' : k.tone === 'loss' ? 'text-pay' : 'text-muted-foreground'}`}>{k.label}</span>
-            <span className={`kpi-num mt-2 block text-[clamp(1.6rem,2.3vw,2.1rem)] ${k.tone ? `is-${k.tone}` : ''}`}>{k.value}</span>
-            {k.help && <span className="mt-1.5 block text-xs text-muted-foreground">{k.help}</span>}
+            <span className={`kpi-num mt-1 block text-[clamp(1.25rem,5.5vw,2.1rem)] sm:mt-2 ${k.tone ? `is-${k.tone}` : ''}`}>{k.value}</span>
+            {k.help && <span className="mt-1 block text-[11px] leading-snug text-muted-foreground sm:mt-1.5 sm:text-xs">{k.help}</span>}
           </>
         );
         return (

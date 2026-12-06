@@ -1,3 +1,4 @@
+import { ChevronDown, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { OutboxList } from '@/components/Offline';
 import { ActionButton } from '@/components/ActionButton';
@@ -55,10 +56,13 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
     <div className="space-y-4">
       <PageHeader title={t('Expenses')} sub={t('Rent, electricity, wages and other running costs')} />
 
-      <section className="space-y-3">
-        <h2 className="section-title">{t('Add an expense')}</h2>
-        <ExpenseForm categories={categories} shops={shops} />
-      </section>
+      {/* Folded until tapped, so the list is on screen too (phones especially). */}
+      <details className="group space-y-3">
+        <summary className="btn btn-primary w-full cursor-pointer list-none sm:w-auto [&::-webkit-details-marker]:hidden">
+          <Plus aria-hidden />{t('Add an expense')}<ChevronDown className="size-4 transition-transform group-open:rotate-180" aria-hidden />
+        </summary>
+        <div className="mt-3"><ExpenseForm categories={categories} shops={shops} /></div>
+      </details>
 
       <ShopFilter shops={shops} current={shop} href={(s) => `/expenses?month=${month}${s ? `&shop=${s}` : ''}`} />
       <MonthNav month={month} path="/expenses" keep={{ shop: shop ? String(shop) : undefined }} />
@@ -87,7 +91,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
             <div key={r.id} className="row flex-wrap">
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-semibold">{r.category}</span>
-                <Meta><ShopTag shop={shopById.get(r.shop_id)} />{r.worker_id && <span className="chip bg-hover-2 text-foreground">{t('Workers')}</span>}<span>{formatDate(r.date)}</span><span className="whitespace-nowrap">{formatTime(r.created_at)}</span>{r.note && <span>{r.note}</span>}</Meta>
+                <Meta><ShopTag shop={shopById.get(r.shop_id)} />{r.worker_id && <span className="chip bg-hover-2 text-foreground">{t('Workers')}</span>}<span className="whitespace-nowrap">{formatDate(r.date)}</span><span className="whitespace-nowrap">{formatTime(r.created_at)}</span>{r.note && <span>{r.note}</span>}</Meta>
               </span>
               <span className="num font-semibold whitespace-nowrap">{formatINR(Number(r.amount_paise))}</span>
               <span className="row-actions">

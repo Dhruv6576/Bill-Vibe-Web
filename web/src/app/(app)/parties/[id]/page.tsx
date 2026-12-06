@@ -75,6 +75,12 @@ export default async function PartyPage({ params, searchParams }: { params: Prom
       <td className="num text-right font-semibold whitespace-nowrap"><DrCr paise={opening} /></td>
     </tr>
   );
+  const openingCard = (
+    <li key="opening-m" className="flex items-center justify-between gap-2 bg-muted/40 px-3 py-2.5">
+      <span className="font-medium">{t('Opening balance')}</span>
+      <span className="num font-semibold"><DrCr paise={opening} /></span>
+    </li>
+  );
   const supplierFirst = party.kind === 'supplier';
   const receive = <Link key="in" href={`/payments?new=1&party=${id}&direction=in`} className={`btn ${supplierFirst ? '' : 'btn-primary'}`}><ArrowDownLeft aria-hidden />{t('Receive payment')}</Link>;
   const pay = <Link key="out" href={`/payments?new=1&party=${id}&direction=out`} className={`btn ${supplierFirst ? 'btn-primary' : ''}`}><ArrowUpRight aria-hidden />{t('Pay')}</Link>;
@@ -139,7 +145,35 @@ export default async function PartyPage({ params, searchParams }: { params: Prom
           </div>
         </div>
 
-        <div className="overflow-x-auto rounded-[20px] border bg-card">
+        {/* Phones: one card per entry (the 5-column table does not fit). */}
+        <ul className="rows md:hidden">
+          {oldestFirst && openingCard}
+          {shown.map((r) => {
+            const look = lookOf(r);
+            const Icon = look.icon;
+            const debit = Number(r.debit_paise);
+            const credit = Number(r.credit_paise);
+            return (
+              <li key={`m-${r.kind}-${r.source_id}`} className={`border-l-4 ${look.bar}`}>
+                <Link href={look.href(r.source_id)} className="flex items-start gap-2 px-3 py-2.5">
+                  <span className="min-w-0 flex-1">
+                    <span className="flex flex-wrap items-center gap-1.5">
+                      <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap ${look.tone}`}><Icon className="size-3.5" aria-hidden />{t(look.label)}</span>
+                      <ShopTag shop={shopById.get(r.shop_id)} className="text-[0.68rem]" />
+                    </span>
+                    <span className="mt-0.5 block truncate text-sm text-muted-foreground">{[refOf(r), `${formatDate(r.date)}, ${formatTime(r.created_at)}`].filter(Boolean).join(' · ')}</span>
+                  </span>
+                  <span className="shrink-0 text-right">
+                    <span className={`num block font-semibold ${debit ? 'text-receive' : 'text-pay'}`}>{debit ? `+${formatINR(debit)}` : `−${formatINR(credit)}`}</span>
+                    <span className="num block text-xs text-muted-foreground">{t('Balance')} <DrCr paise={r.balance} /></span>
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
+          {!oldestFirst && openingCard}
+        </ul>
+        <div className="hidden overflow-x-auto rounded-[20px] border bg-card md:block">
           <table className="table min-w-[640px]">
             <thead><tr><th>{t('Date')}</th><th>{t('Entry')}</th><th className="text-right">{t('Debit')}</th><th className="text-right">{t('Credit')}</th><th className="text-right">{t('Balance')}</th></tr></thead>
             <tbody>

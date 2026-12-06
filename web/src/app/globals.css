@@ -142,6 +142,10 @@
   html.dark { color-scheme: dark; }
   body { @apply bg-background text-foreground antialiased; font-feature-settings: "cv11", "ss01"; }
   h1, h2, h3 { letter-spacing: -0.02em; }
+  /* A fieldset is as wide as its widest row by default; on phones that pushed whole forms past the screen edge. */
+  fieldset { min-width: 0; }
+  /* Never scroll sideways on a phone: wide tables scroll inside their own box instead. */
+  html, body { overflow-x: clip; }
 }
 
 .num { font-variant-numeric: tabular-nums; }

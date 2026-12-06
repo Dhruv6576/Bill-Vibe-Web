@@ -108,7 +108,27 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       {/* Month at a glance, per shop */}
       <section className="space-y-3">
         <h2 className="section-title">{t('{month} at a glance', { month: monthLabel(month) })}</h2>
-        <div className="overflow-x-auto rounded-2xl border bg-card">
+        {/* Phones: total on the right, each shop's figure underneath (the table does not fit). */}
+        <ul className="rows md:hidden">
+          {ROWS.map(([key, label, kind, hint]) => {
+            const all = cols.length > 1 ? total[key] : Number(cols[0]?.[key as keyof (typeof cols)[number]] ?? 0);
+            return (
+              <li key={key} className={`px-3 py-2.5 ${kind === 'total' ? 'bg-muted/40' : ''}`}>
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className={kind === 'total' ? 'font-semibold' : ''}>{t(label)}</span>
+                  <span className={`num font-semibold whitespace-nowrap ${tone(kind, all)}`}>{show(kind, all)}</span>
+                </div>
+                {cols.length > 1 && (
+                  <div className="mt-0.5 flex flex-wrap gap-x-3 text-xs text-muted-foreground">
+                    {cols.map((c) => <span key={c.shop.id}>{shopLabel(c.shop)} {show(kind, Number(c[key as keyof typeof c]))}</span>)}
+                  </div>
+                )}
+                {hint && <div className="mt-0.5 text-xs text-muted-foreground">{t(hint)}</div>}
+              </li>
+            );
+          })}
+        </ul>
+        <div className="hidden overflow-x-auto rounded-2xl border bg-card md:block">
           <table className="table min-w-[520px]">
             <thead><tr><th>{t('What')}</th>{cols.map((c) => <th key={c.shop.id} className="text-right">{shopLabel(c.shop)}</th>)}{cols.length > 1 && <th className="text-right">{t('Total')}</th>}</tr></thead>
             <tbody>

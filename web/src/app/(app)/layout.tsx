@@ -43,7 +43,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <SidebarProvider defaultOpen={cookieStore.get('sidebar_state')?.value !== 'false'}>
       <AppSidebar businessName={name} />
       <SidebarInset>
-        <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-1.5 border-b bg-background/80 px-3 backdrop-blur-xl sm:h-16 sm:gap-2 sm:px-6">
+        <header className="sticky top-0 z-20 flex h-[calc(3.5rem+env(safe-area-inset-top))] shrink-0 items-center gap-1.5 border-b bg-background/80 px-3 pt-[env(safe-area-inset-top)] backdrop-blur-xl sm:h-16 sm:gap-2 sm:px-6">
           <SidebarTrigger className="-ml-1 rounded-full" />
           <Separator orientation="vertical" className="mr-1 data-[orientation=vertical]:h-4" />
           <Clock />

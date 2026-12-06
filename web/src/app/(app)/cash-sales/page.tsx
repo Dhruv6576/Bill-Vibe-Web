@@ -1,3 +1,4 @@
+import { ChevronDown, Plus } from 'lucide-react';
 import { ActionButton } from '@/components/ActionButton';
 import { OutboxList } from '@/components/Offline';
 import { CashSaleForm, type SaleItem } from '@/components/MoneyForms';
@@ -41,10 +42,13 @@ export default async function CashSalesPage({ searchParams }: { searchParams: Pr
     <div className="space-y-4">
       <PageHeader title={t('Cash sales')} sub={t('Money from customers who are not parties, like a walk-in buying 2 SMPS. Stock does not change.')} />
 
-      <section className="space-y-3">
-        <h2 className="section-title">{t('Add a cash sale')}</h2>
-        <CashSaleForm shops={shops} items={items} />
-      </section>
+      {/* Folded until tapped, so the list is on screen too (phones especially). */}
+      <details className="group space-y-3">
+        <summary className="btn btn-primary w-full cursor-pointer list-none sm:w-auto [&::-webkit-details-marker]:hidden">
+          <Plus aria-hidden />{t('Add a cash sale')}<ChevronDown className="size-4 transition-transform group-open:rotate-180" aria-hidden />
+        </summary>
+        <div className="mt-3"><CashSaleForm shops={shops} items={items} /></div>
+      </details>
 
       <ShopFilter shops={shops} current={shop} href={(s) => `/cash-sales?month=${month}${s ? `&shop=${s}` : ''}`} />
       <MonthNav month={month} path="/cash-sales" keep={{ shop: shop ? String(shop) : undefined }} />
@@ -69,7 +73,7 @@ export default async function CashSalesPage({ searchParams }: { searchParams: Pr
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-semibold">{r.item ? `${r.item.name} × ${Number(r.qty)} ${r.item.unit}` : r.note || t('Cash sale')}</span>
                 {r.item && r.note && <span className="block truncate text-sm text-muted-foreground">{r.note}</span>}
-                <Meta><ShopTag shop={shopById.get(r.shop_id)} /><span>{formatDate(r.date)}</span><span className="whitespace-nowrap">{formatTime(r.created_at)}</span><span>{t(MODE[r.mode] ?? r.mode)}</span></Meta>
+                <Meta><ShopTag shop={shopById.get(r.shop_id)} /><span className="whitespace-nowrap">{formatDate(r.date)}</span><span className="whitespace-nowrap">{formatTime(r.created_at)}</span><span>{t(MODE[r.mode] ?? r.mode)}</span></Meta>
               </span>
               <span className="num font-semibold whitespace-nowrap text-receive">{formatINR(Number(r.amount_paise))}</span>
               <span className="row-actions">

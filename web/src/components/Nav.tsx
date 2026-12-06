@@ -106,6 +106,8 @@ export function MobileTabs() {
   const path = usePathname();
   const newInvoice = path.startsWith('/invoices/new');
   const t = useT();
+  // Invoice and purchase forms have their own save bar at the bottom: no menu under it, more room to type.
+  if (/^\/(invoices|purchases)\/(new|[^/]+\/edit)$/.test(path)) return null;
   return (
     <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
       {MOBILE_LEFT.map((l) => <Tab key={l.href} {...l} active={isActive(path, l.href) && !newInvoice} />)}

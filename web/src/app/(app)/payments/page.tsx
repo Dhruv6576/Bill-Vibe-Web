@@ -154,7 +154,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
                       <span className="text-gold" aria-label="paid">→</span>
                       <Link href={`/parties/${r.party.id}`} className="truncate hover:underline">{r.party.name}</Link>
                     </span>
-                    <Meta><ShopTag shop={shopById.get(r.shop_id)} /><span>{formatDate(r.date)}</span><span className="whitespace-nowrap">{formatTime(r.created_at)}</span><span>{t('Party transfer')}</span>{r.reference?.includes(', ') && <span>{t('Ref')} {r.reference.split(', ').slice(1).join(', ')}</span>}{r.note && <span className="text-foreground">{r.note}</span>}</Meta>
+                    <Meta><ShopTag shop={shopById.get(r.shop_id)} /><span className="whitespace-nowrap">{formatDate(r.date)}</span><span className="whitespace-nowrap">{formatTime(r.created_at)}</span><span>{t('Party transfer')}</span>{r.reference?.includes(', ') && <span>{t('Ref')} {r.reference.split(', ').slice(1).join(', ')}</span>}{r.note && <span className="text-foreground">{r.note}</span>}</Meta>
                   </span>
                   <span className="num font-semibold whitespace-nowrap text-gold">{formatINR(Number(r.amount_paise))}</span>
                   <span className="row-actions">
@@ -173,7 +173,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
                 </span>
                 <span className="min-w-0 flex-1">
                   <Link href={`/parties/${r.party.id}`} className="block truncate font-semibold hover:underline">{r.party.name}</Link>
-                  <Meta><ShopTag shop={shopById.get(r.shop_id)} /><span>{formatDate(r.date)}</span><span className="whitespace-nowrap">{formatTime(r.created_at)}</span><span>{t(MODE[r.mode] ?? r.mode)}</span>{r.reference && <span>{t('Ref')} {r.reference}</span>}{r.note && <span className="text-foreground">{r.note}</span>}</Meta>
+                  <Meta><ShopTag shop={shopById.get(r.shop_id)} /><span className="whitespace-nowrap">{formatDate(r.date)}</span><span className="whitespace-nowrap">{formatTime(r.created_at)}</span><span>{t(MODE[r.mode] ?? r.mode)}</span>{r.reference && <span>{t('Ref')} {r.reference}</span>}{r.note && <span className="text-foreground">{r.note}</span>}</Meta>
                 </span>
                 <span className={`num font-semibold whitespace-nowrap ${inward ? 'text-receive' : 'text-pay'}`}>
                   {inward ? '+' : '−'}{formatINR(Number(r.amount_paise))}

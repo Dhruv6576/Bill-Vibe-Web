@@ -44,7 +44,7 @@ export function MonthNav({ month, path, keep = {} }: { month: string; path: stri
 /** GET search form; hidden fields keep the current filters. */
 export function SearchBox({ q, placeholder, keep = {} }: { q: string; placeholder: string; keep?: Record<string, string | undefined> }) {
   return (
-    <form className="relative min-w-0 flex-1" role="search">
+    <form className="relative order-first min-w-0 basis-full sm:order-none sm:basis-56 sm:flex-1" role="search">
       <Search className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-muted-foreground" aria-hidden />
       <input name="q" defaultValue={q} placeholder={placeholder} aria-label={placeholder} className="input pl-10" type="search" />
       {Object.entries(keep).map(([k, v]) => v ? <input key={k} type="hidden" name={k} value={v} /> : null)}
@@ -83,5 +83,5 @@ export function Stat({ label, children, tone = '' }: { label: string; children: 
 
 /** Small secondary facts under a row title, spaced apart. */
 export function Meta({ children }: { children: React.ReactNode }) {
-  return <span className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-sm text-muted-foreground [&>*]:whitespace-nowrap [&>*:last-child]:whitespace-normal">{children}</span>;
+  return <span className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-sm text-muted-foreground">{children}</span>;
 }

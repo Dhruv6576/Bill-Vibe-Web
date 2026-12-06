@@ -146,12 +146,12 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   return (
     <div className="space-y-4">
       {/* 1. Greeting band */}
-      <section className="anim-rise relative isolate overflow-hidden rounded-[20px] border bg-gradient-to-br from-white via-[#FBF8F3] to-[#F4F1EA] px-6 py-5 sm:px-7 dark:from-[#1B1B19] dark:via-[#141413] dark:to-[#131311]">
+      <section className="anim-rise relative isolate overflow-hidden rounded-[20px] border bg-gradient-to-br from-white via-[#FBF8F3] to-[#F4F1EA] px-4 py-4 sm:px-7 sm:py-5 dark:from-[#1B1B19] dark:via-[#141413] dark:to-[#131311]">
         <div aria-hidden className="pointer-events-none absolute inset-x-6 top-0 h-px bg-gradient-to-r from-transparent via-white/25 to-transparent" />
         <div aria-hidden className="pointer-events-none absolute -top-24 right-[18%] -z-10 size-72 rounded-full bg-gold-2/10 blur-3xl" />
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
           <div>
-            <h1 className="text-[clamp(1.6rem,2.4vw,2.1rem)] leading-tight font-semibold tracking-[-0.034em]">
+            <h1 className="text-[clamp(1.35rem,2.4vw,2.1rem)] leading-tight font-semibold tracking-[-0.034em]">
               {greeting(t)}, <span className="font-script text-[1.18em] font-normal tracking-normal text-gold">{firstName}</span>
             </h1>
             <p className="mt-2 flex items-center gap-2 text-sm text-muted-foreground">
@@ -164,10 +164,11 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
               )}
             </p>
           </div>
-          <div className="flex flex-wrap gap-2">
-            <Link href="/invoices/new" className="btn btn-gold h-10 rounded-full px-5 font-semibold"><Plus className="size-4" />{t('New invoice')}</Link>
-            <Link href="/purchases/new" className="btn h-10"><PackagePlus className="size-4" />{t('Stock arrived')}</Link>
-            <Link href="/payments?new=1&direction=in" className="btn h-10"><ArrowDownLeft className="size-4" />{t('Money received')}</Link>
+          {/* Phones: three equal buttons in one row, icon over label. */}
+          <div className="grid w-full grid-cols-3 gap-2 sm:flex sm:w-auto sm:flex-wrap">
+            <Link href="/invoices/new" className="btn btn-gold h-auto flex-col gap-1 rounded-2xl px-2 py-2.5 text-xs font-semibold sm:h-10 sm:flex-row sm:rounded-full sm:px-5 sm:py-0 sm:text-sm"><Plus className="size-4" />{t('New invoice')}</Link>
+            <Link href="/purchases/new" className="btn h-auto flex-col gap-1 rounded-2xl px-2 py-2.5 text-xs sm:h-10 sm:flex-row sm:rounded-full sm:py-0 sm:text-sm"><PackagePlus className="size-4" />{t('Stock arrived')}</Link>
+            <Link href="/payments?new=1&direction=in" className="btn h-auto flex-col gap-1 rounded-2xl px-2 py-2.5 text-xs sm:h-10 sm:flex-row sm:rounded-full sm:py-0 sm:text-sm"><ArrowDownLeft className="size-4" />{t('Money received')}</Link>
           </div>
         </div>
       </section>

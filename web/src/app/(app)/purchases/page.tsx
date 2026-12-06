@@ -59,7 +59,7 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
             <Link key={r.id} href={`/purchases/${r.id}`} className="row">
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-semibold">{r.party.name}</span>
-                <Meta><ShopTag shop={shopById.get(r.shop_id)} /><span>{formatDate(r.date)}</span><span className="whitespace-nowrap">{formatTime(r.created_at)}</span>{r.supplier_bill_no && <span>{t('Bill')} {r.supplier_bill_no}</span>}</Meta>
+                <Meta><ShopTag shop={shopById.get(r.shop_id)} /><span className="whitespace-nowrap">{formatDate(r.date)}</span><span className="whitespace-nowrap">{formatTime(r.created_at)}</span>{r.supplier_bill_no && <span>{t('Bill')} {r.supplier_bill_no}</span>}</Meta>
               </span>
               <span className="num font-semibold whitespace-nowrap">{formatINR(Number(r.total_paise))}</span>
               <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden />

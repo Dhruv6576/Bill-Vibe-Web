@@ -214,17 +214,17 @@ export function DocumentForm({ mode, parties, items, shops, doc, copyFrom, defau
             ))}
           </div>
           {showPaper && (
-            <div className="flex items-center gap-1 rounded-full border bg-card p-1">
+            <div className={`${view === 'split' ? 'hidden lg:flex' : 'flex'} items-center gap-1 rounded-full border bg-card p-1`}>
               <button type="button" aria-label={t('Zoom out')} className="grid size-8 place-items-center rounded-full hover:bg-hover-2" onClick={() => setZoom((z) => Math.max(0.4, +(z - 0.1).toFixed(2)))}><ZoomOut className="size-4" /></button>
               <span className="num w-12 text-center text-xs font-semibold">{Math.round(zoom * 100)}%</span>
               <button type="button" aria-label={t('Zoom in')} className="grid size-8 place-items-center rounded-full hover:bg-hover-2" onClick={() => setZoom((z) => Math.min(1.5, +(z + 0.1).toFixed(2)))}><ZoomIn className="size-4" /></button>
             </div>
           )}
-          <span className="text-xs text-muted-foreground">{t('The preview updates as you type.')}</span>
+          <span className={`text-xs text-muted-foreground ${view === 'split' ? 'hidden lg:inline' : ''}`}>{t('The preview updates as you type.')}</span>
         </div>
       )}
       <div className={showForm && showPaper ? 'grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]' : ''}>
-    <form className={`space-y-4 ${showForm ? '' : 'hidden'}`} onSubmit={(e) => { e.preventDefault(); submit(); }}>
+    <form className={`min-w-0 space-y-4 ${showForm ? '' : 'hidden'}`} onSubmit={(e) => { e.preventDefault(); submit(); }}>
       {draft && (
         <div role="status" className="flex flex-wrap items-center gap-3 rounded-xl border border-warn/40 bg-warn-soft p-4">
           <span className="min-w-0 flex-1 text-warn">{t('You have an unsaved invoice from before.')}</span>
@@ -311,16 +311,18 @@ export function DocumentForm({ mode, parties, items, shops, doc, copyFrom, defau
           ) : null}
           {/* Payment due: after this day, if money is still due on this bill, Home lists it. */}
           {mode === 'invoice' && (
-            <div className="flex flex-wrap items-end gap-3 sm:col-span-3">
+            <div className="flex min-w-0 flex-wrap items-end gap-3 sm:col-span-3">
               <label className="field w-36"><span>{t('Payment due in (days)')}</span>
                 <input inputMode="numeric" placeholder={t('No due date')} value={f.due_date ? String(daysBetween(f.date, f.due_date)) : ''}
                   onChange={(e) => { const v = e.target.value.replace(/\D/g, ''); set({ due_date: v === '' ? '' : addDays(f.date, Math.min(3650, num(v))) }); }} /></label>
               <label className="field w-44"><span>{t('or due date')}</span>
                 <input type="date" min={f.date} value={f.due_date} onChange={(e) => set({ due_date: e.target.value })} /></label>
-              <div className="seg" role="group" aria-label={t('Payment due in (days)')}>
+              <div className="flex flex-wrap gap-1.5" role="group" aria-label={t('Payment due in (days)')}>
                 {[0, 15, 30, 45, 60].map((n) => {
                   const v = n ? addDays(f.date, n) : '';
-                  return <a key={n} href="#" aria-current={f.due_date === v ? 'true' : undefined} onClick={(e) => { e.preventDefault(); set({ due_date: v }); }}>{n ? t('{n} days', { n }) : t('None')}</a>;
+                  const on = f.due_date === v;
+                  return <button key={n} type="button" aria-pressed={on} onClick={() => set({ due_date: v })}
+                    className={`h-9 rounded-full border px-3 text-sm font-medium ${on ? 'border-primary bg-primary text-primary-foreground' : 'bg-card text-muted-foreground hover:text-foreground'}`}>{n ? t('{n} days', { n }) : t('None')}</button>;
                 })}
               </div>
               <p className="w-full text-xs text-muted-foreground">{f.due_date ? t('If money is still due after {date}, Home shows this bill as not settled.', { date: formatDate(f.due_date) }) : t('Optional. Set it to get a reminder on Home when the money does not come in time.')}</p>
@@ -528,16 +530,17 @@ export function DocumentForm({ mode, parties, items, shops, doc, copyFrom, defau
       </section>
 
       {/* Sticky save bar */}
-      <div className="sticky bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-10 -mx-1 flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card/90 p-3 shadow-lg shadow-black/20 backdrop-blur md:bottom-4">
+      {/* Phones: the bottom menu is hidden on this page (Nav.tsx), so the bar sits at the very bottom. */}
+      <div className="sticky bottom-[calc(0.5rem+env(safe-area-inset-bottom))] z-10 -mx-1 flex items-center gap-3 rounded-2xl border border-border bg-card/95 px-3 py-2.5 shadow-lg shadow-black/30 backdrop-blur md:bottom-4">
         <div className="min-w-0 flex-1">
           <div className="text-sm text-muted-foreground">{missing || t('Total')}</div>
-          <div className="num text-xl font-semibold" aria-hidden>{totals ? formatINR(totals.totalPaise) : '—'}</div>
+          <div className="num text-xl leading-tight font-semibold" aria-hidden>{totals ? formatINR(totals.totalPaise) : '—'}</div>
         </div>
         <button className={`btn ${mode === 'invoice' ? 'btn-gold rounded-full px-6' : 'btn-primary'} text-lg`} disabled={save.state === 'saving' || uploading || !!missing}>
           {uploading ? t('Saving photo…') : save.state === 'saving' ? t('Saving…') : doc ? t('Save changes') : (mode === 'invoice' ? t('Save invoice') : t('Save purchase'))}
         </button>
-        {save.state !== 'idle' && save.state !== 'saving' && <div className="w-full"><SaveStatus state={save.state} error={save.error} onRetry={save.retry} /></div>}
       </div>
+      {save.state !== 'idle' && save.state !== 'saving' && <SaveStatus state={save.state} error={save.error} onRetry={save.retry} />}
     </form>
         {showPaper && business && (
           <div className={`${view === 'split' ? 'hidden lg:sticky lg:top-20 lg:block lg:max-h-[calc(100vh-6rem)] lg:overflow-auto lg:rounded-2xl' : ''}`}>

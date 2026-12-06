@@ -118,7 +118,7 @@ export default async function WorkerPage({ params, searchParams }: { params: Pro
               <div key={p.id} className="row flex-wrap">
                 <span className="min-w-0 flex-1">
                   <span className="block font-semibold">{p.kind === 'advance' ? t('Advance (upaad)') : t('Salary payment')}</span>
-                  <Meta><span>{formatDate(p.date)}</span><span className="capitalize">{p.mode}</span>{p.note && <span>{p.note}</span>}</Meta>
+                  <Meta><span className="whitespace-nowrap">{formatDate(p.date)}</span><span className="capitalize">{p.mode}</span>{p.note && <span>{p.note}</span>}</Meta>
                 </span>
                 <span className="num font-semibold">{formatINR(Number(p.amount_paise))}</span>
                 <span className="row-actions"><ActionButton action={deleteWorkerPayment} id={p.id} label={t('Delete')} danger quiet confirm={t('Delete this payment?')} /></span>
