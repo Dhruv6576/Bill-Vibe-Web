@@ -88,7 +88,7 @@ export function LockForm({ next, mode, fingerprint: anyPhone = false }: { next: 
               onChange={(e) => {
                 const v = e.target.value.replace(/\D/g, '').slice(0, 4);
                 setPin(v);
-                if (v.length === 4) stashPin(v).finally(() => form.current?.requestSubmit());
+                if (v.length === 4) { stashPin(v); setTimeout(() => form.current?.requestSubmit()); }
               }}
               className="absolute inset-0 h-full w-full cursor-text opacity-0" />
             <span aria-hidden className="flex justify-center gap-3">
