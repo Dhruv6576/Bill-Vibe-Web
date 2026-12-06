@@ -27,7 +27,7 @@ export default async function LockPage({ searchParams }: { searchParams: Promise
       <div className="w-full max-w-xs rounded-3xl border bg-card p-6 text-center shadow-xl">
         <h1 className="text-xl font-semibold">{who ? `Welcome back, ${who}` : 'Welcome back'}</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          {usePassword ? t('Locked after 15 minutes of no use. Enter your password.') : t('Locked after 15 minutes of no use. Enter your PIN.')}
+          {usePassword ? t('Locked after 5 minutes of no use. Enter your password.') : t('Locked after 5 minutes of no use. Enter your PIN.')}
         </p>
         <LockForm next={next} mode={usePassword ? 'password' : 'pin'} fingerprint={!usePassword && Array.isArray(keys) && keys.length > 0} />
       </div>

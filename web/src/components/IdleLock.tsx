@@ -2,11 +2,11 @@
 
 import { useEffect } from 'react';
 
-const IDLE_MS = 15 * 60 * 1000; // same as src/lib/lock.ts
+const IDLE_MS = 5 * 60 * 1000; // same as src/lib/lock.ts
 const PING_EVERY = 60 * 1000;
 
 /**
- * Locks the screen after 15 minutes without mouse, keyboard or touch.
+ * Locks the screen after 5 minutes without mouse, keyboard or touch.
  * While the owner is active (even just typing a long invoice) it pings the server once a minute,
  * which keeps the server-side idle cookie fresh. The server enforces the lock either way.
  */

@@ -9,8 +9,9 @@ test('fresh token for the same user passes', async () => {
   expect(await lockTokenFresh(t, SUB, 1_000_000_000_000 + IDLE_MS - 1, KEY)).toBe(true);
 });
 
-test('15 minutes idle locks', async () => {
+test('5 minutes idle locks', async () => {
   const t = await makeLockToken(SUB, 1_000_000_000_000, KEY);
+  expect(IDLE_MS).toBe(5 * 60 * 1000);
   expect(await lockTokenFresh(t, SUB, 1_000_000_000_000 + IDLE_MS, KEY)).toBe(false);
 });
 
