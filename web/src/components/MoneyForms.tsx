@@ -191,7 +191,8 @@ export function TransferForm({ parties, defaults, shops }: { parties: Party[]; d
         <ArrowRight className="mx-auto hidden size-5 text-gold sm:block" aria-hidden />
         {pick(t('Paid to (Party 2)'), t('Who got the money, e.g. your supplier'), to, setTo, from)}
       </div>
-      <div className="sm:col-span-3"><ShopSelect shops={shops} defaultShop={2} /></div>
+      {/* Party transfers are always booked under H&D (shop 2). */}
+      <input type="hidden" name="shop_id" value={shops.some((x) => x.id === 2) ? 2 : 1} />
       <TextField label={t('Amount ₹')} name="amount" inputMode="decimal" required />
       <TextField label={t('Date')} name="date" type="date" defaultValue={todayIST()} required />
       <TextField label={t('Reference (UTR / cheque no.)')} name="reference" placeholder={t('Optional')} />
