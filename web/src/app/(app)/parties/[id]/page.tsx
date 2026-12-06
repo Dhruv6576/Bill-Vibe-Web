@@ -47,7 +47,7 @@ export default async function PartyPage({ params, searchParams }: { params: Prom
   const t = await getT();
   const { id } = await params;
   const sp = await searchParams;
-  const oldestFirst = sp.order === 'old';
+  const oldestFirst = sp.order !== 'new'; // oldest first, like a paper ledger; ?order=new flips it
   const shop = safeShop(sp.shop);
   const link = (o: { order?: string; shop?: number }) => {
     const qs = new URLSearchParams({ ...(o.order ? { order: o.order } : {}), ...(o.shop ? { shop: String(o.shop) } : {}) }).toString();
@@ -116,7 +116,7 @@ export default async function PartyPage({ params, searchParams }: { params: Prom
       <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="section-title">{t('Ledger')}</h2>
-          <Link href={link({ order: oldestFirst ? undefined : 'old', shop })} className="btn">
+          <Link href={link({ order: oldestFirst ? 'new' : undefined, shop })} className="btn">
             <ArrowDownUp aria-hidden />{oldestFirst ? t('Oldest first') : t('Newest first')}
           </Link>
         </div>
