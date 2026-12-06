@@ -132,7 +132,7 @@ export function PhotoPicker({ photos, onChange, label }: { photos: File[]; onCha
   const [big, setBig] = useState<number | null>(null); // which preview is open full size
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <label className="btn cursor-pointer">
+      <label className="btn h-auto min-h-9 max-w-full cursor-pointer py-1.5 text-left whitespace-normal">
         <Paperclip className="size-4" aria-hidden />{photos.length ? t('Add more photos') : label}
         <input type="file" accept="image/*" multiple className="sr-only"
           onChange={(e) => { onChange([...photos, ...Array.from(e.target.files ?? [])]); e.target.value = ''; }} />
