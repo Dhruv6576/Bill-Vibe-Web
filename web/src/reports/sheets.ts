@@ -56,7 +56,14 @@ export function reportSheets(report: Report, d: ReportData): Sheet[] {
       })) }];
     case 'expenses':
       return [{ name: 'expenses', rows: d.expenses.map((e) => ({ ...shop(e.shop_id), Date: fmtDate(e.date), Category: e.category, Mode: e.mode, Amount: rs(e.amount_paise), Note: e.note ?? '' })) }];
-    case 'all':
-      return REPORTS.filter((r) => r !== 'all').flatMap((r) => reportSheets(r, d));
+    case 'all': {
+      // CA pack: only the GST shop's (Shree Hari's) invoices, as the sales register, the items sold and GSTR-1.
+      const gd = gstOnly(d);
+      const items = gd.invoices.filter((i) => i.status === 'active').flatMap((i) => i.lines.map((l) => ({
+        Date: fmtDate(i.date), 'Invoice No': i.doc_no, Party: i.party_name, Item: l.description, HSN: l.hsn ?? '', Qty: Number(l.qty), Unit: l.unit,
+        'GST %': Number(l.gst_rate), ...taxCols(l),
+      })));
+      return [...reportSheets('sales', gd), { name: 'invoice items', rows: items }, ...reportSheets('gstr1', gd)];
+    }
   }
 }

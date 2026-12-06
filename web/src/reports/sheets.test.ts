@@ -14,8 +14,13 @@ const data: ReportData = {
   stock: [{ name: 'PCB', kind: 'component', unit: 'pcs', qty: -2, purchase_rate_paise: 1234 }],
 };
 
-test('CA pack has every sheet once', () => {
-  expect(reportSheets('all', data).map((s) => s.name)).toEqual(['sales', 'purchases', 'b2b', 'b2cl', 'b2cs', 'hsn', 'gstr3b', 'stock', 'expenses']);
+test('CA pack is only the GST shop invoices: sales register, items and GSTR-1', () => {
+  expect(reportSheets('all', data).map((s) => s.name)).toEqual(['sales', 'invoice items', 'b2b', 'b2cl', 'b2cs', 'hsn']);
+  const two: ReportData = { ...data, invoices: [invoice, { ...invoice, doc_no: 'HD/2026-27/0001', shop_id: 2 }],
+    shops: [{ id: 1, name: 'Shree Hari', gst_registered: true }, { id: 2, name: 'H&D', gst_registered: false }] };
+  const [sales, items] = reportSheets('all', two);
+  expect(sales.rows.map((r) => r['Invoice No'])).toEqual(['INV/2026-27/0001']);
+  expect(items.rows).toHaveLength(1);
 });
 
 test('amounts are rupees; dates are DD-MM-YYYY; negative stock is valued at 0', () => {

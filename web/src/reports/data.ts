@@ -21,12 +21,12 @@ export async function loadReportData(month: string): Promise<ReportData> {
       .then((r) => must(r) as { id: string; name: string; kind: string; unit: string; purchase_rate_paise: number }[]),
     supabase.from('item_stock').select('item_id, qty').then((r) => must(r) as { item_id: string; qty: number }[]),
     getShops(),
-    supabase.from('worker_payment').select('date, kind, mode, amount_paise, note, worker:worker_id!inner(name)').is('deleted_at', null).gte('date', from).lt('date', to).order('date')
-      .then((r) => must(r) as unknown as { date: string; kind: string; mode: string; amount_paise: number; note: string | null; worker: { name: string } }[]),
+    supabase.from('worker_payment').select('shop_id, date, kind, mode, amount_paise, note, worker:worker_id!inner(name)').is('deleted_at', null).gte('date', from).lt('date', to).order('date')
+      .then((r) => must(r) as unknown as { shop_id: number; date: string; kind: string; mode: string; amount_paise: number; note: string | null; worker: { name: string } }[]),
   ]);
   // Worker salary and advances are money out too: the CA sees them with the expenses.
   const allExpenses = [...expenses, ...workerPays.map((p) => ({
-    date: p.date, category: p.kind === 'salary' ? 'Worker salary' : 'Worker advance (upaad)', mode: p.mode, amount_paise: p.amount_paise,
+    shop_id: p.shop_id, date: p.date, category: p.kind === 'salary' ? 'Worker salary' : 'Worker advance (upaad)', mode: p.mode, amount_paise: p.amount_paise,
     note: [p.worker.name, p.note].filter(Boolean).join(', '),
   }))].sort((a, b) => a.date.localeCompare(b.date));
   const qty = new Map(stock.map((s) => [s.item_id, Number(s.qty)]));
