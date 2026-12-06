@@ -107,10 +107,12 @@ export function rupeesToPaise(s: string): number {
 }
 
 const inr = new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const inrWhole = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 });
 
-/** 12345678 -> "1,23,456.78" (no symbol; for PDFs) */
+/** 12345678 -> "1,23,456.78", 15600 -> "156" (no ".00" on whole rupees; no symbol, for PDFs) */
 export function formatAmount(paise: number): string {
-  const s = inr.format(Math.abs(paise) / 100);
+  const a = Math.abs(paise);
+  const s = a % 100 === 0 ? inrWhole.format(a / 100) : inr.format(a / 100);
   return paise < 0 ? '-' + s : s;
 }
 

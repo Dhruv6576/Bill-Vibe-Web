@@ -10,7 +10,7 @@ import { useSave } from '@/lib/useSave';
 import { saveItem } from './actions';
 import { useT } from '@/components/I18n';
 
-const rupeeText = (p?: number) => (p ? (p / 100).toFixed(2) : '');
+const rupeeText = (p?: number) => (p ? String(p / 100) : '');
 
 export function ItemForm({ item }: { item?: Item }) {
   const t = useT();

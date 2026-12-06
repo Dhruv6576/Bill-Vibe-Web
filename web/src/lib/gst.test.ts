@@ -75,7 +75,10 @@ describe('money helpers', () => {
   });
   test('formatINR uses Indian grouping', () => {
     expect(formatINR(12345678)).toBe('₹1,23,456.78');
-    expect(formatINR(-5000)).toBe('-₹50.00');
+    expect(formatINR(-5000)).toBe('-₹50');
+    expect(formatINR(15600)).toBe('₹156');
+    expect(formatINR(15650)).toBe('₹156.50');
+    expect(formatINR(1000000000)).toBe('₹1,00,00,000');
   });
 });
 

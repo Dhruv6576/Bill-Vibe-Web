@@ -48,7 +48,7 @@ export function PartyForm({ party, shops = [] }: { party?: Party; shops?: Pick<B
         return (
           <fieldset key={i} className="grid gap-4 rounded-xl border border-border p-3 sm:col-span-2 sm:grid-cols-2">
             {s && <legend className="px-1 text-sm font-semibold">{t('Opening balance in {shop}', { shop: shopLabel(s) })}</legend>}
-            <TextField label={t('Opening balance ₹')} name={`opening${suffix}`} defaultValue={opening ? (Math.abs(opening) / 100).toFixed(2) : ''} inputMode="decimal" placeholder="0" />
+            <TextField label={t('Opening balance ₹')} name={`opening${suffix}`} defaultValue={opening ? String(Math.abs(opening) / 100) : ''} inputMode="decimal" placeholder="0" />
             <label className="field">
               <span>{t('Opening balance is')}</span>
               <select name={`opening${suffix}_side`} defaultValue={opening < 0 ? 'pay' : 'receive'}>

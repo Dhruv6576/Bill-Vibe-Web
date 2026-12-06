@@ -1,7 +1,6 @@
 'use client';
 
 import { LockKeyhole } from 'lucide-react';
-import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { SaveStatus } from '@/components/SaveStatus';
 import { useSave } from '@/lib/useSave';
@@ -13,7 +12,6 @@ const digits = (v: string) => v.replace(/\D/g, '').slice(0, 4);
 /** Set or change the 4-digit PIN that unlocks the app after 15 minutes idle. */
 export function PinLock({ hasPin }: { hasPin: boolean }) {
   const t = useT();
-  const router = useRouter();
   const save = useSave(setAppPin);
   const reset = useSave(resetPinWithPassword);
   // Forgot the PIN: the account password stands in for the old PIN.
@@ -29,7 +27,7 @@ export function PinLock({ hasPin }: { hasPin: boolean }) {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     const r = forgot ? await reset.run({ password, pin }) : await save.run({ current, pin });
-    if (r.ok) { setCurrent(''); setPassword(''); setPin(''); setAgain(''); setForgot(false); router.refresh(); }
+    if (r.ok) { setCurrent(''); setPassword(''); setPin(''); setAgain(''); setForgot(false); }
   };
   const box = (label: string, value: string, set: (v: string) => void, id: string) => (
     <label htmlFor={id} className="grid gap-1 text-sm">

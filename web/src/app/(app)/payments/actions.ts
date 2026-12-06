@@ -37,7 +37,7 @@ export async function saveExpense(input: Record<string, string>) {
     const supabase = await ownerSupabase();
     const { error } = await supabase.from('expense').insert(values);
     if (error && !isAlreadySaved(error)) throw new Error(error.message);
-    revalidatePath('/expenses');
+    revalidatePath('/', 'layout');
     return { id: values.id };
   });
 }

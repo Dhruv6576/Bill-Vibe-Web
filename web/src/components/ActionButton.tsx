@@ -1,6 +1,5 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { useT } from '@/components/I18n';
@@ -13,11 +12,10 @@ export function ActionButton({ action, id, label, confirm, danger, quiet, icon }
   action: (id: string) => Promise<SaveResult<unknown>>; id: string; label: string; confirm?: string; danger?: boolean;
   quiet?: boolean; icon?: React.ReactNode;
 }) {
-  const router = useRouter();
   const t = useT();
   const [asking, setAsking] = useState(false);
   const run = useSave(action);
-  const go = async () => { const r = await run.run(id); if (r.ok) { setAsking(false); router.refresh(); } };
+  const go = async () => { const r = await run.run(id); if (r.ok) setAsking(false); };
   const busy = run.state === 'saving';
 
   return (

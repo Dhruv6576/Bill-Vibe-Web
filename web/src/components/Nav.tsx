@@ -42,7 +42,7 @@ export function AppSidebar({ businessName }: { businessName: string }) {
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" asChild>
-              <Link href="/" onClick={close}>
+              <Link href="/" prefetch onClick={close}>
                 <BrandMark name={businessName} />
                 <span className="grid flex-1 text-left leading-tight">
                   <span className="truncate text-[0.95rem] font-bold tracking-tight text-white">{businessName}</span>
@@ -69,7 +69,7 @@ export function AppSidebar({ businessName }: { businessName: string }) {
                 {ALL.filter((l) => g.hrefs.includes(l.href)).map(({ href, label, icon: Icon }) => (
                   <SidebarMenuItem key={href}>
                     <SidebarMenuButton asChild tooltip={t(label)} isActive={isActive(path, href) && !(href === '/invoices' && newInvoice)}>
-                      <Link href={href} onClick={close}><Icon />{t(label)}</Link>
+                      <Link href={href} prefetch onClick={close}><Icon />{t(label)}</Link>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
                 ))}
@@ -85,7 +85,7 @@ export function AppSidebar({ businessName }: { businessName: string }) {
           {ALL.filter((l) => l.href === '/settings').map(({ href, label, icon: Icon }) => (
             <SidebarMenuItem key={href}>
               <SidebarMenuButton asChild tooltip={t(label)} isActive={isActive(path, href)}>
-                <Link href={href} onClick={close}><Icon />{t(label)}</Link>
+                <Link href={href} prefetch onClick={close}><Icon />{t(label)}</Link>
               </SidebarMenuButton>
             </SidebarMenuItem>
           ))}
@@ -123,7 +123,7 @@ export function MobileTabs() {
 function Tab({ href, label, icon: Icon, active }: { href: string; label: string; icon: (typeof ALL)[number]['icon']; active: boolean }) {
   const t = useT();
   return (
-    <Link href={href} aria-current={active ? 'page' : undefined}
+    <Link href={href} prefetch aria-current={active ? 'page' : undefined}
       className={`flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] ${active ? 'font-semibold text-gold' : 'text-muted-foreground'}`}>
       <Icon className="size-5" aria-hidden strokeWidth={active ? 2.25 : 1.75} />
       {t(label)}

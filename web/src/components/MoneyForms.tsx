@@ -227,7 +227,6 @@ export function TransferForm({ parties, defaults, shops }: { parties: Party[]; d
 }
 
 export function ExpenseForm({ categories, shops }: { categories: string[]; shops: Shop[] }) {
-  const router = useRouter();
   const t = useT();
   const save = useSave(saveExpense);
   const [id, setId] = useState(() => crypto.randomUUID()); // new id only after a successful save
@@ -238,7 +237,7 @@ export function ExpenseForm({ categories, shops }: { categories: string[]; shops
         e.preventDefault();
         const form = e.currentTarget;
         const r = await save.run({ ...formObject(form), id });
-        if (r.ok) { form.reset(); setId(crypto.randomUUID()); router.refresh(); }
+        if (r.ok) { form.reset(); setId(crypto.randomUUID()); }
       }}
     >
       <label className="field">
@@ -261,7 +260,6 @@ export function ExpenseForm({ categories, shops }: { categories: string[]; shops
 
 /** Money from a one-time customer (not a party): amount, how paid, note, shop, optional photo. Stock does not change. */
 export function CashSaleForm({ shops }: { shops: Shop[] }) {
-  const router = useRouter();
   const t = useT();
   const save = useSave(saveCashSale);
   const [id, setId] = useState(() => crypto.randomUUID()); // new id only after a successful save
@@ -281,7 +279,7 @@ export function CashSaleForm({ shops }: { shops: Shop[] }) {
           setUploading(false);
           if (err) toast.error(t('Cash sale saved, but the photo was not: {why}. Add it again from the 📎 on the sale.', { why: err }));
         }
-        form.reset(); setPhotos([]); setId(crypto.randomUUID()); router.refresh();
+        form.reset(); setPhotos([]); setId(crypto.randomUUID());
       }}
     >
       <TextField label={t('Amount ₹')} name="amount" inputMode="decimal" required autoFocus />

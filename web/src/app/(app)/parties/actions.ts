@@ -12,7 +12,7 @@ export async function saveParty(args: { id: string; input: Record<string, string
     const values = parse(partySchema, args.input);
     const supabase = await ownerSupabase();
     maybe(await supabase.from('party').upsert({ id, ...values }));
-    revalidatePath('/parties');
+    revalidatePath('/', 'layout');
     return { id };
   });
 }
@@ -21,7 +21,7 @@ export async function deleteParty(id: string) {
   return attempt(async () => {
     const supabase = await ownerSupabase();
     maybe(await supabase.rpc('set_deleted', { p_table: 'party', p_id: parse(uuid, id), p_deleted: true }));
-    revalidatePath('/parties');
+    revalidatePath('/', 'layout');
     return { id };
   });
 }

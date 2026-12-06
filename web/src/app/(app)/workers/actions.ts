@@ -12,7 +12,7 @@ export async function saveWorker(args: { id: string; input: Record<string, strin
     const values = parse(workerSchema, args.input);
     const supabase = await ownerSupabase();
     maybe(await supabase.from('worker').upsert({ id, ...values }));
-    revalidatePath('/workers', 'layout');
+    revalidatePath('/', 'layout');
     return { id };
   });
 }
@@ -23,8 +23,7 @@ export async function setWorkerDay(input: Record<string, string>) {
     const d = parse(workerDaySchema, input);
     const supabase = await ownerSupabase();
     maybe(await supabase.from('worker_day').upsert(d, { onConflict: 'worker_id,date' }));
-    revalidatePath(`/workers/${d.worker_id}`);
-    revalidatePath('/workers');
+    revalidatePath('/', 'layout');
     return { id: d.date };
   });
 }
@@ -36,8 +35,7 @@ export async function saveWorkerPayment(input: Record<string, string>) {
     const supabase = await ownerSupabase();
     const { error } = await supabase.from('worker_payment').insert(p);
     if (error && !isAlreadySaved(error)) throw new Error(error.message);
-    revalidatePath(`/workers/${p.worker_id}`);
-    revalidatePath('/workers');
+    revalidatePath('/', 'layout');
     return { id: p.id };
   });
 }
@@ -46,7 +44,7 @@ export async function deleteWorkerPayment(id: string) {
   return attempt(async () => {
     const supabase = await ownerSupabase();
     maybe(await supabase.from('worker_payment').update({ deleted_at: new Date().toISOString() }).eq('id', parse(uuid, id)));
-    revalidatePath('/workers', 'layout');
+    revalidatePath('/', 'layout');
     return { id };
   });
 }

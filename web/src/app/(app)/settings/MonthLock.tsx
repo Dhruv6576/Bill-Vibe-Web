@@ -1,6 +1,5 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { SaveStatus } from '@/components/SaveStatus';
@@ -11,11 +10,10 @@ import { useT } from '@/components/I18n';
 /** "GST filed up to" lock. Unlocking asks first. */
 export function MonthLock({ lockedUntil }: { lockedUntil: string | null }) {
   const t = useT();
-  const router = useRouter();
   const save = useSave(setLockedMonth);
   const [month, setMonth] = useState(lockedUntil?.slice(0, 7) ?? '');
   const [askUnlock, setAskUnlock] = useState(false);
-  const run = async (m: string | null) => { const r = await save.run(m); if (r.ok) { setAskUnlock(false); router.refresh(); } };
+  const run = async (m: string | null) => { const r = await save.run(m); if (r.ok) setAskUnlock(false); };
 
   return (
     <section className="card space-y-3">

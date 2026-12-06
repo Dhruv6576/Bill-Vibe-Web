@@ -12,7 +12,7 @@ export default async function MorePage() {
       <PageHeader title={t('More')} />
       <nav className="rows">
         {MORE_LINKS.map(({ href, label, icon: Icon }) => (
-          <Link key={href} href={href} className="row text-lg font-medium">
+          <Link key={href} href={href} prefetch className="row text-lg font-medium">
             <span className="grid size-10 place-items-center rounded-lg bg-primary/8 text-primary"><Icon className="size-5" aria-hidden /></span>
             <span className="flex-1">{t(label)}</span>
             <ChevronRight className="size-5 text-muted-foreground" aria-hidden />

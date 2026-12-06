@@ -64,15 +64,13 @@ const CHOICES: [DayKind, string][] = [
 /** One day's status. Changing it saves at once; hours save when you leave the box or press Enter. */
 export function DayEditor({ workerId, date, status, hours }: { workerId: string; date: string; status: DayStatus; hours: number | null }) {
   const t = useT();
-  const router = useRouter();
   const save = useSave(setWorkerDay);
   const shown: DayKind = status === 'off' || status === 'future' ? 'present' : (status as DayKind);
   const [kind, setKind] = useState<DayKind>(shown);
   const [h, setH] = useState(hours ? String(hours) : '');
   const needsHours = kind === 'short' || kind === 'overtime';
   const run = async (k: DayKind, hrs: string) => {
-    const r = await save.run({ worker_id: workerId, date, kind: k, hours: hrs });
-    if (r.ok) router.refresh();
+    await save.run({ worker_id: workerId, date, kind: k, hours: hrs });
   };
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -93,7 +91,6 @@ export function DayEditor({ workerId, date, status, hours }: { workerId: string;
 /** Advance (upaad) or salary payment against a month. */
 export function WorkerPaymentForm({ workerId, month, toPay }: { workerId: string; month: string; toPay: number }) {
   const t = useT();
-  const router = useRouter();
   const save = useSave(saveWorkerPayment);
   const [id, setId] = useState(() => crypto.randomUUID());
   const [kind, setKind] = useState<'advance' | 'salary'>('advance');
@@ -104,7 +101,7 @@ export function WorkerPaymentForm({ workerId, month, toPay }: { workerId: string
         e.preventDefault();
         const form = e.currentTarget;
         const r = await save.run({ ...formObject(form), id, worker_id: workerId, kind });
-        if (r.ok) { form.reset(); setId(crypto.randomUUID()); router.refresh(); }
+        if (r.ok) { form.reset(); setId(crypto.randomUUID()); }
       }}
     >
       <div className="seg sm:col-span-3" role="group" aria-label={t('Payment type')}>

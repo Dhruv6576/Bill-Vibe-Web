@@ -36,7 +36,7 @@ type Form = {
 
 const DRAFT_KEY = 'draft:invoice';
 const SHOP_KEY = 'last-shop';
-const rs = (p: number) => (p ? (p / 100).toFixed(2) : '');
+const rs = (p: number) => (p ? String(p / 100) : '');
 const paise = (s: string) => { const p = rupeesToPaise(s || '0'); return Number.isFinite(p) ? p : 0; };
 const num = (s: string) => { const n = Number(s); return Number.isFinite(n) ? n : 0; };
 const newKey = () => crypto.randomUUID();

@@ -1,7 +1,6 @@
 'use client';
 
 import { Camera, ImagePlus, LoaderCircle, Paperclip, Trash2 } from 'lucide-react';
-import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { addProof, listProofs, type Proof, removeProof } from '@/app/(app)/proofs/actions';
 import { useT } from '@/components/I18n';
@@ -44,7 +43,6 @@ export async function uploadProofs(kind: ProofKind, id: string, files: FileList 
 /** 📎 button on an entry: see, add and remove proof photos (cheque, UPI screenshot, bank slip, bill). */
 export function ProofButton({ kind, id, count, label }: { kind: ProofKind; id: string; count: number; label?: boolean }) {
   const t = useT();
-  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [proofs, setProofs] = useState<Proof[] | null>(null);
   const [busy, setBusy] = useState(false);
@@ -58,13 +56,13 @@ export function ProofButton({ kind, id, count, label }: { kind: ProofKind; id: s
     setBusy(true); setError(null);
     const err = await uploadProofs(kind, id, files);
     if (err) setError(err);
-    await load(); setBusy(false); router.refresh();
+    await load(); setBusy(false);
   };
   const remove = async (pid: string) => {
     setBusy(true);
     const r = await removeProof(pid);
     if (!r.ok) setError(r.error);
-    setConfirm(null); await load(); setBusy(false); router.refresh();
+    setConfirm(null); await load(); setBusy(false);
   };
 
   return (

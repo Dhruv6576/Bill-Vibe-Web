@@ -44,7 +44,7 @@ export async function uploadAsset(form: FormData) {
     const path = `${book}/${kind}${shop === 1 ? '' : `-${shop}`}.${TYPES[file.type]}`;
     must(await supabase.storage.from('assets').upload(path, file, { upsert: true, contentType: file.type }));
     maybe(await supabase.from('business_settings').update({ [`${kind}_path`]: path }).eq('id', shop));
-    revalidatePath('/settings');
+    revalidatePath('/', 'layout');
     return { path };
   });
 }
@@ -55,7 +55,7 @@ export async function setLockedMonth(month: string | null) {
     const lockedUntil = month ? monthEnd(month) : null;
     const supabase = await ownerSupabase();
     maybe(await supabase.from('business_settings').update({ locked_until: lockedUntil }).eq('id', 1));
-    revalidatePath('/settings');
+    revalidatePath('/', 'layout');
     return { id: '1' };
   });
 }
@@ -80,7 +80,7 @@ export async function setAppPin(input: { current: string; pin: string }) {
     const supabase = await ownerSupabase();
     const { error } = await supabase.rpc('set_pin', { p_old: input.current || null, p_new: input.pin });
     if (error) throw new Error(error.message === 'current PIN is wrong' ? 'Current PIN is wrong' : error.message);
-    revalidatePath('/settings');
+    revalidatePath('/', 'layout');
     return { id: 'pin' };
   });
 }
@@ -98,7 +98,7 @@ export async function resetPinWithPassword(input: { password: string; pin: strin
     if (signInError) throw new Error(signInError.message === 'Invalid login credentials' ? 'Wrong password' : signInError.message);
     const { error } = await supabase.rpc('reset_pin', { p_new: input.pin });
     if (error) throw new Error(error.message);
-    revalidatePath('/settings');
+    revalidatePath('/', 'layout');
     return { id: 'pin' };
   });
 }

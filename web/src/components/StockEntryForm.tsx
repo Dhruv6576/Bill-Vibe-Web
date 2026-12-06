@@ -1,7 +1,6 @@
 'use client';
 
 import { Factory, Package, SlidersHorizontal, Wrench } from 'lucide-react';
-import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { saveStockEntry } from '@/app/(app)/items/actions';
 import { formObject, TextField } from '@/components/fields';
@@ -23,7 +22,6 @@ const KIND: Record<Kind, { label: string; hint: string; icon: typeof Package }> 
 /** Quick manual stock entries. Made only for products, Used only for components. */
 export function StockEntryForm({ item, showOpening }: { item: Item; showOpening: boolean }) {
   const t = useT();
-  const router = useRouter();
   const [kind, setKind] = useState<Kind | null>(null);
   const save = useSave(saveStockEntry);
   const [id, setId] = useState(() => crypto.randomUUID()); // same id on retry = no double entry
@@ -56,7 +54,7 @@ export function StockEntryForm({ item, showOpening }: { item: Item; showOpening:
             e.preventDefault();
             const form = e.currentTarget;
             const r = await save.run({ ...formObject(form), id });
-            if (r.ok) { form.reset(); setId(crypto.randomUUID()); router.refresh(); }
+            if (r.ok) { form.reset(); setId(crypto.randomUUID()); }
           }}
         >
           <input type="hidden" name="item_id" value={item.id} />

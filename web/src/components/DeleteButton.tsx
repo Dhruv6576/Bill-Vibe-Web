@@ -21,7 +21,7 @@ export function DeleteButton({ action, id, label, redirectTo }: {
     const r = await del.run(id);
     if (!r.ok) return;
     setOpen(false);
-    if (redirectTo) router.push(redirectTo); else router.refresh();
+    if (redirectTo) router.push(redirectTo);
   };
   return (
     <>

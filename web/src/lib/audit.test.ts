@@ -15,7 +15,7 @@ test('edit lists only real changes, money in rupees, names not ids', () => {
   const r = row({ action: 'UPDATE', old: { party_id: 'p1', total_paise: 100, updated_at: 'a', notes: null }, new: { party_id: 'p1', total_paise: 250, updated_at: 'b', notes: 'Urgent' } });
   expect(verb(r)).toBe('Edited');
   expect(changes(r, names)).toEqual([
-    { field: 'Total', from: '₹1.00', to: '₹2.50' },
+    { field: 'Total', from: '₹1', to: '₹2.50' },
     { field: 'Notes', from: '—', to: 'Urgent' },
   ]);
 });
@@ -29,7 +29,7 @@ test('cancel, recycle bin and restore get their own words', () => {
 
 test('payments and stock name the party and item', () => {
   expect(subject(row({ table_name: 'payment', new: { direction: 'in', party_id: 'p1', amount_paise: 500000, mode: 'upi' } }), names))
-    .toBe('Money received from Patel Electronics, ₹5,000.00 by upi');
+    .toBe('Money received from Patel Electronics, ₹5,000 by upi');
   expect(subject(row({ table_name: 'stock_movement', new: { kind: 'adjust', qty: '5.000', item_id: 'i1', reason: 'Count' } }), names))
     .toBe('Stock correction: +5 of SMPS 12V 5A (Count)');
 });
