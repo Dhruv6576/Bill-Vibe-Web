@@ -103,6 +103,7 @@ jobs:
           if [ -z "$RCLONE_CONFIG_SUPA_ACCESS_KEY_ID" ]; then
             echo "::warning::Proof photos are not backed up yet: run setup-proof-backup.ps1 (docs/RESTORE.md)"; exit 0
           fi
+          rclone mkdir "gdrive:Munim backups/Proofs"
           for book in $(/usr/lib/postgresql/17/bin/psql "$SUPABASE_DB_URL" -Atc "select id from book where not is_test"); do
             rclone copy "supa:assets/$book/proofs" "gdrive:Munim backups/Proofs"
           done
