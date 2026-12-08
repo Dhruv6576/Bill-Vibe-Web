@@ -65,3 +65,17 @@ test('a note is saved on both sides of a transfer and on a payment, and shows in
   const refs = await ownerQuery<{ ref: string }>(db, `select ref from party_ledger where party_id = $1 and kind = 'payment_in' order by date`, [customer]);
   expect(refs.map((r) => r.ref)).toEqual(['Transfer to Navkar · for Diwali order', 'Cash · advance']);
 });
+
+test('nickname: statements sent out show it instead of the real name, our screen shows both (old transfers too)', async () => {
+  await transfer(randomUUID());
+  const lines = () => ownerQuery<{ ref: string; ref_shared: string }>(db, `select ref, ref_shared from party_ledger where party_id = $1 and kind = 'payment_in'`, [customer]);
+  expect(await lines()).toEqual([{ ref: 'Transfer to Navkar, NEFT 123', ref_shared: 'Transfer to Navkar, NEFT 123' }]);
+  await db.query(`update party set nickname = 'N. Traders' where id = $1`, [supplier]);
+  expect(await lines()).toEqual([{ ref: 'Transfer to Navkar (shown as N. Traders), NEFT 123', ref_shared: 'Transfer to N. Traders, NEFT 123' }]);
+  // Renamed after the transfer: the typed reference still comes through, with the new name.
+  await db.query(`update party set name = 'Navkar Body' where id = $1`, [supplier]);
+  expect((await lines())[0].ref_shared).toBe('Transfer to N. Traders, NEFT 123');
+  const other = await ownerQuery<{ ref_shared: string }>(db, `select ref_shared from party_ledger where party_id = $1 and kind = 'payment_out'`, [supplier]);
+  expect(other).toEqual([{ ref_shared: 'Transfer from Patel, NEFT 123' }]);
+  await expect(db.query(`update party set nickname = '  ' where id = $1`, [supplier])).rejects.toThrow(/nickname_check/);
+});

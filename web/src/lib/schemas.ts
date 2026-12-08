@@ -92,6 +92,8 @@ export const stockEntrySchema = z
 export const partySchema = z
   .object({
     name: z.string().trim().min(1, 'Party name is required'),
+    /** Name other parties see on shared statements (party transfers). */
+    nickname: optText,
     kind: z.enum(['customer', 'supplier', 'both']),
     gstin: optGstin,
     state_code: z.string().optional().default(''),

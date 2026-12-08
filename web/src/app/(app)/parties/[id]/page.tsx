@@ -91,6 +91,7 @@ export default async function PartyPage({ params, searchParams }: { params: Prom
         sub={<span className="flex flex-wrap gap-x-4">
           <span>{party.gstin ? `GSTIN ${party.gstin}` : t('No GSTIN')}</span>
           {party.state_code && <span>{stateName(party.state_code)}</span>}
+          {party.nickname && <span>{t('Shown to others as {name}', { name: party.nickname })}</span>}
           {party.phone && <a href={`tel:${party.phone}`} className="inline-flex items-center gap-1 font-medium text-primary hover:underline"><Phone className="size-4" aria-hidden />{party.phone}</a>}
         </span>} />
 

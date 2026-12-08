@@ -37,10 +37,11 @@ export async function GET(req: Request, { params }: { params: Promise<{ partyId:
   if (!business || !party) return new Response('Not found', { status: 404 });
   const tag = new Map(shops.map((s) => [s.id, s.short_name || s.name]));
 
-  const st = statementFor(ledger as { date: string; created_at: string; debit_paise: number; credit_paise: number; kind: string; ref: string; shop_id: number }[],
+  const st = statementFor(ledger as { date: string; created_at: string; debit_paise: number; credit_paise: number; kind: string; ref_shared: string; shop_id: number }[],
     openingFor(party, shop), from, to);
+  // ref_shared: another party's nickname in place of its real name (party transfers). This PDF goes out.
   const rows = st.rows.map((r) => ({
-    date: r.date, particulars: `${shop ? '' : `[${tag.get(r.shop_id)}] `}${LABEL[r.kind] ?? r.kind} ${r.ref}`, debit: Number(r.debit_paise), credit: Number(r.credit_paise), balance: r.balance,
+    date: r.date, particulars: `${shop ? '' : `[${tag.get(r.shop_id)}] `}${LABEL[r.kind] ?? r.kind} ${r.ref_shared}`, debit: Number(r.debit_paise), credit: Number(r.credit_paise), balance: r.balance,
   }));
   const logo = await assetDataUri(business.logo_path);
   const buf = await renderToBuffer(createElement(StatementPdf, { business, party, from, to, opening: st.opening, rows, closing: st.closing, logo }) as Parameters<typeof renderToBuffer>[0]);

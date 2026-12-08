@@ -31,6 +31,11 @@ export function PartyForm({ party, shops = [] }: { party?: Party; shops?: Pick<B
     >
       <TextField label={t('Party name')} name="name" defaultValue={party?.name} required autoFocus={!party} />
       <label className="field">
+        <span>{t('Name shown to other parties')}</span>
+        <input name="nickname" defaultValue={party?.nickname ?? ''} placeholder={t('Optional')} />
+        <small className="text-xs text-muted-foreground">{t('When another party pays them (party to party), statements you share show this name instead of the real one.')}</small>
+      </label>
+      <label className="field">
         <span>{t('Type')}</span>
         <select name="kind" defaultValue={party?.kind ?? 'customer'}>
           <option value="customer">{t('Customer (buys from us)')}</option>
