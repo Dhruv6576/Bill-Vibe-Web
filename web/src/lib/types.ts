@@ -15,6 +15,8 @@ export type Party = {
   phone: string | null; address: string | null; opening_balance_paise: number;
   /** H&D (shop 2) opening balance; opening_balance_paise is Shree Hari's (shop 1). */
   opening_balance_2_paise?: number; deleted_at: string | null;
+  /** Date of each shop's opening balance (yyyy-mm-dd). */
+  opening_date?: string; opening_date_2?: string;
 };
 
 export type Item = {

@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { formObject, StateSelect, TextField } from '@/components/fields';
 import { SaveStatus } from '@/components/SaveStatus';
 import { stateFromGstin } from '@/lib/states';
+import { todayIST } from '@/lib/fy';
 import type { Business, Party } from '@/lib/types';
 import { shopLabel } from '@/components/Shop';
 import { useSave } from '@/lib/useSave';
@@ -51,16 +52,27 @@ export function PartyForm({ party, shops = [] }: { party?: Party; shops?: Pick<B
       {(shops.length > 1 ? shops.slice(0, 2) : [null]).map((s, i) => {
         const opening = Number((i === 0 ? party?.opening_balance_paise : party?.opening_balance_2_paise) ?? 0);
         const suffix = i === 0 ? '' : '_2';
+        const date = (i === 0 ? party?.opening_date : party?.opening_date_2) ?? todayIST();
         return (
           <fieldset key={i} className="grid gap-4 rounded-xl border border-border p-3 sm:col-span-2 sm:grid-cols-2">
             {s && <legend className="px-1 text-sm font-semibold">{t('Opening balance in {shop}', { shop: shopLabel(s) })}</legend>}
-            <TextField label={t('Opening balance ₹')} name={`opening${suffix}`} defaultValue={opening ? groupINR(String(Math.abs(opening) / 100)) : ''} inputMode="decimal" onChange={moneyTyping} placeholder="0" />
+            <TextField label={t('Opening balance ₹')} name={`opening${suffix}`} defaultValue={opening ? groupINR(String(Math.abs(opening) / 100)) : ''} inputMode="decimal" placeholder="0"
+              onChange={(e) => {
+                moneyTyping(e);
+                // A changed opening amount is dated today; the date box can still be changed after.
+                const d = e.currentTarget.form?.elements.namedItem(`opening_date${suffix}`) as HTMLInputElement | null;
+                if (d) d.value = todayIST();
+              }} />
             <label className="field">
               <span>{t('Opening balance is')}</span>
               <select name={`opening${suffix}_side`} defaultValue={opening < 0 ? 'pay' : 'receive'}>
                 <option value="receive">{t('They owe us (to receive)')}</option>
                 <option value="pay">{t('We owe them (to pay)')}</option>
               </select>
+            </label>
+            <label className="field">
+              <span>{t('Opening balance date')}</span>
+              <input type="date" name={`opening_date${suffix}`} defaultValue={date} />
             </label>
           </fieldset>
         );

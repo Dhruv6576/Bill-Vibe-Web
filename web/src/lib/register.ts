@@ -17,3 +17,11 @@ export function openingFor(party: { opening_balance_paise: number; opening_balan
   const two = Number(party.opening_balance_2_paise ?? 0);
   return shop === 1 ? one : shop === 2 ? two : one + two;
 }
+
+/** Date of that opening balance. Both shops: the earlier date among shops that have an opening amount. */
+export function openingDateFor(party: { opening_balance_paise: number; opening_balance_2_paise?: number; opening_date?: string; opening_date_2?: string }, shop?: number | null): string | undefined {
+  if (shop === 1) return party.opening_date;
+  if (shop === 2) return party.opening_date_2;
+  const dates = [Number(party.opening_balance_paise ?? 0) && party.opening_date, Number(party.opening_balance_2_paise ?? 0) && party.opening_date_2].filter((d): d is string => !!d);
+  return dates.sort()[0] ?? party.opening_date;
+}

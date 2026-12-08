@@ -59,6 +59,7 @@ const gstRate = z.coerce.number().refine((n): n is GstRate => (GST_RATES as numb
 
 export const uuid = z.uuid({ error: 'Missing id' });
 export const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Choose a date');
+const optIsoDate = z.string().optional().transform((v) => v || undefined).pipe(isoDate.optional());
 
 // ---------- items & stock ----------
 export const itemSchema = z.object({
@@ -104,6 +105,9 @@ export const partySchema = z
     /** Second shop (H&D). */
     opening_2: rupees,
     opening_2_side: z.enum(['receive', 'pay']).default('receive'),
+    /** Blank: keep the saved date (new party: today). */
+    opening_date: optIsoDate,
+    opening_date_2: optIsoDate,
   })
   .transform(({ opening, opening_side, opening_2, opening_2_side, ...p }) => ({
     ...p,

@@ -1,5 +1,5 @@
 import { renderToBuffer } from '@react-pdf/renderer';
-import { openingFor } from '@/lib/register';
+import { openingDateFor, openingFor } from '@/lib/register';
 import { createElement } from 'react';
 import { maybe, must } from '@/lib/action';
 import { fyLabel, todayIST } from '@/lib/fy';
@@ -37,13 +37,16 @@ export async function GET(req: Request, { params }: { params: Promise<{ partyId:
   if (!business || !party) return new Response('Not found', { status: 404 });
   const tag = new Map(shops.map((s) => [s.id, s.short_name || s.name]));
 
-  const st = statementFor(ledger as { date: string; created_at: string; debit_paise: number; credit_paise: number; kind: string; ref_shared: string; shop_id: number }[],
+  const st = statementFor(ledger as { date: string; created_at: string; debit_paise: number; credit_paise: number; kind: string; ref_shared: string; shop_id: number; items: string | null }[],
     openingFor(party, shop), from, to);
   // ref_shared: another party's nickname in place of its real name (party transfers). This PDF goes out.
   const rows = st.rows.map((r) => ({
-    date: r.date, particulars: `${shop ? '' : `[${tag.get(r.shop_id)}] `}${LABEL[r.kind] ?? r.kind} ${r.ref_shared}`, debit: Number(r.debit_paise), credit: Number(r.credit_paise), balance: r.balance,
+    date: r.date, particulars: `${shop ? '' : `[${tag.get(r.shop_id)}] `}${LABEL[r.kind] ?? r.kind} ${r.ref_shared}`, items: r.items, debit: Number(r.debit_paise), credit: Number(r.credit_paise), balance: r.balance,
   }));
+  // Opening row date: the party's opening date, or the start of the period when that is later.
+  const od = openingDateFor(party, shop);
+  const openingDate = od && od > from ? od : from;
   const logo = await assetDataUri(business.logo_path);
-  const buf = await renderToBuffer(createElement(StatementPdf, { business, party, from, to, opening: st.opening, rows, closing: st.closing, logo }) as Parameters<typeof renderToBuffer>[0]);
+  const buf = await renderToBuffer(createElement(StatementPdf, { business, party, from, to, opening: st.opening, openingDate, rows, closing: st.closing, logo }) as Parameters<typeof renderToBuffer>[0]);
   return pdfResponse(buf, `Statement-${party.name.replace(/[^\w-]+/g, '_')}${shop ? `-${tag.get(shop)?.replace(/[^\w-]+/g, '')}` : ''}-${to}.pdf`);
 }

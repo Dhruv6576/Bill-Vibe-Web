@@ -5,7 +5,7 @@ import { supabaseEnv } from './lib/supabase/server';
 
 // getClaims verifies the JWT locally (asymmetric signing keys), so no Auth round trip per request.
 // 1. Refreshes the Supabase session cookie and sends logged-out visitors to /login.
-// 2. Idle lock: after 5 minutes without a request, pages go to /lock (PIN) and APIs answer 401.
+// 2. Idle lock: after 15 minutes without a request, pages go to /lock (PIN) and APIs answer 401.
 // Real authorisation is RLS in the database; this is only the gate.
 export async function proxy(request: NextRequest) {
   // Keep-awake ping (.github/workflows/keep-warm.yml): let it reach the page so that page's server function

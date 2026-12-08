@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { openingFor, withRunningBalance } from './register';
+import { openingDateFor, openingFor, withRunningBalance } from './register';
 
 test('running balance in date order, same-day rows in entry order', () => {
   const rows = withRunningBalance([
@@ -29,4 +29,13 @@ test('opening balance per shop, or both together', () => {
   expect(openingFor(p, 2)).toBe(-3000);
   expect(openingFor(p)).toBe(2000);
   expect(openingFor({ opening_balance_paise: 700 }, 2)).toBe(0);
+});
+
+test('opening date: per shop, or the earlier one that has an amount', () => {
+
+  const p = { opening_balance_paise: 0, opening_balance_2_paise: 500, opening_date: '2026-01-01', opening_date_2: '2026-05-01' };
+  expect(openingDateFor(p, 1)).toBe('2026-01-01');
+  expect(openingDateFor(p, 2)).toBe('2026-05-01');
+  expect(openingDateFor(p)).toBe('2026-05-01');
+  expect(openingDateFor({ ...p, opening_balance_paise: 1 })).toBe('2026-01-01');
 });

@@ -10,7 +10,7 @@ import { useT } from '@/components/I18n';
 
 const digits = (v: string) => v.replace(/\D/g, '').slice(0, 4);
 
-/** Set or change the 4-digit PIN that unlocks the app after 5 minutes idle. */
+/** Set or change the 4-digit PIN that unlocks the app after 15 minutes idle. */
 export function PinLock({ hasPin }: { hasPin: boolean }) {
   const t = useT();
   const save = useSave(setAppPin);
@@ -42,7 +42,7 @@ export function PinLock({ hasPin }: { hasPin: boolean }) {
     <section className="card space-y-3">
       <h2 className="section-title flex items-center gap-2"><LockKeyhole className="size-4 text-gold" aria-hidden />{t('App lock PIN')}</h2>
       <p className="text-muted-foreground">
-        After 5 minutes with no use, the app locks itself. {hasPin ? t('Your PIN unlocks it.') : t('Set a 4-digit PIN to unlock it quickly. Without a PIN, the password is asked.')} Five wrong PINs ask for the password.
+        After 15 minutes with no use, the app locks itself. {hasPin ? t('Your PIN unlocks it.') : t('Set a 4-digit PIN to unlock it quickly. Without a PIN, the password is asked.')} Five wrong PINs ask for the password.
       </p>
       <form onSubmit={submit} className="flex flex-wrap items-end gap-3">
         {hasPin && !forgot && box('Current PIN', current, setCurrent, 'pin-current')}

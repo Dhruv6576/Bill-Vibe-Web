@@ -15,6 +15,14 @@ Font.register({
     { src: path.join(dir, 'IBMPlexSans-Bold.ttf'), fontWeight: 700 },
   ],
 });
+// Gujarati lines (statement note). Noto Sans Gujarati, SIL Open Font License.
+Font.register({
+  family: 'NotoGujarati',
+  fonts: [
+    { src: path.join(dir, 'NotoSansGujarati-Regular.ttf') },
+    { src: path.join(dir, 'NotoSansGujarati-SemiBold.ttf'), fontWeight: 600 },
+  ],
+});
 Font.registerHyphenationCallback((word) => [word]); // never split words across lines
 
 /** Print colours, taken from the business card: charcoal, gold and red. */
@@ -39,6 +47,7 @@ export const base = StyleSheet.create({
 /** Business letterhead with the document title on the right, then the gold and red rule from the card. */
 export function Letterhead({ b, logo, title, note }: { b: Business; logo?: string; title: string; note?: string }) {
   const place = [b.city, b.pincode && `- ${b.pincode}`].filter(Boolean).join(' ');
+  const gst = b.gst_registered !== false; // H&D (no GST): no address, contact name, phone or email on paper
   return (
     <View>
       <View style={[base.row, { gap: 12, alignItems: 'flex-start' }]}>
@@ -46,14 +55,14 @@ export function Letterhead({ b, logo, title, note }: { b: Business; logo?: strin
         <View style={{ flex: 1 }}>
           <Text style={{ fontSize: 19, fontWeight: 700, lineHeight: 1.1 }}>{b.name}</Text>
           {b.tagline && <Text style={{ fontSize: 9.5, fontStyle: 'italic', color: C.gold, marginTop: 2 }}>{b.tagline}</Text>}
-          <Text style={[base.muted, { marginTop: 4 }]}>{b.address}</Text>
-          <Text style={base.muted}>{[place, `${stateName(b.state_code)} (${b.state_code})`].filter(Boolean).join(', ')}</Text>
+          {gst && <Text style={[base.muted, { marginTop: 4 }]}>{b.address}</Text>}
+          {gst && <Text style={base.muted}>{[place, `${stateName(b.state_code)} (${b.state_code})`].filter(Boolean).join(', ')}</Text>}
         </View>
         <View style={{ width: 205, alignItems: 'flex-end' }}>
           <Text style={{ fontSize: 15, fontWeight: 700, letterSpacing: 1.2, lineHeight: 1.2 }}>{title}</Text>
           {note && <Text style={[base.label, { marginTop: 2 }]}>{note}</Text>}
           <View style={{ alignSelf: 'stretch', marginTop: 6, borderLeftWidth: 2.5, borderColor: C.gold, paddingLeft: 10 }}>
-            {[['GSTIN', b.gstin], ['PAN', b.pan], ['Contact', b.contact_person], ['Phone', b.phone], ['Email', b.email]]
+            {(gst ? [['GSTIN', b.gstin], ['PAN', b.pan], ['Contact', b.contact_person], ['Phone', b.phone], ['Email', b.email]] : [['PAN', b.pan]])
               .filter(([, v]) => v)
               .map(([k, v]) => <Field key={k} label={k!} value={v!} strong={k === 'GSTIN'} />)}
           </View>

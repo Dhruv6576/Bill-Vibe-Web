@@ -91,3 +91,14 @@ test('an invoice keeps its "print prices" choice and its parcels', async () => {
   const [row] = await ownerQuery<{ show_amounts: boolean; show_bank: boolean; parcels: unknown }>(db, 'select show_amounts, show_bank, parcels from invoice where id = $1', [id]);
   expect(row).toEqual({ show_amounts: false, show_bank: false, parcels: [[{ line: 1, qty: 1 }]] });
 });
+
+test('ledger lists a bill\'s items and opening rows carry the opening date', async () => {
+  const inv = await save(1, 18);
+  const rows = await ownerQuery<{ kind: string; source_id: string | null; items: string | null; date: string }>(db,
+    `select kind, source_id, items, to_char(date, 'YYYY-MM-DD') date from party_ledger where party_id = $1`, [party]);
+  expect(rows.find((r) => r.source_id === inv.id)?.items).toBe('SMPS 12V × 1 pcs');
+  await ownerQuery(db, `update party set opening_date = '2026-04-01' where id = $1`, [party]);
+  const opening = await ownerQuery<{ date: string; items: string | null }>(db,
+    `select to_char(date, 'YYYY-MM-DD') date, items from party_ledger where party_id = $1 and kind = 'opening'`, [party]);
+  expect(opening).toEqual([{ date: '2026-04-01', items: null }]);
+});

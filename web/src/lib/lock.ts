@@ -1,8 +1,8 @@
 // Idle lock: an httpOnly cookie holding "<last activity ms>.<HMAC>" bound to the user id.
-// proxy.ts refreshes it on every request; after 5 minutes without one, pages redirect to /lock.
+// proxy.ts refreshes it on every request; after 15 minutes without one, pages redirect to /lock.
 // Web Crypto only, so it runs in the proxy as well as in server actions.
 export const LOCK_COOKIE = 'munim_active';
-export const IDLE_MS = 5 * 60 * 1000;
+export const IDLE_MS = 15 * 60 * 1000;
 
 function secret(): string {
   const s = process.env.LOCK_SECRET;
@@ -20,7 +20,7 @@ export async function makeLockToken(sub: string, now = Date.now(), key?: string)
   return `${now}.${await sign(`${sub}.${now}`, key)}`;
 }
 
-/** True when the token is ours, for this user, and less than 5 minutes old. */
+/** True when the token is ours, for this user, and less than 15 minutes old. */
 export async function lockTokenFresh(token: string | undefined, sub: string, now = Date.now(), key?: string): Promise<boolean> {
   const m = /^(\d{10,16})\.([\w-]+)$/.exec(token ?? '');
   if (!m) return false;

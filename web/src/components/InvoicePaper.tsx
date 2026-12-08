@@ -42,8 +42,8 @@ export function InvoicePaper({ doc, business: b, logoUrl, signatureUrl, upiQr, d
         <div className="min-w-0 flex-1">
           <div className="text-[25px] leading-tight font-bold">{b.name}</div>
           {b.tagline && <div className="mt-0.5 text-[12.5px] text-[#b8862b] italic">{b.tagline}</div>}
-          <div className="mt-1.5 text-[#6b645a]">{b.address}</div>
-          <div className="text-[#6b645a]">{[place, `${stateName(b.state_code)} (${b.state_code})`].filter(Boolean).join(', ')}</div>
+          {gst && <div className="mt-1.5 text-[#6b645a]">{b.address}</div>}
+          {gst && <div className="text-[#6b645a]">{[place, `${stateName(b.state_code)} (${b.state_code})`].filter(Boolean).join(', ')}</div>}
         </div>
         <div className="w-[270px]">
           <div className="text-right text-[19px] font-bold tracking-[0.12em]">{title}</div>
@@ -51,9 +51,10 @@ export function InvoicePaper({ doc, business: b, logoUrl, signatureUrl, upiQr, d
           <div className="mt-2 border-l-[3px] border-[#b8862b] pl-3">
             {b.gstin && <Field label="GSTIN" value={b.gstin} strong />}
             {b.pan && <Field label="PAN" value={b.pan} />}
-            {b.contact_person && <Field label="Contact" value={b.contact_person} />}
-            {b.phone && <Field label="Phone" value={b.phone} />}
-            {b.email && <Field label="Email" value={b.email} />}
+            {/* H&D (no GST): no contact name, phone or email on paper, like the PDF. */}
+            {gst && b.contact_person && <Field label="Contact" value={b.contact_person} />}
+            {gst && b.phone && <Field label="Phone" value={b.phone} />}
+            {gst && b.email && <Field label="Email" value={b.email} />}
           </div>
         </div>
       </div>

@@ -1,5 +1,5 @@
 import { ArrowDownLeft, ArrowDownUp, ArrowLeftRight, ArrowUpRight, Phone, ReceiptText, Truck } from 'lucide-react';
-import { openingFor } from '@/lib/register';
+import { openingDateFor, openingFor } from '@/lib/register';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Balance } from '@/components/Balance';
@@ -58,6 +58,7 @@ export default async function PartyPage({ params, searchParams }: { params: Prom
   if (!party) notFound();
   // Each shop has its own opening balance; with no shop chosen, both together.
   const opening = openingFor(party, shop);
+  const openingDate = openingDateFor(party, shop);
   const [rows, shops, shopBal] = await Promise.all([
     getPartyLedger(id, opening, shop),
     getShops(),
@@ -71,13 +72,13 @@ export default async function PartyPage({ params, searchParams }: { params: Prom
   const shown = oldestFirst ? rows : [...rows].reverse();
   const openingRow = (
     <tr key="opening" className="border-l-4 border-l-transparent bg-muted/40">
-      <td></td><td className="font-medium">{t('Opening balance')}</td><td></td><td></td>
+      <td className="whitespace-nowrap text-muted-foreground">{openingDate && formatDate(openingDate)}</td><td className="font-medium">{t('Opening balance')}</td><td></td><td></td>
       <td className="num text-right font-semibold whitespace-nowrap"><DrCr paise={opening} /></td>
     </tr>
   );
   const openingCard = (
     <li key="opening-m" className="flex items-center justify-between gap-2 bg-muted/40 px-3 py-2.5">
-      <span className="font-medium">{t('Opening balance')}</span>
+      <span className="font-medium">{t('Opening balance')}{openingDate && <span className="block text-sm font-normal text-muted-foreground">{formatDate(openingDate)}</span>}</span>
       <span className="num font-semibold"><DrCr paise={opening} /></span>
     </li>
   );
@@ -163,6 +164,7 @@ export default async function PartyPage({ params, searchParams }: { params: Prom
                       <ShopTag shop={shopById.get(r.shop_id)} className="text-[0.68rem]" />
                     </span>
                     <span className="mt-0.5 block truncate text-sm text-muted-foreground">{[refOf(r), `${formatDate(r.date)}, ${formatTime(r.created_at)}`].filter(Boolean).join(' · ')}</span>
+                    {r.items && <span className="mt-0.5 block line-clamp-2 text-xs text-muted-foreground">{r.items}</span>}
                   </span>
                   <span className="shrink-0 text-right">
                     <span className={`num block font-semibold ${debit ? 'text-receive' : 'text-pay'}`}>{debit ? `+${formatINR(debit)}` : `−${formatINR(credit)}`}</span>
@@ -191,6 +193,7 @@ export default async function PartyPage({ params, searchParams }: { params: Prom
                         <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap ${look.tone}`}><Icon className="size-3.5" aria-hidden />{t(look.label)}</span>
                         <span className="text-muted-foreground">{refOf(r)}</span>
                       </Link>
+                      {r.items && <div className="mt-1 line-clamp-2 max-w-xl text-xs text-muted-foreground">{r.items}</div>}
                     </td>
                     <td className="num text-right font-medium">{Number(r.debit_paise) ? formatINR(Number(r.debit_paise)) : ''}</td>
                     <td className="num text-right font-medium">{Number(r.credit_paise) ? formatINR(Number(r.credit_paise)) : ''}</td>
