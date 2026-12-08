@@ -377,8 +377,8 @@ export function DocumentForm({ mode, parties, items, shops, doc, copyFrom, defau
                   </select></label>)}
                 <label className="field"><span>{t('Disc %')}</span>
                   <input inputMode="decimal" value={l.discount_pct} onChange={(e) => setLine(l.key, { discount_pct: e.target.value })} /></label>
-                <label className="field col-span-2 sm:col-span-1"><span>{t('HSN')}</span>
-                  <input value={l.hsn} onChange={(e) => setLine(l.key, { hsn: e.target.value })} /></label>
+                {!noGst && <label className="field col-span-2 sm:col-span-1"><span>{t('HSN')}</span>
+                  <input value={l.hsn} onChange={(e) => setLine(l.key, { hsn: e.target.value })} /></label>}
               </div>
               <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
                 {mode === 'purchase' ? (

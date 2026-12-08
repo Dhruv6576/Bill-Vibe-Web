@@ -20,7 +20,9 @@ export function InvoicePaper({ doc, business: b, logoUrl, signatureUrl, upiQr, d
   const n = (v: number) => Number(v);
   const cancelled = doc.status === 'cancelled';
   const rows = taxByRate(doc, doc.lines);
-  const cols = 4 + (doc.show_amounts !== false ? (b.gst_registered !== false ? 5 : 3) : 0);
+  // H&D (no GSTIN): no HSN column. Fixed columns: #, description, (HSN), qty.
+  const fixed = b.gst_registered !== false ? 4 : 3;
+  const cols = fixed + (doc.show_amounts !== false ? (b.gst_registered !== false ? 5 : 3) : 0);
   const units = new Set(doc.lines.map((l) => l.unit));
   const totalQty = doc.lines.reduce((t, l) => t + n(l.qty), 0);
   const place = [b.city, b.pincode && `- ${b.pincode}`].filter(Boolean).join(' ');
@@ -86,7 +88,7 @@ export function InvoicePaper({ doc, business: b, logoUrl, signatureUrl, upiQr, d
       <table className="w-full border-collapse">
         <thead>
           <tr className="border-y-[1.2px] border-[#1f1b16] bg-[#f7efdf] text-left font-semibold">
-            <th className="w-[4%] px-1 py-1.5">#</th><th className="px-1">Description of goods</th><th className="w-[9%] px-1">HSN</th>
+            <th className="w-[4%] px-1 py-1.5">#</th><th className="px-1">Description of goods</th>{gst && <th className="w-[9%] px-1">HSN</th>}
             <th className="w-[9%] px-1 text-right">Qty</th>
             {money && <><th className="w-[11%] px-1 text-right">Rate</th><th className="w-[6%] px-1 text-right">Disc%</th></>}
             {money && gst && <><th className="w-[13%] px-1 text-right">Taxable value</th><th className="w-[6%] px-1 text-right">GST</th></>}
@@ -101,7 +103,7 @@ export function InvoicePaper({ doc, business: b, logoUrl, signatureUrl, upiQr, d
             <tr key={i} className="border-b border-[#d9d2c5]">
               <td className="px-1 py-1.5">{i + 1}</td>
               <td className="px-1 font-semibold">{l.description}</td>
-              <td className="px-1">{l.hsn ?? ''}</td>
+              {gst && <td className="px-1">{l.hsn ?? ''}</td>}
               <td className="px-1 text-right">{n(l.qty)} {l.unit}</td>
               {money && <><td className="px-1 text-right">{amt(n(l.rate_paise))}</td>
               <td className="px-1 text-right">{n(l.discount_pct) ? n(l.discount_pct) : ''}</td></>}
@@ -111,8 +113,8 @@ export function InvoicePaper({ doc, business: b, logoUrl, signatureUrl, upiQr, d
             </tr>
           ))}
           <tr className="border-b-[1.2px] border-[#1f1b16] font-semibold">
-            <td /><td className="px-1 py-1.5">{doc.lines.length} {doc.lines.length === 1 ? 'item' : 'items'}</td><td />
-            <td className="px-1 text-right">{units.size === 1 ? `${totalQty} ${[...units][0]}` : ''}</td>{cols > 4 && <td colSpan={cols - 4} />}
+            <td /><td className="px-1 py-1.5">{doc.lines.length} {doc.lines.length === 1 ? 'item' : 'items'}</td>{gst && <td />}
+            <td className="px-1 text-right">{units.size === 1 ? `${totalQty} ${[...units][0]}` : ''}</td>{cols > fixed && <td colSpan={cols - fixed} />}
           </tr>
         </tbody>
       </table>

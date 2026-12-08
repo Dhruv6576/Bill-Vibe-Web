@@ -28,8 +28,8 @@ export function InvoicePdf({ doc, business: b, logo, signature, upiQr }: Invoice
   const money = doc.show_amounts !== false;
   const bank = doc.show_bank !== false;
   const title = `${gst ? 'TAX INVOICE' : 'INVOICE'}${cancelled ? ' (CANCELLED)' : ''}`;
-  // Without prices only #, description, HSN and qty print; a shop without GSTIN drops the tax columns.
-  const cols = COLS.filter((c) => (money || ['sn', 'desc', 'hsn', 'qty'].includes(c.key)) && (gst || !['taxable', 'gst'].includes(c.key)));
+  // Without prices only #, description, HSN and qty print; a shop without GSTIN (H&D) drops the tax columns and HSN.
+  const cols = COLS.filter((c) => (money || ['sn', 'desc', 'hsn', 'qty'].includes(c.key)) && (gst || !['taxable', 'gst', 'hsn'].includes(c.key)));
   const cell = (c: (typeof COLS)[number], v: string, bold = false) => (
     <Text key={c.key} style={[c.key === 'desc' ? { flex: 1 } : { width: c.w }, { textAlign: 'right' in c ? 'right' : 'left', paddingHorizontal: 3 }, bold ? s.semi : {}]}>{v}</Text>
   );
@@ -74,7 +74,7 @@ export function InvoicePdf({ doc, business: b, logo, signature, upiQr }: Invoice
         <View style={[s.row, { borderBottomWidth: 0.9, borderColor: C.ink, paddingVertical: 4 }]} wrap={false}>
           {cell(COLS[0], '')}
           {cell(COLS[1], `${doc.lines.length} ${doc.lines.length === 1 ? 'item' : 'items'}`, true)}
-          {cell(COLS[2], '')}
+          {gst && cell(COLS[2], '')}
           {cell(COLS[3], units.size === 1 ? `${totalQty} ${[...units][0]}` : '', true)}
         </View>
 
