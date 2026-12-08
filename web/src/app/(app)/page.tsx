@@ -10,7 +10,7 @@ import { formatDate, formatTime, monthRange } from '@/lib/month';
 import { getShops } from '@/lib/queries';
 import { getT } from '@/lib/i18n/server';
 import type { T } from '@/lib/i18n';
-import { safeShop, shopLabel } from '@/components/Shop';
+import { safeShop, shopLabel, ShopTag } from '@/components/Shop';
 import { ShopFilter } from '@/components/ShopFilter';
 import { followUps } from '@/lib/followup';
 import { allocateAll, type LedgerLite, overdueBills } from '@/lib/allocation';
@@ -41,8 +41,8 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const q = <T,>(p: PromiseLike<{ data: unknown; error: { message: string } | null }>) => Promise.resolve(p).then((r) => must(r as never) as T);
 
   // ?shop=1 or 2 shows one shop only; no shop = both together. Stock is shared, so it never filters.
-  let dues = supabase.from('party_shop_balance').select('party_id, balance_paise').gt('balance_paise', 0);
-  let ledger = supabase.from('party_ledger').select('party_id, kind, source_id, date, created_at, debit_paise, credit_paise').in('kind', ['invoice', 'opening', 'payment_in']);
+  let dues = supabase.from('party_shop_balance').select('party_id, shop_id, balance_paise').gt('balance_paise', 0);
+  let ledger = supabase.from('party_ledger').select('party_id, shop_id, kind, source_id, date, created_at, debit_paise, credit_paise').in('kind', ['invoice', 'opening', 'payment_in']);
   let invQ = supabase.from('invoice').select('id, created_at, doc_no, date, total_paise, status, party:party_id(name)').gte('date', since);
   let purQ = supabase.from('purchase').select('date, total_paise').is('deleted_at', null).gte('date', since);
   let lineQ = supabase.from('invoice_line').select('item_id, description, taxable_paise, invoice:invoice_id!inner(date, status, shop_id)')
@@ -54,8 +54,8 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     purQ = purQ.eq('shop_id', shop); lineQ = lineQ.eq('invoice.shop_id', shop); topQ = topQ.eq('shop_id', shop); lateQ = lateQ.eq('shop_id', shop);
   }
   const [shopDues, followLedger, shops, summary, invoices, purchases, lines, allReceived, stock, items, balances, parties, cashSales, paidOut, spent, workerPaid, lateBills] = await Promise.all([
-    q<{ party_id: string; balance_paise: number }[]>(dues),
-    q<{ party_id: string; kind: string; source_id: string | null; date: string; created_at: string; debit_paise: number; credit_paise: number }[]>(ledger),
+    q<{ party_id: string; shop_id: number; balance_paise: number }[]>(dues),
+    q<{ party_id: string; shop_id: number; kind: string; source_id: string | null; date: string; created_at: string; debit_paise: number; credit_paise: number }[]>(ledger),
     getShops(),
     q<Summary>(supabase.rpc('dashboard_summary', { p_today: today })),
     q<Inv[]>(invQ.order('date', { ascending: false }).order('seq', { ascending: false })),
@@ -115,10 +115,12 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const partyById = new Map(parties.map((p) => [p.id, p]));
   const owes = balances.map((b) => ({ label: partyById.get(b.party_id)?.name ?? t('Party'), value: Number(b.balance_paise), href: `/parties/${b.party_id}`, sub: partyById.get(b.party_id)?.phone ?? undefined }));
 
-  // Follow up: money due and no payment for 15 days or more.
+  // Follow up: money due and no payment for 15 days or more. Per shop: each shop reminds in its own name.
   const dueByParty = new Map<string, number>();
-  for (const d of shopDues) dueByParty.set(d.party_id, (dueByParty.get(d.party_id) ?? 0) + Number(d.balance_paise));
-  const chase = followUps(followLedger, dueByParty, today).filter((f) => partyById.has(f.party_id));
+  for (const d of shopDues) dueByParty.set(`${d.party_id}:${d.shop_id}`, Number(d.balance_paise));
+  const chase = followUps(followLedger.map((r) => ({ ...r, party_id: `${r.party_id}:${r.shop_id}` })), dueByParty, today)
+    .map((f) => { const [party_id, s] = f.party_id.split(':'); return { ...f, key: f.party_id, party_id, shopId: Number(s) }; })
+    .filter((f) => partyById.has(f.party_id));
 
   const receivedMonth = received.reduce((s, p) => s + Number(p.amount_paise), 0);
 
@@ -222,14 +224,15 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
               <div className="rows">
                 {chase.slice(0, 6).map((f) => {
                   const p = partyById.get(f.party_id)!;
+                  const from = shops.find((s) => s.id === f.shopId);
                   const wa = waLink(p.phone, reminderMessage({
-                    party: p.name, duePaise: f.due, bills: 0, oldest: null, upiId: business.upi_id,
-                    business: { name: business.name, phone: business.phone ?? null },
+                    party: p.name, duePaise: f.due, bills: 0, oldest: null, upiId: from?.upi_id,
+                    business: { name: from?.name ?? '', phone: from?.phone ?? null },
                   }));
                   return (
-                    <div key={f.party_id} className="row">
-                      <Link href={`/parties/${f.party_id}`} className="min-w-0 flex-1">
-                        <span className="block truncate font-semibold">{p.name}</span>
+                    <div key={f.key} className="row">
+                      <Link href={`/parties/${f.party_id}?shop=${f.shopId}`} className="min-w-0 flex-1">
+                        <span className="flex min-w-0 items-center gap-1.5"><span className="truncate font-semibold">{p.name}</span><ShopTag shop={from} className="text-[0.68rem]" /></span>
                         <span className="block truncate text-sm text-muted-foreground">
                           {f.paidBefore ? t('No payment for {days} days (last on {date})', { days: f.days, date: formatDate(f.since) }) : t('Never paid. First bill {days} days ago ({date})', { days: f.days, date: formatDate(f.since) })}
                         </span>
