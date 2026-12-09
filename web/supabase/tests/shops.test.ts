@@ -102,3 +102,29 @@ test('ledger lists a bill\'s items and opening rows carry the opening date', asy
     `select to_char(date, 'YYYY-MM-DD') date, items from party_ledger where party_id = $1 and kind = 'opening'`, [party]);
   expect(opening).toEqual([{ date: '2026-04-01', items: null }]);
 });
+
+test('invoice number typed by hand: used as is, refused if taken, next one continues after it', async () => {
+  const saveNo = async (seq: number | null, id: string = randomUUID()) => {
+    const tax = 900;
+    const header = {
+      shop_id: 1, date: '2026-12-03', party_id: party, place_of_supply: '24', inter_state: false, freight_paise: 0, packing_paise: 0,
+      bill_discount_paise: 0, taxable_paise: 10000, cgst_paise: tax, sgst_paise: tax, igst_paise: 0, round_off_paise: 0,
+      total_paise: 10000 + 2 * tax, notes: null, seq,
+    };
+    return (await ownerQuery<{ id: string; doc_no: string }>(db, 'select * from save_invoice($1, $2, $3)', [id, header, JSON.stringify([line(18)])]))[0];
+  };
+  const next = async () => (await ownerQuery<{ n: number }>(db, `select next_invoice_seq(1, '2026-27') n`))[0].n;
+  expect(await next()).toBe(1);
+  expect((await saveNo(null)).doc_no).toBe('SHE/2026-27/0001');
+  expect((await saveNo(9)).doc_no).toBe('SHE/2026-27/0009');
+  expect(await next()).toBe(10);
+  await expect(saveNo(9)).rejects.toThrow(/Invoice number 9 already exists/);
+  expect((await saveNo(5)).doc_no).toBe('SHE/2026-27/0005'); // a free lower number is fine
+  expect((await saveNo(null)).doc_no).toBe('SHE/2026-27/0010');
+  // Edit with another number renumbers; with a taken one is refused.
+  const a = await saveNo(null);
+  expect(a.doc_no).toBe('SHE/2026-27/0011');
+  expect((await saveNo(20, a.id)).doc_no).toBe('SHE/2026-27/0020');
+  await expect(saveNo(9, a.id)).rejects.toThrow(/already exists/);
+  expect(await next()).toBe(21);
+});

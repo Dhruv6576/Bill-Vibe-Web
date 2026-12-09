@@ -38,6 +38,9 @@ export const docInputSchema = z.object({
   show_bank: z.boolean().default(true),
   /** Invoices only: the day the money should be in. Empty = no due date. */
   due_date: isoDate.nullish().or(z.literal('')).transform((v) => v || null),
+  /** Invoices only: number typed by hand (9 -> SHE/2026-27/0009). Empty = next number. */
+  seq: z.string().nullish().transform((v) => (v?.trim() ? Number(v) : null))
+    .refine((n) => n === null || (Number.isInteger(n) && n >= 1 && n <= 999999), 'Invoice number must be a whole number like 9'),
   /** Purchases only: the day each parcel on the way should arrive, one per parcel. */
   arrivals: z.array(isoDate).max(50, 'At most 50 parcels').default([]),
   parcels: z.array(z.array(z.object({ line: z.number().int().min(1), qty: z.number().positive() }))).nullish().transform((v) => (v?.length ? v : null)),
@@ -81,6 +84,7 @@ export function buildDocPayload(input: DocInput, businessStateCode: string, noGs
     show_bank: input.show_bank,
     parcels: input.parcels,
     due_date: input.due_date,
+    seq: input.seq,
   };
   const lines = input.lines.map((l, i) => ({
     item_id: l.item_id,

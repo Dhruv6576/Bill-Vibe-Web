@@ -25,7 +25,8 @@ test('absent, half day, left early and overtime change the pay', () => {
     { date: '2026-11-06', kind: 'paid_leave', hours: null },
     { date: '2026-11-07', kind: 'present', hours: null }, // reset to normal
   ], '2026-12-15');
-  expect(s.earned).toBe(1500000 - 50000 - 25000 - 15000 + 10000);
+  expect(s.earned).toBe(1500000 - 50000 - 25000 - 15000 + 10000 - 50000); // absent on Mon 2 Nov: Sunday 8 Nov unpaid
+  expect(s.rows.find((r) => r.date === '2026-11-08')).toMatchObject({ status: 'off_unpaid', paise: 0 });
   expect(s.rows.find((r) => r.date === '2026-11-04')).toMatchObject({ status: 'short', paise: 35000 });
   expect(s.count).toMatchObject({ absent: 1, half_day: 1, short_hours: 3, overtime_hours: 2, paid_leave: 1 });
 });
@@ -38,7 +39,7 @@ test('part month: before joining earns nothing; days not yet come are only in th
   expect(s.full).toBe(15 * 50000); // 16 to 30 Nov
 });
 
-test('advances and payments; extra advance carries into the next month', () => {
+test('advances and payments: left to pay is this month only; earlier months count only at settlement', () => {
   const pays = [
     { date: '2026-11-10', month: '2026-11', kind: 'advance' as const, amount_paise: 300000 },
     { date: '2026-11-30', month: '2026-11', kind: 'salary' as const, amount_paise: 1000000 },
@@ -49,7 +50,8 @@ test('advances and payments; extra advance carries into the next month', () => {
   const dec = monthBalance(w, '2026-12', [], pays, '2026-12-03');
   expect(dec.previous).toBe(200000);
   expect(dec.sheet.earned).toBe(Math.round(3 * 1500000 / 31));
-  expect(dec.toPay).toBe(200000 + dec.sheet.earned - 100000);
+  expect(dec.toPay).toBe(dec.sheet.earned - 100000);
+  expect(dec.allTime).toBe(200000 + dec.sheet.earned - 100000);
 });
 
 test('settlement: a worker who left is owed until the last day, and a later payment settles it', () => {
@@ -57,4 +59,24 @@ test('settlement: a worker who left is owed until the last day, and a later paym
   expect(settlement(gone, [], [], '2026-12-06')).toBe(500000);
   const pays = [{ date: '2026-12-06', month: '2026-12', kind: 'salary' as const, amount_paise: 500000 }];
   expect(settlement(gone, [], pays, '2026-12-06')).toBe(0);
+});
+
+test('weekly off: paid only when no absence since the 1st or the last weekly off', () => {
+  // December 2026: Tue 1st; Sundays 6, 13, 20, 27.
+  const s = monthSheet(w, '2026-12', [{ date: '2026-12-10', kind: 'absent', hours: null }, { date: '2026-12-15', kind: 'half_day', hours: null }], '2026-12-31');
+  const st = (d: string) => s.rows.find((r) => r.date === d)?.status;
+  expect(st('2026-12-06')).toBe('off'); // 1-5 all present
+  expect(st('2026-12-13')).toBe('off_unpaid'); // absent on 10th
+  expect(st('2026-12-20')).toBe('off'); // half day still counts
+});
+
+test('came back: days away show Left and are unpaid, and that week loses its weekly off', () => {
+  const back = { ...w, away: [{ left: '2026-12-06', back: '2026-12-15' }] };
+  const s = monthSheet(back, '2026-12', [], '2026-12-31');
+  const st = (d: string) => s.rows.find((r) => r.date === d)?.status;
+  expect(st('2026-12-06')).toBe('off');
+  expect(st('2026-12-07')).toBe('left');
+  expect(st('2026-12-14')).toBe('left');
+  expect(st('2026-12-15')).toBe('present');
+  expect(st('2026-12-20')).toBe('off_unpaid'); // 14th was away, so the week from 14 to 19 was not complete
 });

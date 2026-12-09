@@ -140,3 +140,13 @@ export function moneyTyping(e: { currentTarget: HTMLInputElement }) {
   const pos = Math.max(0, el.value.length - after);
   el.setSelectionRange(pos, pos);
 }
+
+/**
+ * Rate (paise, before GST) for a line whose total with GST is `totalPaise`: take GST off, undo the discount,
+ * divide by quantity. Null when it cannot be worked out (no quantity, 100% discount). Rounded to the paisa,
+ * so the line total can then differ from the typed total by a few paise.
+ */
+export function rateFromTotal(totalPaise: number, qty: number, gstRate: number, discountPct: number): number | null {
+  if (!(qty > 0) || !(discountPct < 100) || !(totalPaise >= 0)) return null;
+  return Math.round(totalPaise / (1 + gstRate / 100) / (1 - discountPct / 100) / qty);
+}

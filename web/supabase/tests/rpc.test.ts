@@ -88,11 +88,11 @@ describe('save_invoice', () => {
       [randomUUID(), { ...header(ls), taxable_paise: 1, total_paise: 1 }, JSON.stringify(ls)])).rejects.toThrow(/does not match/);
   });
 
-  test('client cannot set number or status through the header', async () => {
+  test('client cannot set the full number text or status through the header; a typed seq is formatted by the server', async () => {
     const ls = lines([itemA, 1]);
     await ownerQuery(db, 'select * from save_invoice($1, $2, $3)',
       [randomUUID(), { ...header(ls), doc_no: 'HACK', status: 'cancelled', seq: 99 }, JSON.stringify(ls)]);
-    expect((await db.query('select doc_no, status, seq from invoice')).rows).toEqual([{ doc_no: 'INV/2026-27/0001', status: 'active', seq: 1 }]);
+    expect((await db.query('select doc_no, status, seq from invoice')).rows).toEqual([{ doc_no: 'INV/2026-27/0099', status: 'active', seq: 99 }]);
   });
 
   test('negative stock is allowed', async () => {

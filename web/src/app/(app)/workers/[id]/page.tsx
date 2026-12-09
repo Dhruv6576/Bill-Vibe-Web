@@ -28,7 +28,7 @@ export default async function WorkerPage({ params, searchParams }: { params: Pro
       .then((r) => must(r) as (WorkerPayment & { id: string })[]),
   ]);
   if (!w) notFound();
-  const { sheet, previous, advances, paid, toPay } = monthBalance(w, month, days, payments, today);
+  const { sheet, advances, paid, toPay } = monthBalance(w, month, days, payments, today);
   const monthPays = payments.filter((p) => p.month === month);
   const c = sheet.count;
 
@@ -60,7 +60,7 @@ export default async function WorkerPage({ params, searchParams }: { params: Pro
             [t('Weekly off (paid)'), w.weekly_off === null ? t('No weekly off') : t(WEEKDAYS_LONG[w.weekly_off]), false],
             [t('Joined on'), formatDate(w.joined_on), false],
             [t('Left on'), w.left_on ? formatDate(w.left_on) : '—', false],
-            [t('Working days this month'), `${c.present + c.half_day} / ${sheet.rows.filter((r) => r.status !== 'off' && r.status !== 'not_joined' && r.status !== 'left').length}`, false],
+            [t('Working days this month'), `${c.present + c.half_day} / ${sheet.rows.filter((r) => r.status !== 'off' && r.status !== 'off_unpaid' && r.status !== 'not_joined' && r.status !== 'left').length}`, false],
           ] as const).map(([label, value, money]) => (
             <div key={label} className="min-w-0">
               <dt className="text-muted-foreground">{label}</dt>
@@ -86,8 +86,9 @@ export default async function WorkerPage({ params, searchParams }: { params: Pro
           </div>
         </div>
         <div className="h-2 overflow-hidden rounded-full bg-hover-2" aria-hidden><div className="h-full rounded-full bg-[linear-gradient(90deg,var(--gold-1),var(--gold-2))]" style={{ width: `${pct}%` }} /></div>
+        {/* This month only: earlier months are not added in (they still count when he leaves and is settled). */}
         <dl className="grid grid-cols-3 gap-2 text-sm">
-          <div><dt className="text-muted-foreground">{t('From earlier months')}</dt><dd className={`num font-semibold ${previous < 0 ? 'text-warn' : ''}`}>{formatINR(previous)}</dd></div>
+          <div><dt className="text-muted-foreground">{t('Earned so far')}</dt><dd className="num font-semibold">{formatINR(sheet.earned)}</dd></div>
           <div><dt className="text-muted-foreground">{t('Advance (upaad)')}</dt><dd className="num font-semibold text-warn">−{formatINR(advances)}</dd></div>
           <div><dt className="text-muted-foreground">{t('Salary paid')}</dt><dd className="num font-semibold">−{formatINR(paid)}</dd></div>
         </dl>

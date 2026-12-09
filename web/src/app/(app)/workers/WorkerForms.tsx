@@ -122,12 +122,13 @@ const CELL: Record<DayStatus, { short: string; word: string; cell: string; badge
   overtime: { short: '+', word: k('Overtime'), cell: 'bg-sky-500/10 border-sky-500/40', badge: 'bg-sky-600 text-white' },
   paid_leave: { short: k('PL'), word: k('Paid leave'), cell: 'bg-gold/10 border-gold/40', badge: 'bg-[linear-gradient(180deg,var(--gold-1),var(--gold-2))] text-[#141311]' },
   off: { short: k('Off'), word: k('Off'), cell: 'bg-hover-2 border-transparent', badge: 'bg-foreground/10 text-muted-foreground' },
+  off_unpaid: { short: k('Off'), word: k('Off, unpaid'), cell: 'bg-pay-soft/40 border-pay/25', badge: 'bg-pay/20 text-pay' },
   future: { short: '', word: '', cell: 'bg-card border-border', badge: '' },
   not_joined: { short: '', word: '', cell: 'bg-transparent border-transparent opacity-40', badge: '' },
   left: { short: '×', word: k('Left'), cell: 'bg-pay-soft/30 border-transparent opacity-70', badge: 'bg-pay/20 text-pay' }, // after leaving: never paid
 };
 const DOW = [k('Sun'), k('Mon'), k('Tue'), k('Wed'), k('Thu'), k('Fri'), k('Sat')];
-const LEGEND: DayStatus[] = ['present', 'absent', 'half_day', 'short', 'overtime', 'paid_leave', 'off'];
+const LEGEND: DayStatus[] = ['present', 'absent', 'half_day', 'short', 'overtime', 'paid_leave', 'off', 'off_unpaid'];
 
 /** Month as a calendar. Tap a day to change it: the choice saves at once (hours on Save). */
 export function AttendanceCalendar({ workerId, rows, today, weeklyOff }: { workerId: string; rows: DayRow[]; today: string; weeklyOff: number | null }) {
@@ -140,7 +141,7 @@ export function AttendanceCalendar({ workerId, rows, today, weeklyOff }: { worke
   const pick = (r: DayRow) => {
     if (r.status === 'not_joined' || r.status === 'left') return;
     setOpen(r);
-    setKind(r.status === 'off' || r.status === 'future' ? 'present' : (r.status as DayKind));
+    setKind(r.status === 'off' || r.status === 'off_unpaid' || r.status === 'future' ? 'present' : (r.status as DayKind));
     setH(r.hours ? String(r.hours) : '');
   };
   const choose = async (k: DayKind, hrs = '') => {
@@ -171,7 +172,11 @@ export function AttendanceCalendar({ workerId, rows, today, weeklyOff }: { worke
               <button key={r.date} type="button" disabled={locked} onClick={() => pick(r)}
                 aria-label={`${dayName(r.date)}: ${t(DAY_LABEL[r.status])}${r.hours ? ` ${r.hours} h` : ''}`}
                 className={`flex h-14 flex-col justify-between rounded-xl border p-1 text-left transition active:scale-95 sm:h-[72px] sm:p-1.5 ${c.cell} ${futureOff ? 'opacity-60' : ''} ${r.date === today ? 'ring-2 ring-gold ring-offset-2 ring-offset-card' : ''} ${locked ? 'cursor-default' : 'hover:border-foreground/30'}`}>
-                <span className={`px-0.5 text-xs font-semibold tabular-nums sm:text-sm ${r.date === today ? 'text-gold' : ''}`}>{Number(r.date.slice(8))}</span>
+                <span className="flex items-baseline justify-between gap-0.5">
+                  <span className={`px-0.5 text-xs font-semibold tabular-nums sm:text-sm ${r.date === today ? 'text-gold' : ''}`}>{Number(r.date.slice(8))}</span>
+                  {/* That day's pay (rupees). Nothing for days not yet come or not counted. */}
+                  {!locked && r.status !== 'future' && <span className={`truncate text-[9px] font-semibold tabular-nums sm:text-[11px] ${r.paise ? 'text-muted-foreground' : 'text-pay'}`}>₹{Math.round(r.paise / 100)}</span>}
+                </span>
                 {c.badge && (
                   <span className={`rounded-md py-0.5 text-center text-[10px] leading-tight font-bold sm:text-[11px] ${c.badge}`}>
                     <span className="sm:hidden">{t(c.short)}{hrs}</span>
@@ -233,6 +238,8 @@ export function WorkerLeaving({ worker, owed }: { worker: Worker; owed: number }
   const remove = useSave(removeWorker);
   const [date, setDate] = useState(todayIST());
   const [asking, setAsking] = useState(false);
+  const [backOn, setBackOn] = useState(todayIST());
+  const [askBack, setAskBack] = useState(false);
   if (!worker.left_on) {
     return (
       <section className="card space-y-3">
@@ -268,8 +275,19 @@ export function WorkerLeaving({ worker, owed }: { worker: Worker; owed: number }
           onClick={async () => { const r = await remove.run(worker.id); if (r.ok) router.push('/workers'); }}>
           {remove.state === 'saving' ? t('Saving…') : t('Settled: remove worker')}
         </button>
-        <button type="button" className="btn btn-quiet" disabled={back.state === 'saving'} onClick={() => back.run(worker.id)}>{t('He came back')}</button>
+        {!askBack && <button type="button" className="btn btn-quiet" onClick={() => setAskBack(true)}>{t('He came back')}</button>}
       </div>
+      {askBack && (
+        <div className="flex flex-wrap items-end gap-2">
+          <label className="field"><span>{t('Came back on')}</span>
+            <input type="date" value={backOn} onChange={(e) => setBackOn(e.target.value)} /></label>
+          <button type="button" className="btn btn-primary" disabled={back.state === 'saving' || !backOn}
+            onClick={async () => { const r = await back.run({ id: worker.id, date: backOn }); if (r.ok) setAskBack(false); }}>
+            {back.state === 'saving' ? t('Saving…') : t('Save')}
+          </button>
+          <button type="button" className="btn btn-quiet" onClick={() => setAskBack(false)}>{t('Cancel')}</button>
+        </div>
+      )}
       {(remove.state === 'error' || back.state === 'error') && <p className="text-sm text-pay">{remove.error ?? back.error}</p>}
     </section>
   );

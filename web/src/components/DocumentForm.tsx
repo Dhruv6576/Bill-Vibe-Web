@@ -21,6 +21,8 @@ import type { SaveResult } from '@/lib/save';
 import { GST_STATES, stateName } from '@/lib/states';
 import type { Business, Party } from '@/lib/types';
 import { useSave } from '@/lib/useSave';
+import { rateFromTotal } from '@/lib/gst';
+import { QuickItem } from '@/components/QuickItem';
 
 type Line = {
   key: string; item_id: string; description: string; hsn: string; qty: string; unit: string;
@@ -34,6 +36,8 @@ type Form = {
   arrivals: string[];
   /** Invoices: the day the money should be in ('' = none). */
   due_date: string;
+  /** Invoices: number typed by hand ('' = the suggested next number). */
+  seq: string;
 };
 
 const DRAFT_KEY = 'draft:invoice';
@@ -51,6 +55,7 @@ function fromDoc(doc: DocRow): Form {
     shop_id: doc.shop_id ?? 1, show_amounts: doc.show_amounts ?? true, show_bank: doc.show_bank ?? true, parcels: doc.parcels ?? null,
     arrivals: (doc.incoming ?? []).map((p) => p.expected_date),
     due_date: doc.due_date ?? '',
+    seq: '',
     lines: doc.lines.map((l) => ({
       key: newKey(), item_id: l.item_id, description: l.description, hsn: l.hsn ?? '', qty: String(Number(l.qty)), unit: l.unit,
       rate: rs(l.rate_paise), discount_pct: String(Number(l.discount_pct)), gst_rate: String(l.gst_rate), itc_eligible: l.itc_eligible ?? true,
@@ -61,7 +66,7 @@ function fromDoc(doc: DocRow): Form {
 const emptyForm = (party?: Party): Form => ({
   id: crypto.randomUUID(), date: todayIST(), party_id: party?.id ?? '', place_of_supply: party?.state_code ?? '',
   supplier_bill_no: '', freight: '', packing: '', bill_discount: '', notes: '', lines: [],
-  shop_id: 1, show_amounts: true, show_bank: true, parcels: null, arrivals: [], due_date: '',
+  shop_id: 1, show_amounts: true, show_bank: true, parcels: null, arrivals: [], due_date: '', seq: '',
 });
 
 function readDraft(): Form | null {
@@ -71,8 +76,10 @@ function writeDraft(f: Form | null) {
   try { if (f) localStorage.setItem(DRAFT_KEY, JSON.stringify(f)); else localStorage.removeItem(DRAFT_KEY); } catch { /* storage blocked: draft is a convenience only */ }
 }
 
-export function DocumentForm({ mode, parties, items, shops, doc, copyFrom, defaultPartyId, lastRates = {}, images = {}, save: action }: {
+export function DocumentForm({ mode, parties, items: serverItems, shops, doc, copyFrom, defaultPartyId, lastRates = {}, images = {}, nextSeq = {}, save: action }: {
   images?: DocImages;
+  /** Invoices: next invoice number per shop (this financial year), shown filled in. */
+  nextSeq?: Record<number, number>;
   mode: 'invoice' | 'purchase';
   /** Both shops; the bill is made under one of them. */
   shops: Business[];
@@ -99,6 +106,12 @@ export function DocumentForm({ mode, parties, items, shops, doc, copyFrom, defau
     return emptyForm(parties.find((p) => p.id === defaultPartyId));
   });
   const [draft, setDraft] = useState<Form | null>(null);
+  // Items added from this form ("add new item") until the page reloads with them.
+  const [newItems, setNewItems] = useState<ItemWithStock[]>([]);
+  const items = useMemo(() => [...serverItems, ...newItems], [serverItems, newItems]);
+  const [quick, setQuick] = useState<string | null>(null);
+  // Line whose "total with GST" box is being typed in, with the typed text.
+  const [typing, setTyping] = useState<{ key: string; text: string } | null>(null);
 
   // localStorage only exists after hydration, so the draft is read in an effect.
   // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -130,8 +143,8 @@ export function DocumentForm({ mode, parties, items, shops, doc, copyFrom, defau
   const set = (patch: Partial<Form>) => setF((x) => ({ ...x, ...patch }));
   const setLine = (key: string, patch: Partial<Line>) => setF((x) => ({ ...x, lines: x.lines.map((l) => (l.key === key ? { ...l, ...patch } : l)) }));
 
-  const addItem = (itemId: string) => {
-    const it = itemById.get(itemId);
+  const addItem = (itemId: string, fresh?: ItemWithStock) => {
+    const it = fresh ?? itemById.get(itemId);
     if (!it) return;
     const rate = mode === 'invoice' ? it.sale_rate_paise : it.purchase_rate_paise;
     setF((x) => {
@@ -159,10 +172,18 @@ export function DocumentForm({ mode, parties, items, shops, doc, copyFrom, defau
   const missing = !f.party_id ? (mode === 'invoice' ? t('Choose the customer') : t('Choose the supplier')) : f.lines.length === 0 ? t('Add at least one item')
     : packing ? `Parcels: ${packing}` : f.arrivals.some((d) => !d) ? t('Fill the arrival date of every parcel') : '';
 
+  // Invoice number: filled with the next number (or this invoice's own); only a changed number is sent.
+  const suggestedSeq = doc ? (doc.seq ?? 0) : (nextSeq[f.shop_id] ?? 0);
+  const seqText = f.seq || (suggestedSeq ? String(suggestedSeq) : '');
+  const seqToSend = f.seq && Number(f.seq) !== suggestedSeq ? f.seq : '';
+  const fyNow = (() => { const y = Number(f.date.slice(0, 4)), m = Number(f.date.slice(5, 7)); const s = m >= 4 ? y : y - 1; return `${s}-${String(s + 1).slice(2)}`; })();
+  const docNoPreview = seqText && business?.invoice_prefix ? `${business.invoice_prefix}/${fyNow}/${seqText.padStart(4, '0')}` : doc?.doc_no;
+
   const submit = async () => {
     if (missing) return;
     const r = await save.run({
       ...f,
+      seq: mode === 'invoice' ? seqToSend : '',
       lines: f.lines.map((l) => ({ ...l, gst_rate: noGst ? '0' : l.gst_rate, itc_eligible: mode === 'purchase' ? l.itc_eligible : undefined })),
       parcels: mode === 'invoice' ? f.parcels : null,
       arrivals: mode === 'purchase' ? f.arrivals : [],
@@ -188,7 +209,7 @@ export function DocumentForm({ mode, parties, items, shops, doc, copyFrom, defau
   const showPaper = canPreview && view !== 'form';
 
   const previewDoc: DocRow = {
-    id: f.id, date: f.date, party_id: f.party_id, inter_state: interState, place_of_supply: f.place_of_supply, doc_no: doc?.doc_no,
+    id: f.id, date: f.date, party_id: f.party_id, inter_state: interState, place_of_supply: f.place_of_supply, doc_no: mode === 'invoice' ? docNoPreview : doc?.doc_no,
     status: 'active', freight_paise: paise(f.freight), packing_paise: paise(f.packing), bill_discount_paise: paise(f.bill_discount),
     taxable_paise: totals?.taxablePaise ?? 0, cgst_paise: totals?.cgst ?? 0, sgst_paise: totals?.sgst ?? 0, igst_paise: totals?.igst ?? 0,
     round_off_paise: totals?.roundOffPaise ?? 0, total_paise: totals?.totalPaise ?? 0, notes: f.notes || null,
@@ -247,6 +268,16 @@ export function DocumentForm({ mode, parties, items, shops, doc, copyFrom, defau
           </div>
           {doc && <p className="mt-1 text-xs text-muted-foreground">{t('A saved bill stays in its shop.')}</p>}
         </fieldset>
+        {mode === 'invoice' && (
+          <label className="field w-48">
+            <span>{t('Invoice number')}</span>
+            <span className="flex items-center gap-1.5">
+              <span className="shrink-0 text-xs text-muted-foreground">{business?.invoice_prefix}/{fyNow}/</span>
+              <input inputMode="numeric" value={seqText} onChange={(e) => set({ seq: e.target.value.replace(/\D/g, '').slice(0, 6) })} className="min-w-0" />
+            </span>
+            <small className="text-xs text-muted-foreground">{t('Change it to use your own number.')}</small>
+          </label>
+        )}
         {mode === 'invoice' && (
           <fieldset>
             <legend className="mb-1.5 text-[0.85rem] font-medium text-muted-foreground">{t('Print prices on the invoice?')}</legend>
@@ -391,7 +422,32 @@ export function DocumentForm({ mode, parties, items, shops, doc, copyFrom, defau
                     <TriangleAlert className="size-4" aria-hidden />{t('Only {n} in stock. You can still save.', { n: available })}
                   </span>
                 ) : <span />}
-                <span className="num"><span className="text-muted-foreground">{t('Amount')} </span><strong>{totals ? formatINR(totals.lines[idx].taxablePaise) : ''}</strong>{!noGst && <span className="text-muted-foreground"> + GST</span>}</span>
+                {(() => {
+                  const tl = totals?.lines[idx];
+                  const gstPaise = tl ? tl.cgst + tl.sgst + tl.igst : 0;
+                  const lineTotal = tl ? tl.taxablePaise + gstPaise : 0;
+                  return (
+                    <div className="flex flex-wrap items-end justify-end gap-3">
+                      <span className="num pb-2.5 text-sm text-muted-foreground">
+                        {formatINR(tl?.taxablePaise ?? 0)}{!noGst && <> + {t('GST')} {formatINR(gstPaise)}</>} =
+                      </span>
+                      {/* Total of this line. Type a total to work the rate out backwards (GST and discount taken off, then ÷ qty). */}
+                      <label className="field w-36">
+                        <span>{noGst ? t('Total ₹') : t('Total with GST ₹')}</span>
+                        <input inputMode="decimal" className="num font-semibold"
+                          value={typing?.key === l.key ? typing.text : lineTotal ? groupINR(String(lineTotal / 100)) : ''}
+                          onFocus={() => setTyping({ key: l.key, text: lineTotal ? groupINR(String(lineTotal / 100)) : '' })}
+                          onBlur={() => setTyping(null)}
+                          onChange={(e) => {
+                            const text = groupINR(e.target.value);
+                            setTyping({ key: l.key, text });
+                            const rate = rateFromTotal(paise(text), num(l.qty), noGst ? 0 : num(l.gst_rate), num(l.discount_pct));
+                            if (rate !== null) setLine(l.key, { rate: rs(rate) });
+                          }} />
+                      </label>
+                    </div>
+                  );
+                })()}
               </div>
             </div>
           );
@@ -399,8 +455,13 @@ export function DocumentForm({ mode, parties, items, shops, doc, copyFrom, defau
         <div className="rounded-xl border-2 border-dashed border-primary/25 bg-card p-4">
           <Picker label={t('Add item')} placeholder={t('Search item name')} autoFocus={!!party && f.lines.length === 0 && !doc}
             options={items.map((i) => ({ id: i.id, label: i.name, sub: `${i.stock} ${i.unit} in stock` }))}
-            onPick={addItem}
+            onPick={(id) => addItem(id)}
+            onCreate={(q) => setQuick(q)} createLabel={(q) => t('Add "{name}" as a new item', { name: q })}
             empty={<>{t('No match.')} <Link href="/items/new" className="font-medium text-primary underline">{t('Add a new item')}</Link></>} add={<Link href="/items/new" className="font-medium text-primary underline">{t('Add a new item')}</Link>} />
+          {quick !== null && (
+            <QuickItem name={quick} mode={mode} noGst={noGst} onClose={() => setQuick(null)}
+              onSaved={(it) => { setNewItems((x) => [...x, it]); addItem(it.id, it); setQuick(null); }} />
+          )}
         </div>
       </section>
 

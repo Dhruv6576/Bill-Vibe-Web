@@ -1,6 +1,6 @@
 'use client';
 
-import { CornerDownLeft, Search } from 'lucide-react';
+import { CornerDownLeft, Plus, Search } from 'lucide-react';
 import { useId, useState } from 'react';
 import { useT } from '@/components/I18n';
 
@@ -9,10 +9,12 @@ export type PickerOption = { id: string; label: string; sub?: string };
 const initials = (s: string) => s.trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? '').join('');
 
 /** Type-to-search list. Tap, or arrow keys and Enter, picks. Works the same on phone and PC. */
-export function Picker({ label, placeholder, options, onPick, autoFocus, empty, add }: {
+export function Picker({ label, placeholder, options, onPick, autoFocus, empty, add, onCreate, createLabel }: {
   label: string; placeholder: string; options: PickerOption[]; onPick: (id: string) => void; autoFocus?: boolean; empty?: React.ReactNode;
   /** Shown under the matches, e.g. a link to add a new one. */
   add?: React.ReactNode;
+  /** With text typed and no exact match: a button to create a new one with that name. */
+  onCreate?: (text: string) => void; createLabel?: (text: string) => string;
 }) {
   const t = useT();
   const [q, setQ] = useState('');
@@ -64,6 +66,12 @@ export function Picker({ label, placeholder, options, onPick, autoFocus, empty, 
             ))}
           </ul>
           {matches.length > 0 && add && <div className="border-t px-3.5 py-2 text-xs text-muted-foreground">{add}</div>}
+          {onCreate && q.trim() && !options.some((o) => o.label.trim().toLowerCase() === q.trim().toLowerCase()) && (
+            <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => { onCreate(q.trim()); setQ(''); setOpen(false); }}
+              className="flex w-full items-center gap-2 border-t px-3.5 py-3 text-left text-sm font-semibold text-gold hover:bg-hover-2">
+              <Plus className="size-4 shrink-0" aria-hidden />{createLabel ? createLabel(q.trim()) : q.trim()}
+            </button>
+          )}
         </div>
       )}
     </div>

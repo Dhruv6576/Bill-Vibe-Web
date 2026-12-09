@@ -66,11 +66,16 @@ export async function markWorkerLeft(args: { id: string; date: string }) {
   });
 }
 
-/** He came back: days count again. */
-export async function undoWorkerLeft(id: string) {
+/** He came back on `date`: days count again from then; the days he was away stay unpaid (shown as Left). */
+export async function undoWorkerLeft(args: { id: string; date: string }) {
   return attempt(async () => {
+    const id = parse(uuid, args.id);
+    const date = parse(isoDate, args.date);
     const supabase = await ownerSupabase();
-    maybe(await supabase.from('worker').update({ left_on: null }).eq('id', parse(uuid, id)));
+    const w = maybe(await supabase.from('worker').select('left_on, away').eq('id', id).maybeSingle()) as { left_on: string | null; away: { left: string; back: string }[] | null } | null;
+    if (!w?.left_on) throw new Error('He has not left');
+    if (date <= w.left_on) throw new Error('Coming back must be after his last working day');
+    maybe(await supabase.from('worker').update({ left_on: null, away: [...(w.away ?? []), { left: w.left_on, back: date }] }).eq('id', id));
     revalidatePath('/', 'layout');
     return { id };
   });

@@ -1,22 +1,26 @@
 import { k } from './i18n';
 
 // Monthly-salary maths for workers. Every working day is present unless an exception says otherwise.
-// One day = salary ÷ days in the month (the weekly off is paid). One hour = one day ÷ shift hours.
+// One day = salary ÷ days in the month. One hour = one day ÷ shift hours.
+// The weekly off is paid only when he was not absent on any working day of that week before it (from the
+// month's 1st or the previous weekly off). Paid leave, half day, short and overtime count as present.
 
 export type Worker = {
   id: string; name: string; phone: string | null; monthly_salary_paise: number; start_time: string; end_time: string;
   weekly_off: number | null; joined_on: string; left_on: string | null; note: string | null; deleted_at?: string | null;
+  /** Earlier gaps: he left after `left` and came back on `back`. Days in between are unpaid, shown as Left. */
+  away?: { left: string; back: string }[] | null;
 };
 export type DayKind = 'present' | 'absent' | 'half_day' | 'short' | 'overtime' | 'paid_leave';
 export type WorkerDay = { date: string; kind: DayKind; hours: number | null; note?: string | null };
 export type WorkerPayment = { id?: string; date: string; month: string; kind: 'advance' | 'salary'; amount_paise: number; mode?: string; note?: string | null };
 
-export type DayStatus = DayKind | 'off' | 'not_joined' | 'left' | 'future';
+export type DayStatus = DayKind | 'off' | 'off_unpaid' | 'not_joined' | 'left' | 'future';
 export type DayRow = { date: string; status: DayStatus; hours: number | null; note: string | null; paise: number };
 
 export const DAY_LABEL: Record<DayStatus, string> = {
   present: k('Present'), absent: k('Absent'), half_day: k('Half day'), short: k('Left early / late'), overtime: k('Overtime'),
-  paid_leave: k('Paid leave'), off: k('Weekly off (paid)'), not_joined: k('Before joining'), left: k('After leaving'), future: k('Not yet'),
+  paid_leave: k('Paid leave'), off: k('Weekly off (paid)'), off_unpaid: k('Weekly off (unpaid, absent that week)'), not_joined: k('Before joining'), left: k('After leaving'), future: k('Not yet'),
 };
 
 const minutes = (t: string) => { const [h, m] = t.split(':').map(Number); return h * 60 + (m || 0); };
@@ -44,18 +48,35 @@ export function monthSheet(w: Worker, month: string, days: WorkerDay[], today: s
     }
   };
 
+  const away = (date: string) => (w.left_on !== null && date > w.left_on) || (w.away ?? []).some((a) => date > a.left && date < a.back);
+  const kindOn = (date: string): DayKind | 'off' | 'not_joined' | 'left' => {
+    if (date < w.joined_on) return 'not_joined';
+    if (away(date)) return 'left';
+    const ex = byDate.get(date);
+    if (ex && ex.kind !== 'present') return ex.kind;
+    return w.weekly_off !== null && weekday(date) === w.weekly_off ? 'off' : 'present';
+  };
+  // Weekly off is unpaid when any working day since the month's 1st or the last weekly off was absent or away.
+  const offPaid = (d: number) => {
+    for (let e = d - 1; e >= 1; e--) {
+      const k = kindOn(`${month}-${String(e).padStart(2, '0')}`);
+      if (k === 'off') return true;
+      if (k === 'absent' || k === 'left') return false;
+    }
+    return true;
+  };
+
   let earned = 0;
   let full = 0;
-  const count = { present: 0, absent: 0, half_day: 0, short_hours: 0, overtime_hours: 0, paid_leave: 0, off: 0 };
+  const count = { present: 0, absent: 0, half_day: 0, short_hours: 0, overtime_hours: 0, paid_leave: 0, off: 0, off_unpaid: 0 };
   const rows: DayRow[] = [];
   for (let d = 1; d <= dim; d++) {
     const date = `${month}-${String(d).padStart(2, '0')}`;
     const ex = byDate.get(date);
-    if (date < w.joined_on) { rows.push({ date, status: 'not_joined', hours: null, note: null, paise: 0 }); continue; }
-    if (w.left_on && date > w.left_on) { rows.push({ date, status: 'left', hours: null, note: null, paise: 0 }); continue; }
-    const isOff = w.weekly_off !== null && weekday(date) === w.weekly_off;
-    const kind: DayKind | 'off' = ex && ex.kind !== 'present' ? ex.kind : isOff ? 'off' : 'present';
-    const v = value(kind, ex?.hours ?? null);
+    const k0 = kindOn(date);
+    if (k0 === 'not_joined' || k0 === 'left') { rows.push({ date, status: k0, hours: null, note: null, paise: 0 }); continue; }
+    const kind: DayKind | 'off' | 'off_unpaid' = k0 === 'off' && !offPaid(d) ? 'off_unpaid' : k0;
+    const v = kind === 'off_unpaid' ? 0 : value(kind, ex?.hours ?? null);
     full += v;
     if (date > today) { rows.push({ date, status: 'future', hours: ex?.hours ?? null, note: ex?.note ?? null, paise: 0 }); continue; }
     earned += v;
@@ -69,9 +90,8 @@ export function monthSheet(w: Worker, month: string, days: WorkerDay[], today: s
 }
 
 /**
- * Money for one month, with everything before it carried in:
- * previous = earned − paid for all months before; toPay = previous + earned this month − paid this month.
- * A negative toPay is advance given beyond what was earned; it comes off the next month.
+ * Money for one month. toPay = earned this month − advances − salary paid this month (this month only).
+ * previous = earned − paid for all months before; allTime = previous + toPay (used when he leaves).
  */
 export function monthBalance(w: Worker, month: string, days: WorkerDay[], payments: WorkerPayment[], today: string) {
   let previous = 0;
@@ -83,11 +103,12 @@ export function monthBalance(w: Worker, month: string, days: WorkerDay[], paymen
   const mine = payments.filter((p) => p.month === month);
   const advances = mine.filter((p) => p.kind === 'advance').reduce((t, p) => t + Number(p.amount_paise), 0);
   const paid = mine.filter((p) => p.kind === 'salary').reduce((t, p) => t + Number(p.amount_paise), 0);
-  return { sheet, previous, advances, paid, toPay: previous + sheet.earned - advances - paid };
+  const toPay = sheet.earned - advances - paid;
+  return { sheet, previous, advances, paid, toPay, allTime: previous + toPay };
 }
 
 /** What is still owed to a worker who left, across all months (positive = we owe him, negative = extra advance). */
 export function settlement(w: Worker, days: WorkerDay[], payments: WorkerPayment[], today: string): number {
   const last = [w.left_on ?? today, ...payments.map((p) => `${p.month}-01`)].map((d) => d.slice(0, 7)).sort().at(-1)!;
-  return monthBalance(w, last, days, payments, today).toPay;
+  return monthBalance(w, last, days, payments, today).allTime;
 }

@@ -101,3 +101,14 @@ test('money boxes get Indian commas while typing', () => {
   expect(groupINR('')).toBe('');
   expect(groupINR('₹ 2,30,500.84')).toBe('2,30,500.84');
 });
+
+test('rate from a total with GST: 150 pcs for ₹1,770 at 18% is ₹10 each', async () => {
+  const { rateFromTotal, calcDocument } = await import('./gst');
+  expect(rateFromTotal(177000, 150, 18, 0)).toBe(1000);
+  expect(rateFromTotal(100000, 4, 0, 0)).toBe(25000); // no GST shop
+  expect(rateFromTotal(1000, 0, 18, 0)).toBeNull();
+  // Round trip stays within a few paise.
+  const r = rateFromTotal(99999, 7, 18, 5)!;
+  const d = calcDocument({ lines: [{ qty: 7, ratePaise: r, discountPct: 5, gstRate: 18 }], freightPaise: 0, packingPaise: 0, billDiscountPaise: 0, interState: false });
+  expect(Math.abs(d.lines[0].taxablePaise + d.lines[0].cgst + d.lines[0].sgst - 99999)).toBeLessThan(10);
+});
