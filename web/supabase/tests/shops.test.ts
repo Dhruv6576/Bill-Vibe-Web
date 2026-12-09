@@ -128,3 +128,15 @@ test('invoice number typed by hand: used as is, refused if taken, next one conti
   await expect(saveNo(9, a.id)).rejects.toThrow(/already exists/);
   expect(await next()).toBe(21);
 });
+
+test('a saved purchase cannot move to the other shop', async () => {
+  const id = randomUUID();
+  const header = (shop: number) => ({
+    shop_id: shop, date: '2026-12-03', party_id: party, inter_state: false, supplier_bill_no: 'B1', freight_paise: 0, packing_paise: 0,
+    bill_discount_paise: 0, taxable_paise: 10000, cgst_paise: 900, sgst_paise: 900, igst_paise: 0, round_off_paise: 0, total_paise: 11800, notes: null,
+  });
+  const ls = JSON.stringify([{ ...line(18), itc_eligible: true }]);
+  await ownerQuery(db, 'select save_purchase($1, $2, $3)', [id, header(1), ls]);
+  await ownerQuery(db, 'select save_purchase($1, $2, $3)', [id, header(1), ls]); // edit in the same shop is fine
+  await expect(ownerQuery(db, 'select save_purchase($1, $2, $3)', [id, header(2), ls])).rejects.toThrow(/stays in its shop/);
+});

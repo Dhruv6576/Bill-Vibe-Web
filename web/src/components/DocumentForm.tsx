@@ -245,7 +245,9 @@ export function DocumentForm({ mode, parties, items: serverItems, shops, doc, co
         </div>
       )}
       <div className={showForm && showPaper ? 'grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]' : ''}>
-    <form className={`min-w-0 space-y-4 ${showForm ? '' : 'hidden'}`} onSubmit={(e) => { e.preventDefault(); submit(); }}>
+    {/* Enter never saves the bill (it picks items and moves between boxes); only the Save button does. */}
+    <form className={`min-w-0 space-y-4 ${showForm ? '' : 'hidden'}`} onSubmit={(e) => { e.preventDefault(); submit(); }}
+      onKeyDown={(e) => { if (e.key === 'Enter' && e.target instanceof HTMLInputElement) e.preventDefault(); }}>
       {draft && (
         <div role="status" className="flex flex-wrap items-center gap-3 rounded-xl border border-warn/40 bg-warn-soft p-4">
           <span className="min-w-0 flex-1 text-warn">{t('You have an unsaved invoice from before.')}</span>
@@ -259,7 +261,7 @@ export function DocumentForm({ mode, parties, items: serverItems, shops, doc, co
         <fieldset>
           <legend className="mb-1.5 text-[0.85rem] font-medium text-muted-foreground">{t('Shop')}</legend>
           <div className="flex gap-2">
-            {shops.map((s) => (
+            {shops.filter((s) => !doc || s.id === f.shop_id).map((s) => (
               <button key={s.id} type="button" disabled={!!doc && s.id !== f.shop_id} aria-pressed={f.shop_id === s.id} onClick={() => chooseShop(s.id)}
                 className={`min-h-11 rounded-full border px-4 text-sm font-semibold transition-colors disabled:opacity-40 ${f.shop_id === s.id ? `${SHOP_TONE[s.id]} border-current` : 'border-border text-muted-foreground hover:bg-hover-2'}`}>
                 {shopLabel(s)}<span className="ml-1.5 text-xs font-normal opacity-80">{s.gst_registered ? 'GST' : t('No GST')}</span>

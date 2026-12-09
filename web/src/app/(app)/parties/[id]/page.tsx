@@ -113,7 +113,9 @@ export default async function PartyPage({ params, searchParams }: { params: Prom
       <div className="flex flex-wrap gap-2">
         {supplierFirst ? [pay, receive] : [receive, pay]}
         <Link href={`/payments?transfer=1&from=${id}`} className="btn"><ArrowLeftRight aria-hidden />{t('Pays another party')}</Link>
-        <Link href={`/invoices/new?party=${id}`} className="btn"><ReceiptText aria-hidden />{t('New invoice')}</Link>
+        {/* Customers get a new invoice, suppliers a new purchase, "both" gets both. */}
+        {party.kind !== 'supplier' && <Link href={`/invoices/new?party=${id}`} className="btn"><ReceiptText aria-hidden />{t('New invoice')}</Link>}
+        {party.kind !== 'customer' && <Link href={`/purchases/new?party=${id}`} className="btn"><Truck aria-hidden />{t('New purchase')}</Link>}
         <SharePdfButton url={shop ? `/api/pdf/statement/${id}?shop=${shop}` : `/api/pdf/statement/${id}`} filename={`Statement-${party.name.replace(/[^\w-]+/g, '_')}.pdf`} label={t('Share statement')} />
       </div>
       <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
