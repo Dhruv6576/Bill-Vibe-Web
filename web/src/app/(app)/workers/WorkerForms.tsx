@@ -175,7 +175,7 @@ export function AttendanceCalendar({ workerId, rows, today, weeklyOff }: { worke
                 <span className="flex items-baseline justify-between gap-0.5">
                   <span className={`px-0.5 text-xs font-semibold tabular-nums sm:text-sm ${r.date === today ? 'text-gold' : ''}`}>{Number(r.date.slice(8))}</span>
                   {/* That day's pay (rupees). Nothing for days not yet come or not counted. */}
-                  {!locked && r.status !== 'future' && <span className={`truncate text-[9px] font-semibold tabular-nums sm:text-[11px] ${r.paise ? 'text-muted-foreground' : 'text-pay'}`}>₹{Math.round(r.paise / 100)}</span>}
+                  {!locked && r.status !== 'future' && <span className={`truncate rounded-md px-1 text-[11px] leading-5 font-bold tabular-nums sm:px-1.5 sm:text-sm ${r.paise ? 'bg-gold/15 text-gold' : 'bg-pay/15 text-pay'}`}>₹{Math.round(r.paise / 100)}</span>}
                 </span>
                 {c.badge && (
                   <span className={`rounded-md py-0.5 text-center text-[10px] leading-tight font-bold sm:text-[11px] ${c.badge}`}>
