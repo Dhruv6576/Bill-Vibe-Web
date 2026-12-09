@@ -78,7 +78,7 @@ export function InvoicePaper({ doc, business: b, logoUrl, signatureUrl, upiQr, d
         <div className="w-[270px] border-l-[3px] border-[#b8862b] pl-3">
           <Field label="Invoice no." value={doc.doc_no || (draft ? 'Given on save' : '')} strong />
           <Field label="Date" value={pdfDate(doc.date)} />
-          {doc.due_date && <Field label="Payment due" value={pdfDate(doc.due_date)} />}
+          {doc.due_date && <Field label="Payment due" value={pdfDate(doc.due_date)} red strong />}
           {doc.created_at && <Field label="Time" value={formatTime(doc.created_at)} />}
           <Field label="Place of supply" value={doc.place_of_supply ? `${stateName(doc.place_of_supply)} (${doc.place_of_supply})` : '—'} />
           {gst && money && <Field label="Tax" value={doc.inter_state ? 'IGST' : 'CGST + SGST'} />}
@@ -101,7 +101,7 @@ export function InvoicePaper({ doc, business: b, logoUrl, signatureUrl, upiQr, d
             <tr><td colSpan={cols} className="py-6 text-center text-[#9a9387] italic">Add items to see them here</td></tr>
           )}
           {doc.lines.map((l, i) => (
-            <tr key={i} className="border-b border-[#d9d2c5]">
+            <tr key={i} className="border-b border-[#d9d2c5] text-[12.5px] font-semibold">
               <td className="px-1 py-1.5">{i + 1}</td>
               <td className="px-1 font-semibold">{l.description}</td>
               {gst && <td className="px-1">{l.hsn ?? ''}</td>}
@@ -220,10 +220,10 @@ export function InvoicePaper({ doc, business: b, logoUrl, signatureUrl, upiQr, d
   );
 }
 
-function Field({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
+function Field({ label, value, strong, red }: { label: string; value: string; strong?: boolean; red?: boolean }) {
   return (
-    <div className="flex justify-between py-[2px]">
-      <span className="text-[#6b645a]">{label}</span>
+    <div className={`flex justify-between py-[2px] ${red ? 'text-[#a8322a]' : ''}`}>
+      <span className={red ? 'font-semibold' : 'text-[#6b645a]'}>{label}</span>
       <span className={strong ? 'font-bold' : 'font-semibold'}>{value}</span>
     </div>
   );

@@ -31,7 +31,7 @@ export function InvoicePdf({ doc, business: b, logo, signature, upiQr }: Invoice
   // Without prices only #, description, HSN and qty print; a shop without GSTIN (H&D) drops the tax columns and HSN.
   const cols = COLS.filter((c) => (money || ['sn', 'desc', 'hsn', 'qty'].includes(c.key)) && (gst || !['taxable', 'gst', 'hsn'].includes(c.key)));
   const cell = (c: (typeof COLS)[number], v: string, bold = false) => (
-    <Text key={c.key} style={[c.key === 'desc' ? { flex: 1 } : { width: c.w }, { textAlign: 'right' in c ? 'right' : 'left', paddingHorizontal: 3 }, bold ? s.semi : {}]}>{v}</Text>
+    <Text key={c.key} style={[c.key === 'desc' ? { flex: 1 } : { width: c.w }, { textAlign: 'right' in c ? 'right' : 'left', paddingHorizontal: 3 }, bold ? s.bold : {}]}>{v}</Text>
   );
 
   return (
@@ -54,7 +54,7 @@ export function InvoicePdf({ doc, business: b, logo, signature, upiQr }: Invoice
           <View style={{ width: 205, borderLeftWidth: 2.5, borderColor: C.gold, paddingLeft: 10 }}>
             <Field label="Invoice no." value={doc.doc_no ?? ''} strong />
             <Field label="Date" value={pdfDate(doc.date)} />
-            {doc.due_date && <Field label="Payment due" value={pdfDate(doc.due_date)} />}
+            {doc.due_date && <Field label="Payment due" value={pdfDate(doc.due_date)} color={C.red} strong />}
             {doc.created_at && <Field label="Time" value={formatTime(doc.created_at)} />}
             <Field label="Place of supply" value={`${stateName(doc.place_of_supply ?? '')} (${doc.place_of_supply})`} />
             {gst && money && <Field label="Tax" value={doc.inter_state ? 'IGST' : 'CGST + SGST'} />}
@@ -69,7 +69,7 @@ export function InvoicePdf({ doc, business: b, logo, signature, upiQr }: Invoice
             disc: n(l.discount_pct) ? String(n(l.discount_pct)) : '', taxable: amt(n(l.taxable_paise)), gst: `${l.gst_rate}%`,
             amount: amt(n(l.taxable_paise) + n(l.cgst_paise) + n(l.sgst_paise) + n(l.igst_paise)),
           };
-          return <View key={i} style={s.td} wrap={false}>{cols.map((c) => cell(c, v[c.key], c.key === 'desc' || c.key === 'amount'))}</View>;
+          return <View key={i} style={[s.td, { fontSize: 9.4, fontWeight: 600 }]} wrap={false}>{cols.map((c) => cell(c, v[c.key], c.key === 'desc' || c.key === 'amount'))}</View>;
         })}
         <View style={[s.row, { borderBottomWidth: 0.9, borderColor: C.ink, paddingVertical: 4 }]} wrap={false}>
           {cell(COLS[0], '')}

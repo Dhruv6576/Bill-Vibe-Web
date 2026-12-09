@@ -75,11 +75,11 @@ export function Letterhead({ b, logo, title, note }: { b: Business; logo?: strin
 }
 
 /** Small "label / value" pair used in the document details block. */
-export function Field({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
+export function Field({ label, value, strong, color }: { label: string; value: string; strong?: boolean; color?: string }) {
   return (
     <View style={[base.between, { paddingVertical: 1.5 }]}>
-      <Text style={base.muted}>{label}</Text>
-      <Text style={strong ? base.bold : base.semi}>{value}</Text>
+      <Text style={color ? [base.semi, { color }] : base.muted}>{label}</Text>
+      <Text style={[strong ? base.bold : base.semi, color ? { color } : {}]}>{value}</Text>
     </View>
   );
 }
