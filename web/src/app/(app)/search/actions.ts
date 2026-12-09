@@ -1,5 +1,6 @@
 'use server';
 
+import { search } from '@/lib/search';
 import { ownerSupabase } from '@/lib/supabase/server';
 
 export type SearchHit = { kind: 'invoice' | 'party' | 'item'; id: string; title: string; sub: string };
@@ -10,12 +11,18 @@ export async function searchAll(raw: string): Promise<SearchHit[]> {
   if (q.length < 2) return [];
   const supabase = await ownerSupabase();
   const like = `%${q}%`;
-  const [parties, items, invByNo] = await Promise.all([
-    supabase.from('party').select('id, name, phone, gstin').is('deleted_at', null)
-      .or(`name.ilike.${like},phone.ilike.${like},gstin.ilike.${like}`).order('name').limit(6),
-    supabase.from('item').select('id, name, hsn, unit').is('deleted_at', null).or(`name.ilike.${like},hsn.ilike.${like}`).order('name').limit(6),
-    supabase.from('invoice').select('id, doc_no, date, total_paise, party:party_id(name)').ilike('doc_no', like).order('date', { ascending: false }).limit(6),
+  // Parties and items are few: load the names and match them with the app's search rule (spaces and punctuation ignored).
+  // Invoices: by number text, or by the running number when only digits are typed (9 -> .../0009).
+  const seq = /^\d+$/.test(q) ? Number(q) : null;
+  const invSelect = 'id, doc_no, date, total_paise, party:party_id(name)';
+  const [allParties, allItems, invByNo] = await Promise.all([
+    supabase.from('party').select('id, name, nickname, phone, gstin').is('deleted_at', null).order('name'),
+    supabase.from('item').select('id, name, hsn, unit').is('deleted_at', null).order('name'),
+    (seq ? supabase.from('invoice').select(invSelect).or(`doc_no.ilike.${like},seq.eq.${seq}`) : supabase.from('invoice').select(invSelect).ilike('doc_no', like))
+      .order('date', { ascending: false }).limit(6),
   ]);
+  const parties = { data: search(allParties.data ?? [], q, (p) => [p.name, p.nickname, p.phone, p.gstin]).slice(0, 6) };
+  const items = { data: search(allItems.data ?? [], q, (i) => [i.name, i.hsn]).slice(0, 6) };
   const partyIds = (parties.data ?? []).map((p) => p.id);
   const invByParty = partyIds.length
     ? await supabase.from('invoice').select('id, doc_no, date, total_paise, party:party_id(name)').in('party_id', partyIds).order('date', { ascending: false }).limit(6)

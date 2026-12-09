@@ -1,3 +1,4 @@
+import { search } from '@/lib/search';
 import { ChevronRight, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { Empty, Meta, MonthNav, PageHeader, SearchBox } from '@/components/kit';
@@ -28,8 +29,7 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
   const shopById = new Map(shops.map((s) => [s.id, s]));
   const sp = (patch: Record<string, string | undefined>) =>
     `/purchases?${new URLSearchParams(Object.entries({ month, q: q || undefined, shop: shop ? String(shop) : undefined, ...patch }).filter(([, v]) => v) as [string, string][])}`;
-  const needle = q.toLowerCase();
-  const filtered = q ? rows.filter((r) => r.party.name.toLowerCase().includes(needle) || (r.supplier_bill_no ?? '').toLowerCase().includes(needle)) : rows;
+  const filtered = search(rows, q, (r) => [r.supplier_bill_no, r.party.name]);
   const total = filtered.reduce((s, r) => s + Number(r.total_paise), 0);
 
   return (

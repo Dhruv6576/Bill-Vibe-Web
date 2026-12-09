@@ -1,3 +1,4 @@
+import { search } from '@/lib/search';
 import { ChevronRight, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { Empty, Meta, PageHeader, SearchBox, Seg } from '@/components/kit';
@@ -14,10 +15,9 @@ export default async function ItemsPage({ searchParams }: { searchParams: Search
   const { q = '', kind = '', sort = '' } = await searchParams;
   const supabase = await createServerSupabase();
   let query = supabase.from('item').select('*').is('deleted_at', null).order('name');
-  if (q) query = query.ilike('name', `%${q}%`);
   if (kind === 'component' || kind === 'product') query = query.eq('kind', kind);
   const [items, stock] = await Promise.all([
-    query.then((r) => must(r) as Item[]),
+    query.then((r) => search(must(r) as Item[], q, (i) => [i.name, i.hsn])),
     supabase.from('item_stock').select('item_id, qty').then((r) => must(r) as { item_id: string; qty: number }[]),
   ]);
   const qty = new Map(stock.map((s) => [s.item_id, Number(s.qty)]));

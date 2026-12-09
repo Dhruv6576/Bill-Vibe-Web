@@ -1,5 +1,6 @@
 'use client';
 
+import { search } from '@/lib/search';
 import { CornerDownLeft, Plus, Search } from 'lucide-react';
 import { useId, useState } from 'react';
 import { useT } from '@/components/I18n';
@@ -21,8 +22,7 @@ export function Picker({ label, placeholder, options, onPick, autoFocus, empty, 
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const listId = useId();
-  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
-  const matches = options.filter((o) => words.every((w) => `${o.label} ${o.sub ?? ''}`.toLowerCase().includes(w))).slice(0, 8);
+  const matches = search(options, q, (o) => [o.label, o.sub]).slice(0, 8);
   const at = Math.min(active, Math.max(0, matches.length - 1));
   const pick = (id: string) => { onPick(id); setQ(''); setOpen(false); setActive(0); };
 

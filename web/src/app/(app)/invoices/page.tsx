@@ -1,3 +1,4 @@
+import { search } from '@/lib/search';
 import { ArrowDownLeft, ArrowUpDown, Download, Eye, FileText, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { Empty, MonthNav, PageHeader, SearchBox } from '@/components/kit';
@@ -51,8 +52,8 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Sea
   const statusOf = (r: Row): string => (r.status === 'cancelled' ? 'cancelled' : alloc.get(r.id)?.status ?? 'unpaid');
   const dueOf = (r: Row): number => (r.status === 'cancelled' ? 0 : (alloc.get(r.id) as InvoiceStatus | undefined)?.due ?? Number(r.total_paise));
 
-  const needle = q.toLowerCase();
-  const searched = q ? rows.filter((r) => [r.doc_no, r.party.name, r.party.phone ?? '', r.party.gstin ?? ''].some((s) => s.toLowerCase().includes(needle))) : rows;
+  // Typing just the number (9) finds SHE/2026-27/0009 first.
+  const searched = search(rows, q, (r) => [r.doc_no.split('/').pop()?.replace(/^0+/, ''), r.doc_no, r.party.name, r.party.phone, r.party.gstin]);
   const count = (tb: Tab) => (tb === 'all' ? searched.filter((r) => r.status !== 'cancelled').length : searched.filter((r) => statusOf(r) === tb).length);
   const shown = searched.filter((r) => (tab === 'all' ? true : statusOf(r) === tab))
     .sort((a, b) => dir * (sort === 'party' ? a.party.name.localeCompare(b.party.name)

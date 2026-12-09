@@ -1,3 +1,4 @@
+import { search } from '@/lib/search';
 import { ChevronRight, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { Balance } from '@/components/Balance';
@@ -19,12 +20,11 @@ export default async function PartiesPage({ searchParams }: { searchParams: Sear
   const shop = safeShop(rawShop);
   const supabase = await createServerSupabase();
   let query = supabase.from('party').select('*').is('deleted_at', null).order('name');
-  if (q) query = query.ilike('name', `%${q}%`);
   if (kind === 'customer' || kind === 'supplier') query = query.in('kind', [kind, 'both']);
   // One shop: that shop's balance only. Both: the total.
   const balQ = shop ? supabase.from('party_shop_balance').select('party_id, balance_paise').eq('shop_id', shop) : supabase.from('party_balance').select('party_id, balance_paise');
   const [parties, balances, shops] = await Promise.all([
-    query.then((r) => must(r) as Party[]),
+    query.then((r) => search(must(r) as Party[], q, (p) => [p.name, p.nickname, p.phone, p.gstin])),
     balQ.then((r) => must(r) as { party_id: string; balance_paise: number }[]),
     getShops(),
   ]);

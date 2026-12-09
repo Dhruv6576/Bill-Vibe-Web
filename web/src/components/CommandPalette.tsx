@@ -1,5 +1,6 @@
 'use client';
 
+import { matches } from '@/lib/search';
 import {
   ArrowDownLeft, ArrowUpRight, Boxes, FileText, PackagePlus, ReceiptText, Search, UserPlus, Users, Wallet,
 } from 'lucide-react';
@@ -50,7 +51,7 @@ export function CommandPalette() {
 
   const go = (href: string) => { setOpen(false); setQ(''); setHits([]); router.push(href); };
   const needle = q.trim().toLowerCase();
-  const match = (s: string) => !needle || s.toLowerCase().includes(needle);
+  const match = (s: string) => matches(s, needle);
   const actions = ACTIONS.filter((a) => match(`${a.label} ${a.keys}`));
   const pages = ALL.filter((p) => match(p.label));
   const shownHits = needle.length >= 2 ? hits : [];
