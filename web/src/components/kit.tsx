@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, Search } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import Link from 'next/link';
 import { monthLabel, shiftMonth } from '@/lib/month';
 
@@ -41,16 +41,7 @@ export function MonthNav({ month, path, keep = {} }: { month: string; path: stri
   );
 }
 
-/** GET search form; hidden fields keep the current filters. */
-export function SearchBox({ q, placeholder, keep = {} }: { q: string; placeholder: string; keep?: Record<string, string | undefined> }) {
-  return (
-    <form className="relative order-first min-w-0 basis-full sm:order-none sm:basis-56 sm:flex-1" role="search">
-      <Search className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-muted-foreground" aria-hidden />
-      <input name="q" defaultValue={q} placeholder={placeholder} aria-label={placeholder} className="input pl-10" type="search" />
-      {Object.entries(keep).map(([k, v]) => v ? <input key={k} type="hidden" name={k} value={v} /> : null)}
-    </form>
-  );
-}
+export { SearchBox } from './SearchBox';
 
 /** Segmented filter links. */
 export function Seg({ items }: { items: { href: string; label: string; active: boolean }[] }) {
