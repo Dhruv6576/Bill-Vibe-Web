@@ -1,10 +1,10 @@
-import { ArrowDownLeft, ArrowDownUp, ArrowLeftRight, ArrowUpRight, Phone, ReceiptText, Truck } from 'lucide-react';
+import { ArrowDownLeft, ArrowDownUp, ArrowLeftRight, ArrowUpRight, Phone, ReceiptText, RefreshCw, Truck } from 'lucide-react';
 import { openingDateFor, openingFor } from '@/lib/register';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Balance } from '@/components/Balance';
 import { DeleteButton } from '@/components/DeleteButton';
-import { SharePdfButton } from '@/components/SharePdfButton';
+import { StatementShare } from '@/components/StatementShare';
 import { PageHeader } from '@/components/kit';
 import { maybe } from '@/lib/action';
 import { formatINR } from '@/lib/gst';
@@ -28,6 +28,7 @@ const KIND: Record<LedgerRow['kind'] | 'transfer', Look> = {
   purchase: { label: k('Purchase bill'), icon: Truck, tone: 'bg-warn-soft text-warn', bar: 'border-l-warn', href: (id) => `/purchases/${id}` },
   payment_in: { label: k('Money received'), icon: ArrowDownLeft, tone: 'bg-receive-soft text-receive', bar: 'border-l-receive', href: () => '/payments' },
   payment_out: { label: k('Money paid'), icon: ArrowUpRight, tone: 'bg-pay-soft text-pay', bar: 'border-l-pay', href: () => '/payments' },
+  replacement: { label: k('Replacement'), icon: RefreshCw, tone: 'bg-sky-500/15 text-sky-700 dark:text-sky-300', bar: 'border-l-sky-500', href: () => '/replacements' },
   transfer: { label: k('Party transfer'), icon: ArrowLeftRight, tone: 'bg-hover-2 text-foreground', bar: 'border-l-muted-foreground', href: () => '/payments' },
 };
 const lookOf = (r: LedgerRow) => (r.ref.startsWith('Transfer ') ? KIND.transfer : KIND[r.kind]);
@@ -116,7 +117,8 @@ export default async function PartyPage({ params, searchParams }: { params: Prom
         {/* Customers get a new invoice, suppliers a new purchase, "both" gets both. */}
         {party.kind !== 'supplier' && <Link href={`/invoices/new?party=${id}`} className="btn"><ReceiptText aria-hidden />{t('New invoice')}</Link>}
         {party.kind !== 'customer' && <Link href={`/purchases/new?party=${id}`} className="btn"><Truck aria-hidden />{t('New purchase')}</Link>}
-        <SharePdfButton url={shop ? `/api/pdf/statement/${id}?shop=${shop}` : `/api/pdf/statement/${id}`} filename={`Statement-${party.name.replace(/[^\w-]+/g, '_')}.pdf`} label={t('Share statement')} />
+        {party.kind !== 'supplier' && <Link href={`/payments?replace=1&party=${id}`} className="btn"><RefreshCw aria-hidden />{t('Replacement')}</Link>}
+        <StatementShare base={shop ? `/api/pdf/statement/${id}?shop=${shop}` : `/api/pdf/statement/${id}`} filename={`Statement-${party.name.replace(/[^\w-]+/g, '_')}.pdf`} label={t('Share statement')} />
       </div>
       <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
         <span>{shop ? t('Showing one shop only. The statement shows this shop too.') : t('Showing both shops. Choose one shop:')}</span>

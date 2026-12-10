@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { attempt, isAlreadySaved, maybe, must } from '@/lib/action';
-import { cashSaleSchema, expenseSchema, parse, paymentSplitSchema, transferSchema, uuid } from '@/lib/schemas';
+import { cashSaleSchema, expenseSchema, parse, paymentSplitSchema, replacementSchema, transferSchema, uuid } from '@/lib/schemas';
 import { ownerSupabase } from '@/lib/supabase/server';
 
 export async function savePayment(input: Record<string, string>) {
@@ -77,4 +77,24 @@ export async function deletePayment(id: string) {
 
 export async function deleteExpense(id: string) {
   return softDelete('expense', id);
+}
+
+export async function saveReplacement(input: Record<string, string>) {
+  return attempt(async () => {
+    const values = parse(replacementSchema, input);
+    const supabase = await ownerSupabase();
+    const { error } = await supabase.from('replacement').insert(values);
+    if (error && !isAlreadySaved(error)) throw new Error(error.message);
+    revalidatePath('/', 'layout');
+    return { id: values.id };
+  });
+}
+
+export async function deleteReplacement(id: string) {
+  return attempt(async () => {
+    const supabase = await ownerSupabase();
+    must(await supabase.from('replacement').update({ deleted_at: new Date().toISOString() }).eq('id', parse(uuid, id)).select('id').single());
+    revalidatePath('/', 'layout');
+    return { id };
+  });
 }

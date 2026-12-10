@@ -188,6 +188,15 @@ export const cashSaleSchema = z
   .refine((c) => (c.item_id === null) === (c.qty === null), { message: 'Enter how many were sold', path: ['qty'] })
   .transform(({ amount, ...e }) => ({ ...e, amount_paise: amount }));
 
+/** Customer brings back faulty items and gets good ones. Amount (can be 0) is credit to the party. */
+export const replacementSchema = z
+  .object({
+    id: uuid, party_id: uuid, date: isoDate, shop_id: shopId, amount: rupees, note: optText,
+    lines: z.string().transform((v, ctx) => { try { return JSON.parse(v) as unknown; } catch { ctx.addIssue({ code: 'custom', message: 'Add the items' }); return z.NEVER; } })
+      .pipe(z.array(z.object({ item_id: z.uuid(), name: z.string().trim().min(1), unit: z.string().trim().min(1), qty: z.number().positive('Quantity must be more than 0') })).min(1, 'Add at least one item')),
+  })
+  .transform(({ amount, ...r }) => ({ ...r, amount_paise: amount }));
+
 // ---------- workers ----------
 const clock = z.string().regex(/^\d{2}:\d{2}(:\d{2})?$/, 'Choose a time');
 

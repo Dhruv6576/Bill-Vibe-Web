@@ -34,10 +34,14 @@ export function Legend({ items }: { items: { label: string; color: string }[] })
 }
 
 /** Grouped column chart (money per month). Hover a column for exact figures. */
-export function ColumnChart({ labels, series }: { labels: string[]; series: { name: string; color: string; values: number[] }[] }) {
+export function ColumnChart({ labels, series, format = formatINR, axis = shortINR, floor = 1000000 }: {
+  labels: string[]; series: { name: string; color: string; values: number[] }[];
+  /** Defaults are money in paise; pass both (and a small floor) for counts. */
+  format?: (v: number) => string; axis?: (v: number) => string; floor?: number;
+}) {
   const W = 720, H = 250, L = 52, B = 28, T = 10;
   // Empty chart still gets a readable axis (₹0 to ₹10K).
-  const max = niceMax(Math.max(1000000, ...series.flatMap((s) => s.values)));
+  const max = niceMax(Math.max(floor, ...series.flatMap((s) => s.values)));
   const plotH = H - B - T;
   const slot = (W - L) / labels.length;
   const barW = Math.min(30, (slot * 0.62) / series.length);
@@ -50,7 +54,7 @@ export function ColumnChart({ labels, series }: { labels: string[]; series: { na
         {ticks.map((t) => (
           <g key={t}>
             <line x1={L} x2={W} y1={y(t)} y2={y(t)} stroke="currentColor" strokeOpacity={t === 0 ? 0.35 : 0.12} />
-            <text x={L - 10} y={y(t) + 4} textAnchor="end" fontSize="11" fill="currentColor">{shortINR(t)}</text>
+            <text x={L - 10} y={y(t) + 4} textAnchor="end" fontSize="11" fill="currentColor">{axis(t)}</text>
           </g>
         ))}
       </g>
@@ -66,7 +70,7 @@ export function ColumnChart({ labels, series }: { labels: string[]; series: { na
                 const top = y(v);
                 return (
                   <rect key={s.name} x={x0 + si * (barW + 4)} y={top} width={barW} height={Math.max(0, T + plotH - top)} rx={5} fill={s.color}>
-                    <title>{`${s.name}, ${label}: ${formatINR(v)}`}</title>
+                    <title>{`${s.name}, ${label}: ${format(v)}`}</title>
                   </rect>
                 );
               })}

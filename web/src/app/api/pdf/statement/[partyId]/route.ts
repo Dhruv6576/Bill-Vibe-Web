@@ -10,7 +10,7 @@ import type { Party } from '@/lib/types';
 import { assetDataUri, pdfResponse } from '@/pdf/assets';
 import { StatementPdf } from '@/pdf/StatementPdf';
 
-const LABEL: Record<string, string> = { invoice: 'Invoice', purchase: 'Purchase', payment_in: 'Payment received', payment_out: 'Payment made' };
+const LABEL: Record<string, string> = { invoice: 'Invoice', purchase: 'Purchase', payment_in: 'Payment received', payment_out: 'Payment made', replacement: '' };
 const isDate = (s: string | null) => !!s && /^\d{4}-\d{2}-\d{2}$/.test(s);
 
 export async function GET(req: Request, { params }: { params: Promise<{ partyId: string }> }) {
@@ -41,7 +41,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ partyId:
     openingFor(party, shop), from, to);
   // ref_shared: another party's nickname in place of its real name (party transfers). This PDF goes out.
   const rows = st.rows.map((r) => ({
-    date: r.date, particulars: `${shop ? '' : `[${tag.get(r.shop_id)}] `}${LABEL[r.kind] ?? r.kind} ${r.ref_shared}`, items: r.items, debit: Number(r.debit_paise), credit: Number(r.credit_paise), balance: r.balance,
+    date: r.date, particulars: `${shop ? '' : `[${tag.get(r.shop_id)}] `}${[LABEL[r.kind] ?? r.kind, r.ref_shared].filter(Boolean).join(' ')}`, items: r.items, debit: Number(r.debit_paise), credit: Number(r.credit_paise), balance: r.balance,
   }));
   // Opening row date: the party's opening date, or the start of the period when that is later.
   const od = openingDateFor(party, shop);

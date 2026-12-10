@@ -30,7 +30,7 @@ export async function signedAssetUrl(path: string | null | undefined): Promise<s
 }
 
 export type LedgerRow = {
-  date: string; kind: 'invoice' | 'purchase' | 'payment_in' | 'payment_out'; source_id: string; ref: string; shop_id: number;
+  date: string; kind: 'invoice' | 'purchase' | 'payment_in' | 'payment_out' | 'replacement'; source_id: string; ref: string; shop_id: number;
   debit_paise: number; credit_paise: number; created_at: string; balance: number;
   /** Bills only: "SMPS 12V × 10 pcs, ..." */
   items?: string | null;

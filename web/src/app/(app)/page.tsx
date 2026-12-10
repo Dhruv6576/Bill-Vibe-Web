@@ -42,7 +42,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
 
   // ?shop=1 or 2 shows one shop only; no shop = both together. Stock is shared, so it never filters.
   let dues = supabase.from('party_shop_balance').select('party_id, shop_id, balance_paise').gt('balance_paise', 0);
-  let ledger = supabase.from('party_ledger').select('party_id, shop_id, kind, source_id, date, created_at, debit_paise, credit_paise').in('kind', ['invoice', 'opening', 'payment_in']);
+  let ledger = supabase.from('party_ledger').select('party_id, shop_id, kind, source_id, date, created_at, debit_paise, credit_paise').in('kind', ['invoice', 'opening', 'payment_in', 'replacement']);
   let invQ = supabase.from('invoice').select('id, created_at, doc_no, date, total_paise, status, party:party_id(name)').gte('date', since);
   let purQ = supabase.from('purchase').select('date, total_paise').is('deleted_at', null).gte('date', since);
   let lineQ = supabase.from('invoice_line').select('item_id, description, taxable_paise, invoice:invoice_id!inner(date, status, shop_id)')

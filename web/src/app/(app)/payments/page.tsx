@@ -1,4 +1,5 @@
-import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, CircleCheck, MessageCircle, Plus } from 'lucide-react';
+import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, CircleCheck, MessageCircle, Plus, RefreshCw } from 'lucide-react';
+import { ReplacementForm } from '@/components/ReplacementForm';
 import Link from 'next/link';
 import { OutboxList } from '@/components/Offline';
 import { ActionButton } from '@/components/ActionButton';
@@ -21,7 +22,7 @@ import { createServerSupabase } from '@/lib/supabase/server';
 import type { Party } from '@/lib/types';
 import { deletePayment } from './actions';
 
-type Search = Promise<{ receipt?: string; month?: string; new?: string; transfer?: string; from?: string; party?: string; direction?: string; invoice?: string; purchase?: string; shop?: string }>;
+type Search = Promise<{ receipt?: string; month?: string; new?: string; transfer?: string; replace?: string; from?: string; party?: string; direction?: string; invoice?: string; purchase?: string; shop?: string }>;
 type Row = { id: string; shop_id: number; created_at: string; date: string; direction: 'in' | 'out'; mode: string; amount_paise: number; reference: string | null; note: string | null; transfer_id: string | null; party: { id: string; name: string; phone: string | null } };
 const COLS = 'id, shop_id, created_at, date, direction, mode, amount_paise, reference, note, transfer_id, party:party_id!inner(id, name, phone)';
 
@@ -36,11 +37,12 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
   const supabase = await createServerSupabase();
   let query = supabase.from('payment').select(COLS).is('deleted_at', null).gte('date', from).lt('date', to);
   if (shop) query = query.eq('shop_id', shop);
-  const [rows, parties, shops, dues] = await Promise.all([
+  const [rows, parties, shops, dues, products] = await Promise.all([
     query.order('date', { ascending: false }).order('created_at', { ascending: false }).then((r) => must(r) as unknown as Row[]),
-    params.new || params.transfer ? supabase.from('party').select('*').is('deleted_at', null).order('name').then((r) => must(r) as Party[]) : Promise.resolve([] as Party[]),
+    params.new || params.transfer || params.replace ? supabase.from('party').select('*').is('deleted_at', null).order('name').then((r) => must(r) as Party[]) : Promise.resolve([] as Party[]),
     getShops(),
     params.new ? partyDues(supabase) : Promise.resolve({} as PartyDues),
+    params.replace ? supabase.from('item').select('id, name, unit').is('deleted_at', null).eq('kind', 'product').order('name').then((r) => must(r) as { id: string; name: string; unit: string }[]) : Promise.resolve([]),
   ]);
   const proofs = await proofCounts('payment', rows.map((r) => r.id));
   const shopById = new Map(shops.map((s) => [s.id, s]));
@@ -50,7 +52,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
   // Show each transfer once: the 'out' row, with the payer taken from its 'in' twin.
   const payer = new Map(rows.filter((r) => r.transfer_id && r.direction === 'in').map((r) => [r.transfer_id, r.party]));
   const list = rows.filter((r) => !(r.transfer_id && r.direction === 'in'));
-  const adding = params.new || params.transfer;
+  const adding = params.new || params.transfer || params.replace;
 
   // WhatsApp message per payment: opens the owner's WhatsApp with the text ready; they tap Send.
   // A payment split between both shops is two rows; the receipt shows them as one.
@@ -79,6 +81,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
   return (
     <div className="space-y-4">
       <PageHeader title={t('Payments')} sub={t('Money received and paid')}>
+        {!adding && <Link href="/payments?replace=1" className="btn"><RefreshCw aria-hidden />{t('Replacement')}</Link>}
         {!adding && <Link href="/payments?transfer=1" className="btn"><ArrowLeftRight aria-hidden />{t('Party to party')}</Link>}
         {!adding && <Link href="/payments?new=1" className="btn btn-primary"><Plus aria-hidden />{t('New payment')}</Link>}
       </PageHeader>
@@ -108,6 +111,14 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
         <section className="space-y-3">
           <h2 className="section-title">{t('New payment')}</h2>
           <PaymentForm parties={parties} defaults={params} shops={shops} dues={dues} />
+        </section>
+      )}
+
+      {params.replace && (
+        <section className="space-y-3">
+          <h2 className="section-title">{t('New replacement')}</h2>
+          <p className="text-sm text-muted-foreground">{t('Customer gives back faulty items and takes good ones. Stock does not change.')} <Link href="/replacements" className="font-medium text-foreground underline">{t('See replacement analysis')}</Link></p>
+          <ReplacementForm parties={parties.filter((p) => p.kind !== 'supplier')} items={products} shops={shops} defaultParty={params.party} />
         </section>
       )}
 
