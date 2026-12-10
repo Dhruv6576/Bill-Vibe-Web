@@ -81,7 +81,8 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
   return (
     <div className="space-y-4">
       <PageHeader title={t('Payments')} sub={t('Money received and paid')}>
-        {!adding && <Link href="/payments?replace=1" className="btn"><RefreshCw aria-hidden />{t('Replacement')}</Link>}
+        {!adding && <Link href="/replacements" className="btn"><RefreshCw aria-hidden />{t('Replacements')}</Link>}
+        {!adding && <Link href="/payments?replace=1" className="btn"><Plus aria-hidden />{t('New replacement')}</Link>}
         {!adding && <Link href="/payments?transfer=1" className="btn"><ArrowLeftRight aria-hidden />{t('Party to party')}</Link>}
         {!adding && <Link href="/payments?new=1" className="btn btn-primary"><Plus aria-hidden />{t('New payment')}</Link>}
       </PageHeader>
