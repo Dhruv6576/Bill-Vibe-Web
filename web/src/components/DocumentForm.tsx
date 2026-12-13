@@ -9,6 +9,13 @@ import { Picker } from '@/components/Picker';
 import { PhotoPicker, uploadProofs } from '@/components/ProofButton';
 import { toast } from 'sonner';
 import { SHOP_TONE, shopLabel } from '@/components/Shop';
+
+// Whole bill tinted in its shop's colour (gold = shop 1, blue = shop 2), so the shop is clear without scrolling up.
+const SHOP_TINT: Record<number, string> = {
+  1: 'border-l-4 border-gold/70 bg-gold/[0.06]',
+  2: 'border-l-4 border-sky-500/70 bg-sky-500/[0.07]',
+};
+const SHOP_BAR: Record<number, string> = { 1: 'border-gold/60', 2: 'border-sky-500/60' };
 import { useT } from '@/components/I18n';
 import { SaveStatus } from '@/components/SaveStatus';
 import { todayIST } from '@/lib/fy';
@@ -246,7 +253,7 @@ export function DocumentForm({ mode, parties, items: serverItems, shops, doc, co
       )}
       <div className={showForm && showPaper ? 'grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]' : ''}>
     {/* Enter never saves the bill (it picks items and moves between boxes); only the Save button does. */}
-    <form className={`min-w-0 space-y-4 ${showForm ? '' : 'hidden'}`} onSubmit={(e) => { e.preventDefault(); submit(); }}
+    <form className={`min-w-0 space-y-4 rounded-2xl p-2 sm:p-3 transition-colors ${SHOP_TINT[f.shop_id] ?? SHOP_TINT[1]} ${showForm ? '' : 'hidden'}`} onSubmit={(e) => { e.preventDefault(); submit(); }}
       onKeyDown={(e) => { if (e.key === 'Enter' && e.target instanceof HTMLInputElement) e.preventDefault(); }}>
       {draft && (
         <div role="status" className="flex flex-wrap items-center gap-3 rounded-xl border border-warn/40 bg-warn-soft p-4">
@@ -594,7 +601,8 @@ export function DocumentForm({ mode, parties, items: serverItems, shops, doc, co
 
       {/* Sticky save bar */}
       {/* Phones: the bottom menu is hidden on this page (Nav.tsx), so the bar sits at the very bottom. */}
-      <div className="sticky bottom-[calc(0.5rem+env(safe-area-inset-bottom))] z-10 -mx-1 flex items-center gap-3 rounded-2xl border border-border bg-card/95 px-3 py-2.5 shadow-lg shadow-black/30 backdrop-blur md:bottom-4">
+      <div className={`sticky bottom-[calc(0.5rem+env(safe-area-inset-bottom))] z-10 -mx-1 flex items-center gap-3 rounded-2xl border-2 ${SHOP_BAR[f.shop_id] ?? SHOP_BAR[1]} bg-card/95 px-3 py-2.5 shadow-lg shadow-black/30 backdrop-blur md:bottom-4`}>
+        <span className={`chip shrink-0 px-3 py-1.5 text-sm font-bold ${SHOP_TONE[f.shop_id] ?? SHOP_TONE[1]}`}>{business ? shopLabel(business) : ''}</span>
         <div className="min-w-0 flex-1">
           <div className="text-sm text-muted-foreground">{missing || t('Total')}</div>
           <div className="num text-xl leading-tight font-semibold" aria-hidden>{totals ? formatINR(totals.totalPaise) : '—'}</div>
