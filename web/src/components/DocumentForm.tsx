@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { InvoicePaper, PaperFrame } from '@/components/InvoicePaper';
 import { Picker } from '@/components/Picker';
+import { Balance } from '@/components/Balance';
 import { PhotoPicker, uploadProofs } from '@/components/ProofButton';
 import { toast } from 'sonner';
 import { SHOP_TONE, shopLabel } from '@/components/Shop';
@@ -316,6 +317,7 @@ export function DocumentForm({ mode, parties, items: serverItems, shops, doc, co
             <div className="min-w-0 flex-1">
               <div className="text-sm text-muted-foreground">{who}</div>
               <div className="text-lg font-semibold">{party.name}</div>
+              {party.balance_paise !== undefined && <div className="text-sm"><Balance paise={party.balance_paise} /></div>}
               {/* H&D (no GST) bills: the party's GSTIN is not shown anywhere. */}
               <div className="text-sm text-muted-foreground">{noGst ? (party.state_code ? stateName(party.state_code) : '') : <>{party.gstin ? `${t('GSTIN')} ${party.gstin}` : t('No GSTIN')}{party.state_code ? `, ${stateName(party.state_code)}` : ''}</>}</div>
             </div>
@@ -323,7 +325,7 @@ export function DocumentForm({ mode, parties, items: serverItems, shops, doc, co
           </div>
         ) : (
           <Picker label={who} placeholder={mode === 'invoice' ? t('Search customer name') : t('Search supplier name')} autoFocus={!doc}
-            options={parties.map((p) => ({ id: p.id, label: p.name, sub: [noGst ? null : p.gstin ?? t('No GSTIN'), p.phone].filter(Boolean).join(', ') }))}
+            options={parties.map((p) => ({ id: p.id, label: p.name, sub: [noGst ? null : p.gstin ?? t('No GSTIN'), p.phone].filter(Boolean).join(', '), amount: p.balance_paise }))}
             onPick={(id) => { const p = parties.find((x) => x.id === id); set({ party_id: id, place_of_supply: p?.state_code ?? f.place_of_supply }); }}
             empty={<>{t('No match.')} <Link href="/parties/new" className="font-medium text-primary underline">{t('Add a new party')}</Link></>} add={<Link href="/parties/new" className="font-medium text-primary underline">{t('Add a new party')}</Link>} />
         )}

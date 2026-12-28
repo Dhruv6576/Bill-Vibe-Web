@@ -8,6 +8,7 @@ import { PhotoPicker, uploadProofs } from '@/components/ProofButton';
 import { saveCashSale, saveExpense, savePayment, saveTransfer } from '@/app/(app)/payments/actions';
 import { formObject, TextField } from '@/components/fields';
 import { Picker } from '@/components/Picker';
+import { Balance } from '@/components/Balance';
 import { SaveStatus } from '@/components/SaveStatus';
 import { SHOP_TONE, shopLabel } from '@/components/Shop';
 import { useT } from '@/components/I18n';
@@ -129,11 +130,11 @@ export function PaymentForm({ parties, defaults, shops, dues }: {
         <input type="hidden" name="party_id" value={partyId} />
         {party ? (
           <div className="flex items-center gap-3 rounded-lg bg-muted p-3">
-            <div className="min-w-0 flex-1"><div className="text-sm text-muted-foreground">{t('Party')}</div><div className="font-semibold">{party.name}</div></div>
+            <div className="min-w-0 flex-1"><div className="text-sm text-muted-foreground">{t('Party')}</div><div className="font-semibold">{party.name}</div>{party.balance_paise !== undefined && <div className="text-sm"><Balance paise={party.balance_paise} /></div>}</div>
             <button type="button" className="btn" onClick={() => setPartyId('')}>{t('Change')}</button>
           </div>
         ) : (
-          <Picker label={t('Party')} placeholder={t('Search party name')} options={parties.map((p) => ({ id: p.id, label: p.name, sub: p.phone ?? undefined }))} onPick={(id) => { setPartyId(id); setAmounts({}); }} />
+          <Picker label={t('Party')} placeholder={t('Search party name')} options={parties.map((p) => ({ id: p.id, label: p.name, sub: p.phone ?? undefined, amount: p.balance_paise }))} onPick={(id) => { setPartyId(id); setAmounts({}); }} />
         )}
       </div>
       {shown.map((s) => (
@@ -176,11 +177,11 @@ export function TransferForm({ parties, defaults, shops }: { parties: Party[]; d
     const p = parties.find((x) => x.id === value);
     return p ? (
       <div className="flex items-center gap-3 rounded-lg bg-muted p-3">
-        <div className="min-w-0 flex-1"><div className="text-sm text-muted-foreground">{label}</div><div className="truncate font-semibold">{p.name}</div></div>
+        <div className="min-w-0 flex-1"><div className="text-sm text-muted-foreground">{label}</div><div className="truncate font-semibold">{p.name}</div>{p.balance_paise !== undefined && <div className="text-sm"><Balance paise={p.balance_paise} /></div>}</div>
         <button type="button" className="btn" onClick={() => set('')}>{t('Change')}</button>
       </div>
     ) : (
-      <Picker label={label} placeholder={hint} options={parties.filter((x) => x.id !== other).map((x) => ({ id: x.id, label: x.name, sub: x.phone ?? undefined }))} onPick={set} />
+      <Picker label={label} placeholder={hint} options={parties.filter((x) => x.id !== other).map((x) => ({ id: x.id, label: x.name, sub: x.phone ?? undefined, amount: x.balance_paise }))} onPick={set} />
     );
   };
   const fromName = parties.find((p) => p.id === from)?.name;

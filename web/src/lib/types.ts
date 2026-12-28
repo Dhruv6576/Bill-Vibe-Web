@@ -17,6 +17,8 @@ export type Party = {
   opening_balance_2_paise?: number; deleted_at: string | null;
   /** Date of each shop's opening balance (yyyy-mm-dd). */
   opening_date?: string; opening_date_2?: string;
+  /** Filled by withBalances(): what they owe us (positive) or we owe them (negative), both shops. */
+  balance_paise?: number;
 };
 
 export type Item = {

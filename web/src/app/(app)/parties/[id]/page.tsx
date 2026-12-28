@@ -5,7 +5,9 @@ import { notFound } from 'next/navigation';
 import { Balance } from '@/components/Balance';
 import { DeleteButton } from '@/components/DeleteButton';
 import { StatementShare } from '@/components/StatementShare';
-import { PageHeader } from '@/components/kit';
+import { PageHeader, Seg } from '@/components/kit';
+import { todayIST } from '@/lib/fy';
+import { ALL_FROM, type Period, PERIOD_LABEL, PERIODS, periodRange, safePeriod } from '@/lib/period';
 import { maybe } from '@/lib/action';
 import { formatINR } from '@/lib/gst';
 import { formatDate, formatTime } from '@/lib/month';
@@ -44,14 +46,19 @@ function DrCr({ paise }: { paise: number }) {
   );
 }
 
-export default async function PartyPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ order?: string; shop?: string }> }) {
+export default async function PartyPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ order?: string; shop?: string; period?: string; from?: string; to?: string }> }) {
   const t = await getT();
   const { id } = await params;
   const sp = await searchParams;
   const oldestFirst = sp.order !== 'new'; // oldest first, like a paper ledger; ?order=new flips it
   const shop = safeShop(sp.shop);
-  const link = (o: { order?: string; shop?: number }) => {
-    const qs = new URLSearchParams({ ...(o.order ? { order: o.order } : {}), ...(o.shop ? { shop: String(o.shop) } : {}) }).toString();
+  // Ledger period: this month by default, so a long ledger does not need scrolling. Earlier entries become the opening line.
+  const period = safePeriod(sp.period, 'month');
+  const { from, to } = periodRange(period, todayIST(), sp);
+  const link = (o: { order?: string; shop?: number; period?: Period }) => {
+    const p = o.period ?? period;
+    const qs = new URLSearchParams({ ...(o.order ? { order: o.order } : {}), ...(o.shop ? { shop: String(o.shop) } : {}),
+      ...(p !== 'month' ? { period: p } : {}), ...(p === 'custom' ? { from, to } : {}) }).toString();
     return `/parties/${id}${qs ? `?${qs}` : ''}`;
   };
   const supabase = await createServerSupabase();
@@ -68,19 +75,27 @@ export default async function PartyPage({ params, searchParams }: { params: Prom
   const shopById = new Map(shops.map((s) => [s.id, s]));
   const balanceIn = (shop: number) => Number(shopBal.find((b) => b.shop_id === shop)?.balance_paise ?? 0);
   const balance = rows.at(-1)?.balance ?? opening;
-  const totalDebit = rows.reduce((s, r) => s + Number(r.debit_paise), 0);
-  const totalCredit = rows.reduce((s, r) => s + Number(r.credit_paise), 0);
-  const shown = oldestFirst ? rows : [...rows].reverse();
+  const before = rows.filter((r) => r.date < from);
+  const inPeriod = rows.filter((r) => r.date >= from && r.date <= to);
+  // Start of the period after the party's opening date: the balance carried in from earlier entries.
+  const carried = !!openingDate && from > openingDate || before.length > 0;
+  const startBal = before.at(-1)?.balance ?? opening;
+  const closing = inPeriod.at(-1)?.balance ?? startBal;
+  const totalDebit = inPeriod.reduce((s, r) => s + Number(r.debit_paise), 0);
+  const totalCredit = inPeriod.reduce((s, r) => s + Number(r.credit_paise), 0);
+  const shown = oldestFirst ? inPeriod : [...inPeriod].reverse();
+  const startLabel = carried ? t('Balance brought forward') : t('Opening balance');
+  const startDate = carried ? from : openingDate;
   const openingRow = (
     <tr key="opening" className="border-l-4 border-l-transparent bg-muted/40">
-      <td className="whitespace-nowrap text-muted-foreground">{openingDate && formatDate(openingDate)}</td><td className="font-medium">{t('Opening balance')}</td><td></td><td></td>
-      <td className="num text-right font-semibold whitespace-nowrap"><DrCr paise={opening} /></td>
+      <td className="whitespace-nowrap text-muted-foreground">{startDate && formatDate(startDate)}</td><td className="font-medium">{startLabel}</td><td></td><td></td>
+      <td className="num text-right font-semibold whitespace-nowrap"><DrCr paise={startBal} /></td>
     </tr>
   );
   const openingCard = (
     <li key="opening-m" className="flex items-center justify-between gap-2 bg-muted/40 px-3 py-2.5">
-      <span className="font-medium">{t('Opening balance')}{openingDate && <span className="block text-sm font-normal text-muted-foreground">{formatDate(openingDate)}</span>}</span>
-      <span className="num font-semibold"><DrCr paise={opening} /></span>
+      <span className="font-medium">{startLabel}{startDate && <span className="block text-sm font-normal text-muted-foreground">{formatDate(startDate)}</span>}</span>
+      <span className="num font-semibold"><DrCr paise={startBal} /></span>
     </li>
   );
   const supplierFirst = party.kind === 'supplier';
@@ -118,7 +133,7 @@ export default async function PartyPage({ params, searchParams }: { params: Prom
         {party.kind !== 'supplier' && <Link href={`/invoices/new?party=${id}`} className="btn"><ReceiptText aria-hidden />{t('New invoice')}</Link>}
         {party.kind !== 'customer' && <Link href={`/purchases/new?party=${id}`} className="btn"><Truck aria-hidden />{t('New purchase')}</Link>}
         {party.kind !== 'supplier' && <Link href={`/payments?replace=1&party=${id}`} className="btn"><RefreshCw aria-hidden />{t('Replacement')}</Link>}
-        <StatementShare base={shop ? `/api/pdf/statement/${id}?shop=${shop}` : `/api/pdf/statement/${id}`} filename={`Statement-${party.name.replace(/[^\w-]+/g, '_')}.pdf`} label={t('Share statement')} />
+        <StatementShare base={shop ? `/api/pdf/statement/${id}?shop=${shop}` : `/api/pdf/statement/${id}`} filename={`Statement-${party.name.replace(/[^\w-]+/g, '_')}.pdf`} label={t('Share statement')} initial={period} range={{ from, to }} key={`${period}:${from}:${to}`} />
       </div>
       <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
         <span>{shop ? t('Showing one shop only. The statement shows this shop too.') : t('Showing both shops. Choose one shop:')}</span>
@@ -132,6 +147,16 @@ export default async function PartyPage({ params, searchParams }: { params: Prom
             <ArrowDownUp aria-hidden />{oldestFirst ? t('Oldest first') : t('Newest first')}
           </Link>
         </div>
+        <div className="overflow-x-auto"><Seg items={PERIODS.filter((x) => x !== 'custom').map((x) => ({ href: link({ order: sp.order, shop, period: x }), label: t(PERIOD_LABEL[x]), active: x === period }))} /></div>
+        <form className="flex flex-wrap items-end gap-2" action={`/parties/${id}`}>
+          <input type="hidden" name="period" value="custom" />
+          {sp.order && <input type="hidden" name="order" value={sp.order} />}
+          {shop && <input type="hidden" name="shop" value={shop} />}
+          <label className="field"><span>{t('From')}</span><input type="date" name="from" defaultValue={from === ALL_FROM ? '' : from} /></label>
+          <label className="field"><span>{t('To')}</span><input type="date" name="to" defaultValue={to} /></label>
+          <button className={`btn ${period === 'custom' ? 'btn-primary' : ''}`}>{t('Custom dates')}</button>
+          <span className="pb-3 text-sm text-muted-foreground">{from === ALL_FROM ? t('All time') : `${formatDate(from)} – ${formatDate(to)}`} · {t('{n} entries', { n: inPeriod.length })}</span>
+        </form>
 
         <div className="grid grid-cols-3 gap-2 text-sm">
           <div className="rounded-xl border bg-card px-3 py-2">
@@ -144,10 +169,10 @@ export default async function PartyPage({ params, searchParams }: { params: Prom
             <div className="num font-semibold">{formatINR(totalCredit)}</div>
             <div className="text-[0.7rem] text-muted-foreground">their bills, money you got</div>
           </div>
-          <div className={`rounded-xl px-3 py-2 ${balance > 0 ? 'bg-receive-soft' : balance < 0 ? 'bg-pay-soft' : 'border bg-card'}`}>
+          <div className={`rounded-xl px-3 py-2 ${closing > 0 ? 'bg-receive-soft' : closing < 0 ? 'bg-pay-soft' : 'border bg-card'}`}>
             <div className="text-xs text-muted-foreground">{t('Closing balance')}</div>
-            <div className="num font-semibold"><DrCr paise={balance} /></div>
-            <div className="text-[0.7rem] text-muted-foreground">{balance > 0 ? 'they owe you' : balance < 0 ? 'you owe them' : 'settled'}</div>
+            <div className="num font-semibold"><DrCr paise={closing} /></div>
+            <div className="text-[0.7rem] text-muted-foreground">{closing > 0 ? 'they owe you' : closing < 0 ? 'you owe them' : 'settled'}</div>
           </div>
         </div>
 

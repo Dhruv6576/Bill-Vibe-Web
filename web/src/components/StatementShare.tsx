@@ -7,11 +7,11 @@ import { todayIST } from '@/lib/fy';
 import { type Period, PERIOD_LABEL, PERIODS, periodRange } from '@/lib/period';
 
 /** Share statement with a chosen period: month, quarter, FY, all time or custom dates. */
-export function StatementShare({ base, filename, label }: { base: string; filename: string; label: string }) {
+export function StatementShare({ base, filename, label, initial = 'fy', range }: { base: string; filename: string; label: string; initial?: Period; range?: { from: string; to: string } }) {
   const t = useT();
   const today = todayIST();
-  const [period, setPeriod] = useState<Period>('fy');
-  const [custom, setCustom] = useState(() => periodRange('fy', today));
+  const [period, setPeriod] = useState<Period>(initial);
+  const [custom, setCustom] = useState(() => range ?? periodRange('fy', today));
   const { from, to } = periodRange(period, today, custom);
   const url = `${base}${base.includes('?') ? '&' : '?'}from=${from}&to=${to}`;
   return (

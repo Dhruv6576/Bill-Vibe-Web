@@ -9,7 +9,7 @@ import { must } from '@/lib/action';
 import { todayIST } from '@/lib/fy';
 import { formatINR } from '@/lib/gst';
 import { formatDate, formatTime, monthRange, safeMonth } from '@/lib/month';
-import { getShops, proofCounts } from '@/lib/queries';
+import { getShops, proofCounts, withBalances } from '@/lib/queries';
 import { ProofButton } from '@/components/ProofButton';
 import { getT } from '@/lib/i18n/server';
 import { k } from '@/lib/i18n';
@@ -39,7 +39,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
   if (shop) query = query.eq('shop_id', shop);
   const [rows, parties, shops, dues, products] = await Promise.all([
     query.order('date', { ascending: false }).order('created_at', { ascending: false }).then((r) => must(r) as unknown as Row[]),
-    params.new || params.transfer || params.replace ? supabase.from('party').select('*').is('deleted_at', null).order('name').then((r) => must(r) as Party[]) : Promise.resolve([] as Party[]),
+    params.new || params.transfer || params.replace ? supabase.from('party').select('*').is('deleted_at', null).order('name').then((r) => withBalances(must(r) as Party[])) : Promise.resolve([] as Party[]),
     getShops(),
     params.new ? partyDues(supabase) : Promise.resolve({} as PartyDues),
     params.replace ? supabase.from('item').select('id, name, unit').is('deleted_at', null).eq('kind', 'product').order('name').then((r) => must(r) as { id: string; name: string; unit: string }[]) : Promise.resolve([]),

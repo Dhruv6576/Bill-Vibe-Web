@@ -4,8 +4,10 @@ import { search } from '@/lib/search';
 import { CornerDownLeft, Plus, Search } from 'lucide-react';
 import { useId, useState } from 'react';
 import { useT } from '@/components/I18n';
+import { Balance } from '@/components/Balance';
 
-export type PickerOption = { id: string; label: string; sub?: string };
+/** amount: a party's balance in paise (positive = to receive, green; negative = to pay, red). */
+export type PickerOption = { id: string; label: string; sub?: string; amount?: number };
 
 const initials = (s: string) => s.trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? '').join('');
 
@@ -60,6 +62,7 @@ export function Picker({ label, placeholder, options, onPick, autoFocus, empty, 
                     <span className="block truncate text-[0.95rem] font-medium">{o.label}</span>
                     {o.sub && <span className="block truncate text-xs text-muted-foreground">{o.sub}</span>}
                   </span>
+                  {o.amount !== undefined && <span className="shrink-0 text-right text-xs leading-tight [&_.block:first-child]:text-sm"><Balance paise={o.amount} stacked /></span>}
                   {i === at && <CornerDownLeft className="size-4 shrink-0 text-muted-foreground" aria-hidden />}
                 </button>
               </li>

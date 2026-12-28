@@ -8,6 +8,7 @@ import { formObject, TextField } from '@/components/fields';
 import { useT } from '@/components/I18n';
 import { ShopSelect } from '@/components/MoneyForms';
 import { Picker } from '@/components/Picker';
+import { Balance } from '@/components/Balance';
 import { SaveStatus } from '@/components/SaveStatus';
 import { todayIST } from '@/lib/fy';
 import { formatINR, groupINR, rupeesToPaise } from '@/lib/gst';
@@ -56,13 +57,14 @@ export function ReplacementForm({ parties, items, shops, defaultParty }: {
           <div className="field">
             <span>{t('Party')}</span>
             <div className="flex items-center gap-2">
-              <strong className="flex-1 truncate">{party.name}</strong>
+              <strong className="min-w-0 flex-1 truncate">{party.name}</strong>
+              {party.balance_paise !== undefined && <span className="text-sm"><Balance paise={party.balance_paise} /></span>}
               <button type="button" className="btn btn-quiet" onClick={() => setPartyId('')}><X aria-hidden />{t('Change')}</button>
             </div>
           </div>
         ) : (
           <Picker label={t('Party')} placeholder={t('Search party name')} autoFocus
-            options={parties.map((p) => ({ id: p.id, label: p.name, sub: p.phone ?? undefined }))} onPick={setPartyId} />
+            options={parties.map((p) => ({ id: p.id, label: p.name, sub: p.phone ?? undefined, amount: p.balance_paise }))} onPick={setPartyId} />
         )}
       </div>
 

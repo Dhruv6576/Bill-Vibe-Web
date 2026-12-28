@@ -570,6 +570,8 @@ export const HI: Record<string, string> = {
   'GSTIN verified: active': 'GSTIN जाँचा गया: चालू',
   'GSTIN status: {status}': 'GSTIN स्थिति: {status}',
   'Only empty boxes were filled. Change the others by hand if needed.': 'सिर्फ़ खाली खाने भरे गए। बाकी ज़रूरत हो तो खुद बदलें।',
+  'Balance brought forward': 'पिछला बाकी (आगे लाया)',
+  '{n} entries': '{n} एंट्री',
   'Optional': 'ज़रूरी नहीं',
   'Out': 'गया',
   'Out of stock': 'स्टॉक ख़त्म',

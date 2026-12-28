@@ -570,6 +570,8 @@ export const GU: Record<string, string> = {
   'GSTIN verified: active': 'GSTIN ચકાસાયો: ચાલુ',
   'GSTIN status: {status}': 'GSTIN સ્થિતિ: {status}',
   'Only empty boxes were filled. Change the others by hand if needed.': 'ફક્ત ખાલી ખાના ભરાયા. બાકી જરૂર હોય તો જાતે બદલો.',
+  'Balance brought forward': 'પાછલું બાકી (આગળ લાવેલું)',
+  '{n} entries': '{n} એન્ટ્રી',
   'Optional': 'જરૂરી નથી',
   'Out': 'ગયું',
   'Out of stock': 'સ્ટૉક ખલાસ',

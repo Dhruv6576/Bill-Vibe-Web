@@ -66,7 +66,7 @@ export async function getDocFormData(mode: 'invoice' | 'purchase') {
   // Logo and signature for the live invoice preview, per shop.
   const images: DocImages = Object.fromEntries(await Promise.all(shops.map(async (s) =>
     [s.id, { logo: await signedAssetUrl(s.logo_path), signature: await signedAssetUrl(s.signature_path) }] as const)));
-  return { business: shops.find((s) => s.id === 1) ?? null, shops, images, parties, items: items.map((i): ItemWithStock => ({ ...i, stock: qty.get(i.id) ?? 0 })), lastRates: await getLastRates(mode) };
+  return { business: shops.find((s) => s.id === 1) ?? null, shops, images, parties: await withBalances(parties), items: items.map((i): ItemWithStock => ({ ...i, stock: qty.get(i.id) ?? 0 })), lastRates: await getLastRates(mode) };
 }
 
 /** Last rate given to each party for each item, keyed "partyId:itemId" (party price list). */
@@ -135,4 +135,13 @@ export async function proofCounts(kind: string, ids: string[]): Promise<Map<stri
   const rows = must(await supabase.from('attachment').select('source_id').eq('kind', kind).in('source_id', ids).is('deleted_at', null)) as { source_id: string }[];
   for (const r of rows) counts.set(r.source_id, (counts.get(r.source_id) ?? 0) + 1);
   return counts;
+}
+
+/** Adds each party's balance (both shops) for the party search lists. */
+export async function withBalances<P extends Party>(parties: P[]): Promise<P[]> {
+  if (!parties.length) return parties;
+  const supabase = await createServerSupabase();
+  const rows = must(await supabase.from('party_balance').select('party_id, balance_paise')) as { party_id: string; balance_paise: number }[];
+  const bal = new Map(rows.map((r) => [r.party_id, Number(r.balance_paise)]));
+  return parties.map((p) => ({ ...p, balance_paise: bal.get(p.id) ?? 0 }));
 }
