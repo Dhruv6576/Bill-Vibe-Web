@@ -572,6 +572,7 @@ export const HI: Record<string, string> = {
   'Only empty boxes were filled. Change the others by hand if needed.': 'सिर्फ़ खाली खाने भरे गए। बाकी ज़रूरत हो तो खुद बदलें।',
   'Balance brought forward': 'पिछला बाकी (आगे लाया)',
   '{n} entries': '{n} एंट्री',
+  'Edit expense': 'खर्च बदलें',
   'Optional': 'ज़रूरी नहीं',
   'Out': 'गया',
   'Out of stock': 'स्टॉक ख़त्म',

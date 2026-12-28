@@ -42,6 +42,17 @@ export async function saveExpense(input: Record<string, string>) {
   });
 }
 
+/** Edit a saved expense: same fields as a new one. */
+export async function updateExpense(input: Record<string, string>) {
+  return attempt(async () => {
+    const { id, ...values } = parse(expenseSchema, input);
+    const supabase = await ownerSupabase();
+    must(await supabase.from('expense').update(values).eq('id', id).is('deleted_at', null).select('id').single());
+    revalidatePath('/', 'layout');
+    return { id };
+  });
+}
+
 export async function saveCashSale(input: Record<string, string>) {
   return attempt(async () => {
     const values = parse(cashSaleSchema, input);

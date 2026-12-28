@@ -572,6 +572,7 @@ export const GU: Record<string, string> = {
   'Only empty boxes were filled. Change the others by hand if needed.': 'ફક્ત ખાલી ખાના ભરાયા. બાકી જરૂર હોય તો જાતે બદલો.',
   'Balance brought forward': 'પાછલું બાકી (આગળ લાવેલું)',
   '{n} entries': '{n} એન્ટ્રી',
+  'Edit expense': 'ખર્ચ બદલો',
   'Optional': 'જરૂરી નથી',
   'Out': 'ગયું',
   'Out of stock': 'સ્ટૉક ખલાસ',

@@ -2,9 +2,9 @@ import { ChevronDown, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { OutboxList } from '@/components/Offline';
 import { ActionButton } from '@/components/ActionButton';
-import { ExpenseForm } from '@/components/MoneyForms';
+import { type ExpenseEdit, ExpenseForm } from '@/components/MoneyForms';
 import { Empty, Meta, MonthNav, PageHeader } from '@/components/kit';
-import { must } from '@/lib/action';
+import { maybe, must } from '@/lib/action';
 import { todayIST } from '@/lib/fy';
 import { formatINR } from '@/lib/gst';
 import { formatDate, formatTime, monthRange, safeMonth } from '@/lib/month';
@@ -23,7 +23,7 @@ type Row = {
 };
 type WorkerPay = { id: string; worker_id: string; shop_id: number; created_at: string; date: string; kind: 'advance' | 'salary'; amount_paise: number; mode: string; note: string | null; worker: { name: string } };
 
-export default async function ExpensesPage({ searchParams }: { searchParams: Promise<{ month?: string; shop?: string }> }) {
+export default async function ExpensesPage({ searchParams }: { searchParams: Promise<{ month?: string; shop?: string; edit?: string }> }) {
   const t = await getT();
   const params = await searchParams;
   const month = safeMonth(params.month, todayIST().slice(0, 7));
@@ -41,6 +41,9 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
     supabase.from('expense').select('category').is('deleted_at', null).then((r) => must(r) as { category: string }[]),
     getShops(),
   ]);
+  const editing = params.edit && /^[0-9a-f-]{36}$/i.test(params.edit)
+    ? maybe(await supabase.from('expense').select('id, shop_id, date, category, amount_paise, mode, note').eq('id', params.edit).is('deleted_at', null).maybeSingle()) as ExpenseEdit | null
+    : null;
   const shopById = new Map(shops.map((s) => [s.id, s]));
   const rows: Row[] = [...expenses, ...workerPays.map((p) => ({
     id: p.id, shop_id: p.shop_id, created_at: p.created_at, date: p.date, mode: p.mode, amount_paise: p.amount_paise, worker_id: p.worker_id,
@@ -56,8 +59,15 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
     <div className="space-y-4">
       <PageHeader title={t('Expenses')} sub={t('Rent, electricity, wages and other running costs')} />
 
+      {editing && (
+        <section className="space-y-3">
+          <h2 className="section-title">{t('Edit expense')}</h2>
+          <ExpenseForm key={editing.id} categories={categories} shops={shops} expense={editing} />
+        </section>
+      )}
+
       {/* Folded until tapped, so the list is on screen too (phones especially). */}
-      <details className="group space-y-3">
+      <details className={`group space-y-3 ${editing ? 'hidden' : ''}`}>
         <summary className="btn btn-primary w-full cursor-pointer list-none sm:w-auto [&::-webkit-details-marker]:hidden">
           <Plus aria-hidden />{t('Add an expense')}<ChevronDown className="size-4 transition-transform group-open:rotate-180" aria-hidden />
         </summary>
@@ -100,7 +110,10 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
                   : <ProofButton kind="expense" id={r.id} count={expProofs.get(r.id) ?? 0} />}
                 {r.worker_id
                   ? <Link href={`/workers/${r.worker_id}?month=${r.date.slice(0, 7)}`} className="btn btn-quiet">{t('Open worker')}</Link>
-                  : <ActionButton action={deleteExpense} id={r.id} label={t('Delete')} danger confirm={t('Delete this expense?')} quiet />}
+                  : <>
+                    <Link href={`/expenses?month=${month}${shop ? `&shop=${shop}` : ''}&edit=${r.id}`} className="btn btn-quiet" scroll>{t('Edit')}</Link>
+                    <ActionButton action={deleteExpense} id={r.id} label={t('Delete')} danger confirm={t('Delete this expense?')} quiet />
+                  </>}
               </span>
             </div>
           ))}

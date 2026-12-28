@@ -5,7 +5,7 @@ import { useMemo, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { toast } from 'sonner';
 import { PhotoPicker, uploadProofs } from '@/components/ProofButton';
-import { saveCashSale, saveExpense, savePayment, saveTransfer } from '@/app/(app)/payments/actions';
+import { saveCashSale, saveExpense, savePayment, saveTransfer, updateExpense } from '@/app/(app)/payments/actions';
 import { formObject, TextField } from '@/components/fields';
 import { Picker } from '@/components/Picker';
 import { Balance } from '@/components/Balance';
@@ -21,12 +21,12 @@ import { offlineFirst } from '@/lib/outbox';
 
 const MODES = [['cash', k('Cash')], ['upi', 'UPI'], ['bank', k('Bank transfer')], ['cheque', k('Cheque')]] as const;
 
-function ModeSelect({ label = k('Paid by') }: { label?: string }) {
+function ModeSelect({ label = k('Paid by'), defaultValue = 'cash' }: { label?: string; defaultValue?: string }) {
   const t = useT();
   return (
     <label className="field">
       <span>{t(label)}</span>
-      <select name="mode" defaultValue="cash">{MODES.map(([v, l]) => <option key={v} value={v}>{t(l)}</option>)}</select>
+      <select name="mode" defaultValue={defaultValue}>{MODES.map(([v, l]) => <option key={v} value={v}>{t(l)}</option>)}</select>
     </label>
   );
 }
@@ -232,11 +232,16 @@ export function TransferForm({ parties, defaults, shops }: { parties: Party[]; d
   );
 }
 
-export function ExpenseForm({ categories, shops }: { categories: string[]; shops: Shop[] }) {
+/** Saved expense being edited (the form then saves changes to it instead of adding a new one). */
+export type ExpenseEdit = { id: string; shop_id: number; date: string; category: string; amount_paise: number; mode: string; note: string | null };
+
+export function ExpenseForm({ categories, shops, expense }: { categories: string[]; shops: Shop[]; expense?: ExpenseEdit }) {
   const t = useT();
+  const router = useRouter();
   const offline = useMemo(() => offlineFirst('expense', saveExpense, (i) => ({ title: i.category, amount: toPaise(i.amount) })), []);
-  const save = useSave(offline);
-  const [id, setId] = useState(() => crypto.randomUUID()); // new id only after a successful save
+  const save = useSave(expense ? updateExpense : offline);
+  const [newId, setId] = useState(() => crypto.randomUUID()); // new id only after a successful save
+  const id = expense?.id ?? newId;
   return (
     <form
       data-offline-ok
@@ -245,21 +250,24 @@ export function ExpenseForm({ categories, shops }: { categories: string[]; shops
         e.preventDefault();
         const form = e.currentTarget;
         const r = await save.run({ ...formObject(form), id });
-        if (r.ok) { form.reset(); setId(crypto.randomUUID()); }
+        if (!r.ok) return;
+        if (expense) { router.replace(`/expenses?month=${formObject(form).date.slice(0, 7)}`); return; }
+        form.reset(); setId(crypto.randomUUID());
       }}
     >
       <label className="field">
         <span>{t('Category')}</span>
-        <input name="category" list="expense-categories" required placeholder="e.g. Electricity" />
+        <input name="category" list="expense-categories" required placeholder="e.g. Electricity" defaultValue={expense?.category} />
         <datalist id="expense-categories">{categories.map((c) => <option key={c} value={c} />)}</datalist>
       </label>
-      <TextField label={t('Amount ₹')} name="amount" inputMode="decimal" onChange={moneyTyping} required />
-      <TextField label={t('Date')} name="date" type="date" defaultValue={todayIST()} required />
-      <ModeSelect />
-      <TextField label={t('Note')} name="note" placeholder={t('Optional')} />
-      <div className="sm:col-span-2"><ShopSelect shops={shops} defaultShop={2} /></div>
+      <TextField label={t('Amount ₹')} name="amount" inputMode="decimal" onChange={moneyTyping} required defaultValue={expense ? groupINR(String(Number(expense.amount_paise) / 100)) : undefined} />
+      <TextField label={t('Date')} name="date" type="date" defaultValue={expense?.date ?? todayIST()} required />
+      <ModeSelect defaultValue={expense?.mode} />
+      <TextField label={t('Note')} name="note" placeholder={t('Optional')} defaultValue={expense?.note ?? ''} />
+      <div className="sm:col-span-2"><ShopSelect shops={shops} defaultShop={expense?.shop_id ?? 2} /></div>
       <div className="flex flex-wrap items-center gap-3 sm:col-span-3">
-        <button className="btn btn-primary" disabled={save.state === 'saving'}>{t('Save expense')}</button>
+        <button className="btn btn-primary" disabled={save.state === 'saving'}>{expense ? t('Save changes') : t('Save expense')}</button>
+        {expense && <button type="button" className="btn btn-quiet" onClick={() => router.replace('/expenses')}>{t('Cancel')}</button>}
         <SaveStatus state={save.state} error={save.error} onRetry={save.retry} />
       </div>
     </form>
