@@ -8,9 +8,11 @@ import type { SaveResult } from '@/lib/save';
 import { useSave } from '@/lib/useSave';
 
 /** A button that runs a server action on an id, optionally after an "are you sure?" dialog. */
-export function ActionButton({ action, id, label, confirm, danger, quiet, icon }: {
+export function ActionButton({ action, id, label, confirm, danger, quiet, icon, iconOnly }: {
   action: (id: string) => Promise<SaveResult<unknown>>; id: string; label: string; confirm?: string; danger?: boolean;
   quiet?: boolean; icon?: React.ReactNode;
+  /** Round icon button (list rows): label becomes the tooltip. */
+  iconOnly?: boolean;
 }) {
   const t = useT();
   const [asking, setAsking] = useState(false);
@@ -20,10 +22,13 @@ export function ActionButton({ action, id, label, confirm, danger, quiet, icon }
 
   return (
     <>
-      <button type="button" className={`btn needs-net ${quiet ? `btn-quiet ${danger ? 'text-pay hover:bg-pay/10' : ''}` : danger ? 'border-pay/40 text-pay hover:bg-pay/10' : ''}`}
+      {iconOnly ? (
+        <button type="button" title={label} aria-label={label} disabled={busy} onClick={() => (confirm ? setAsking(true) : go())}
+          className={`icon-btn needs-net ${danger ? 'text-pay hover:bg-pay/10' : 'text-muted-foreground hover:text-foreground'}`}>{icon}</button>
+      ) : <button type="button" className={`btn needs-net ${quiet ? `btn-quiet ${danger ? 'text-pay hover:bg-pay/10' : ''}` : danger ? 'border-pay/40 text-pay hover:bg-pay/10' : ''}`}
         disabled={busy} onClick={() => (confirm ? setAsking(true) : go())}>
         {icon}{busy && !asking ? t('Working…') : label}
-      </button>
+      </button>}
       {confirm && (
         <ConfirmDialog open={asking} onOpenChange={setAsking} title={label} message={confirm} action={label} danger={danger} busy={busy}
           onConfirm={go} error={run.state === 'error' ? <SaveStatus state={run.state} error={run.error} onRetry={run.retry} /> : undefined} />

@@ -45,7 +45,7 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
       </div>
 
       <div className="card flex items-baseline justify-between py-3 sm:py-4">
-        <span className="text-muted-foreground">{filtered.length} {filtered.length === 1 ? 'purchase' : 'purchases'}</span>
+        <span className="text-muted-foreground">{t('{n} purchases', { n: filtered.length })}</span>
         <span><span className="text-muted-foreground">{t('Total')} </span><strong className="num text-lg">{formatINR(total)}</strong></span>
       </div>
 

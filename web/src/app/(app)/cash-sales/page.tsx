@@ -1,4 +1,4 @@
-import { ChevronDown, Plus } from 'lucide-react';
+import { ChevronDown, Plus, Trash2 } from 'lucide-react';
 import { ActionButton } from '@/components/ActionButton';
 import { OutboxList } from '@/components/Offline';
 import { CashSaleForm, type SaleItem } from '@/components/MoneyForms';
@@ -50,8 +50,10 @@ export default async function CashSalesPage({ searchParams }: { searchParams: Pr
         <div className="mt-3"><CashSaleForm shops={shops} items={items} /></div>
       </details>
 
-      <ShopFilter shops={shops} current={shop} href={(s) => `/cash-sales?month=${month}${s ? `&shop=${s}` : ''}`} />
-      <MonthNav month={month} path="/cash-sales" keep={{ shop: shop ? String(shop) : undefined }} />
+      <div className="toolbar">
+        <ShopFilter shops={shops} current={shop} href={(s) => `/cash-sales?month=${month}${s ? `&shop=${s}` : ''}`} />
+        <MonthNav month={month} path="/cash-sales" keep={{ shop: shop ? String(shop) : undefined }} />
+      </div>
 
       <div className="card space-y-2">
         <div className="flex items-baseline justify-between">
@@ -78,7 +80,7 @@ export default async function CashSalesPage({ searchParams }: { searchParams: Pr
               <span className="num font-semibold whitespace-nowrap text-receive">{formatINR(Number(r.amount_paise))}</span>
               <span className="row-actions">
                 <ProofButton kind="cash_sale" id={r.id} count={proofs.get(r.id) ?? 0} />
-                <ActionButton action={deleteCashSale} id={r.id} label={t('Delete')} danger confirm={t('Delete this cash sale?')} quiet />
+                <ActionButton action={deleteCashSale} id={r.id} label={t('Delete')} danger confirm={t('Delete this cash sale?')} iconOnly icon={<Trash2 aria-hidden />} />
               </span>
             </div>
           ))}

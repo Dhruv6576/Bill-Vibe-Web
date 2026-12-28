@@ -159,7 +159,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
             <p className="mt-2 flex items-center gap-2 text-sm text-muted-foreground">
               {needs > 0 ? (
                 <><span className="grid size-5 place-items-center rounded-full bg-warn-soft text-warn"><TriangleAlert className="size-3" /></span>
-                  <span><b className="text-foreground">{needs} {needs === 1 ? 'item is' : 'items are'}</b> running low.</span></>
+                  <span><b className="text-foreground">{t('{n} items running low', { n: needs })}</b></span></>
               ) : (
                 <><span className="grid size-5 place-items-center rounded-full bg-receive-soft text-receive"><CircleCheck className="size-3" /></span>
                   <span>{t('Stock is fine.')} {formatDate(today)}</span></>
@@ -270,8 +270,8 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
               <div key={f.shop.id} className="space-y-1.5 rounded-xl border p-3 text-sm">
                 <div className="mb-1 font-semibold">{shopLabel(f.shop)}</div>
                 <div className="flex justify-between"><span className="text-muted-foreground">{t('Received (payments and cash sales)')}</span><span className="num text-receive">+{formatINR(f.inn)}</span></div>
-                <div className="flex justify-between"><span className="text-muted-foreground">{t('Paid to parties')}</span><span className="num">−{formatINR(f.toParties)}</span></div>
-                <div className="flex justify-between"><span className="text-muted-foreground">{t('Expenses and worker pay')}</span><span className="num text-pay">−{formatINR(f.costs)}</span></div>
+                <div className="flex justify-between"><span className="text-muted-foreground">{t('Paid to parties')}</span><span className="num">{f.toParties ? '−' : ''}{formatINR(f.toParties)}</span></div>
+                <div className="flex justify-between"><span className="text-muted-foreground">{t('Expenses and worker pay')}</span><span className={`num ${f.costs ? 'text-pay' : ''}`}>{f.costs ? '−' : ''}{formatINR(f.costs)}</span></div>
                 <div className="flex justify-between border-t pt-1.5 text-base font-semibold"><span>{t('Left this month')}</span><span className={`num ${f.left < 0 ? 'text-pay' : 'text-receive'}`}>{formatINR(f.left)}</span></div>
               </div>
             ))}

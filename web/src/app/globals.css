@@ -230,6 +230,11 @@
   /* No internet: save buttons that need the server switch off (forms marked data-offline-ok still save, on the phone). */
   [data-offline] form:not([data-offline-ok]) button:not([type="button"]), [data-offline] .needs-net { @apply pointer-events-none opacity-40; }
   .row-actions { @apply -mt-1 flex w-full items-center justify-end gap-1 sm:mt-0 sm:w-auto; }
+  /* Same-size round icon buttons in list rows, so amounts line up in one column. */
+  .icon-btn { @apply grid size-9 shrink-0 place-items-center rounded-full border border-border transition-colors disabled:opacity-40 [&_svg]:size-4; }
+  .row-actions-3 { @apply sm:min-w-[7.5rem]; }
+  /* Filters above a list (shop, month, period): one line, same height, wraps neatly on phones. */
+  .toolbar { @apply flex flex-wrap items-center gap-2; }
 
   .table { @apply w-full border-collapse text-left text-sm; }
   .table th { @apply h-9 border-b px-2 sm:h-10 sm:px-3 text-left align-middle text-xs font-semibold tracking-wide whitespace-nowrap text-muted-foreground uppercase; }
@@ -239,7 +244,7 @@
 
   .chip { @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold; }
 
-  .seg { @apply inline-flex h-9 max-w-full items-center overflow-x-auto rounded-full border bg-card p-1 text-muted-foreground [scrollbar-width:none]; }
+  .seg { @apply inline-flex h-10 max-w-full items-center overflow-x-auto rounded-full border bg-card p-1 text-muted-foreground [scrollbar-width:none]; }
   .seg a { @apply inline-flex h-full shrink-0 items-center rounded-full px-3.5 text-sm font-medium whitespace-nowrap transition-colors hover:text-foreground; }
   .seg a[aria-current="true"] { @apply bg-primary text-primary-foreground; }
 

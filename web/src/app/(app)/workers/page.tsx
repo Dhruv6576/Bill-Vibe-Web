@@ -28,7 +28,7 @@ export default async function WorkersPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title={t('Workers')} sub={`Salary and attendance, ${monthLabel(month)}`}>
+      <PageHeader title={t('Workers')} sub={t('Salary and attendance, {month}', { month: monthLabel(month) })}>
         <Link href="/workers/new" className="btn btn-primary"><Plus aria-hidden />{t('Add worker')}</Link>
       </PageHeader>
 
@@ -36,7 +36,7 @@ export default async function WorkersPage() {
         <div className="grid grid-cols-3 gap-3">
           <div className="card min-w-0 py-3"><div className="text-xs text-muted-foreground sm:text-sm">{t('Earned so far')}</div><div className="num text-base font-semibold sm:text-lg">{formatINR(earned)}</div></div>
           <div className="card min-w-0 py-3"><div className="text-xs text-muted-foreground sm:text-sm">{t('Advances this month')}</div><div className="num text-base font-semibold sm:text-lg text-warn">{formatINR(total('advances'))}</div></div>
-          <div className="card min-w-0 py-3"><div className="text-xs text-muted-foreground sm:text-sm">{t('Left to pay')}</div><div className="num text-base font-semibold sm:text-lg text-pay">{formatINR(total('toPay'))}</div></div>
+          <div className="card min-w-0 py-3"><div className="text-xs text-muted-foreground sm:text-sm">{total('toPay') < 0 ? t('Extra advance') : t('Left to pay')}</div><div className={`num text-base font-semibold sm:text-lg ${total('toPay') < 0 ? 'text-warn' : 'text-pay'}`}>{formatINR(Math.abs(total('toPay')))}</div></div>
         </div>
       )}
 

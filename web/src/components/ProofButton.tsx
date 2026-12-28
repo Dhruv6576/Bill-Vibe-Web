@@ -68,9 +68,11 @@ export function ProofButton({ kind, id, count, label }: { kind: ProofKind; id: s
   return (
     <>
       <button type="button" onClick={() => onOpen(true)} title={t('Proof photos')}
-        className={`btn relative z-10 shrink-0 ${label ? '' : 'h-9 px-2.5'} ${count ? 'text-gold' : 'text-muted-foreground'}`}>
+        className={`${label ? 'btn' : 'icon-btn'} relative z-10 shrink-0 ${count ? 'border-gold/50 text-gold' : 'text-muted-foreground hover:text-foreground'}`}>
         <Paperclip className="size-4" aria-hidden />
-        {label ? (count ? t('Proof photos ({n})', { n: count }) : t('Add proof photo')) : count ? <span className="text-xs font-semibold">{count}</span> : <span className="sr-only">{t('Add proof photo')}</span>}
+        {label ? (count ? t('Proof photos ({n})', { n: count }) : t('Add proof photo'))
+          : count ? <span className="absolute -top-1 -right-1 grid min-w-4 place-items-center rounded-full bg-gold px-1 text-[10px] leading-4 font-bold text-[#141311]">{count}</span>
+          : <span className="sr-only">{t('Add proof photo')}</span>}
       </button>
       <Dialog open={open} onOpenChange={(o) => !busy && onOpen(o)}>
         <DialogContent className="max-w-[calc(100%-2rem)] gap-4 rounded-2xl border bg-card p-6 sm:max-w-2xl">

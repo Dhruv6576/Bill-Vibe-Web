@@ -1,4 +1,4 @@
-import { ChevronDown, Plus } from 'lucide-react';
+import { ChevronDown, HardHat, Pencil, Plus, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { OutboxList } from '@/components/Offline';
 import { ActionButton } from '@/components/ActionButton';
@@ -74,8 +74,10 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
         <div className="mt-3"><ExpenseForm categories={categories} shops={shops} /></div>
       </details>
 
-      <ShopFilter shops={shops} current={shop} href={(s) => `/expenses?month=${month}${s ? `&shop=${s}` : ''}`} />
-      <MonthNav month={month} path="/expenses" keep={{ shop: shop ? String(shop) : undefined }} />
+      <div className="toolbar">
+        <ShopFilter shops={shops} current={shop} href={(s) => `/expenses?month=${month}${s ? `&shop=${s}` : ''}`} />
+        <MonthNav month={month} path="/expenses" keep={{ shop: shop ? String(shop) : undefined }} />
+      </div>
 
       <div className="card space-y-3">
         <div className="flex items-baseline justify-between">
@@ -104,15 +106,15 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
                 <Meta><ShopTag shop={shopById.get(r.shop_id)} />{r.worker_id && <span className="chip bg-hover-2 text-foreground">{t('Workers')}</span>}<span className="whitespace-nowrap">{formatDate(r.date)}</span><span className="whitespace-nowrap">{formatTime(r.created_at)}</span>{r.note && <span>{r.note}</span>}</Meta>
               </span>
               <span className="num font-semibold whitespace-nowrap">{formatINR(Number(r.amount_paise))}</span>
-              <span className="row-actions">
+              <span className="row-actions row-actions-3">
                 {r.worker_id
                   ? <ProofButton kind="worker_payment" id={r.id} count={workerProofs.get(r.id) ?? 0} />
                   : <ProofButton kind="expense" id={r.id} count={expProofs.get(r.id) ?? 0} />}
                 {r.worker_id
-                  ? <Link href={`/workers/${r.worker_id}?month=${r.date.slice(0, 7)}`} className="btn btn-quiet">{t('Open worker')}</Link>
+                  ? <Link href={`/workers/${r.worker_id}?month=${r.date.slice(0, 7)}`} className="icon-btn text-muted-foreground hover:text-foreground" title={t('Open worker')} aria-label={t('Open worker')}><HardHat aria-hidden /></Link>
                   : <>
-                    <Link href={`/expenses?month=${month}${shop ? `&shop=${shop}` : ''}&edit=${r.id}`} className="btn btn-quiet" scroll>{t('Edit')}</Link>
-                    <ActionButton action={deleteExpense} id={r.id} label={t('Delete')} danger confirm={t('Delete this expense?')} quiet />
+                    <Link href={`/expenses?month=${month}${shop ? `&shop=${shop}` : ''}&edit=${r.id}`} className="icon-btn text-muted-foreground hover:text-foreground" title={t('Edit')} aria-label={t('Edit')}><Pencil aria-hidden /></Link>
+                    <ActionButton action={deleteExpense} id={r.id} label={t('Delete')} danger confirm={t('Delete this expense?')} iconOnly icon={<Trash2 aria-hidden />} />
                   </>}
               </span>
             </div>

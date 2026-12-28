@@ -153,7 +153,7 @@ export function RankBars({ items, format = formatINR, empty }: {
             <span className={`num text-right text-sm font-semibold ${n === 0 ? 'text-gold' : ''}`}>{format(i.value)}</span>
           </>
         );
-        const cls = '-mx-2.5 grid grid-cols-[minmax(0,130px)_minmax(0,1fr)_minmax(0,110px)] items-center gap-4 rounded-xl px-2.5 py-2';
+        const cls = '-mx-2.5 grid grid-cols-[minmax(0,170px)_minmax(0,1fr)_minmax(0,110px)] items-center gap-4 rounded-xl px-2.5 py-2';
         return <li key={i.label}>{i.href ? <Link href={i.href} className={`${cls} hover:bg-hover`}>{body}</Link> : <div className={cls}>{body}</div>}</li>;
       })}
     </ol>

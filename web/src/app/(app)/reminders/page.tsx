@@ -58,7 +58,7 @@ export default async function RemindersPage({ searchParams }: { searchParams: Pr
       <PageHeader title={t('Collect money')} sub={t('Everyone who owes you, biggest first. Tap WhatsApp to send a polite reminder.')} />
 
       <div className="card py-3 sm:py-4">
-        <div className="text-sm text-muted-foreground">{t('Total to collect from')} {partyCount} {partyCount === 1 ? 'party' : 'parties'}</div>
+        <div className="text-sm text-muted-foreground">{t('Total to collect from {n} parties', { n: partyCount })}</div>
         <div className="num text-lg font-semibold text-receive">{formatINR(total)}</div>
       </div>
 
@@ -75,9 +75,9 @@ export default async function RemindersPage({ searchParams }: { searchParams: Pr
                   <span className="block truncate font-semibold">{p.name}</span>
                   <Meta>
                     <ShopTag shop={shopById.get(shopId)} />
-                    {u ? <span>{u.bills} unpaid {u.bills === 1 ? 'bill' : 'bills'}, oldest {formatDate(u.oldest)}</span> : <span>{t('Opening balance')}</span>}
+                    {u ? <span>{t('{n} unpaid bills, oldest {date}', { n: u.bills, date: formatDate(u.oldest) })}</span> : <span>{t('Opening balance')}</span>}
                     {days !== null && (
-                      <span className={`chip ${days > 60 ? 'bg-pay-soft text-pay' : days > 30 ? 'bg-warn-soft text-warn' : 'bg-hover-2 text-muted-foreground'}`}>{days} days</span>
+                      <span className={`chip ${days > 60 ? 'bg-pay-soft text-pay' : days > 30 ? 'bg-warn-soft text-warn' : 'bg-hover-2 text-muted-foreground'}`}>{t('{n} days', { n: days })}</span>
                     )}
                   </Meta>
                 </span>

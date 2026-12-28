@@ -1,4 +1,4 @@
-import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, CircleCheck, MessageCircle, Plus, RefreshCw } from 'lucide-react';
+import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, CircleCheck, MessageCircle, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { ReplacementForm } from '@/components/ReplacementForm';
 import Link from 'next/link';
 import { OutboxList } from '@/components/Offline';
@@ -130,8 +130,10 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
         </section>
       )}
 
-      <ShopFilter shops={shops} current={shop} href={(s) => `/payments?month=${month}${s ? `&shop=${s}` : ''}`} />
-      <MonthNav month={month} path="/payments" keep={{ shop: shop ? String(shop) : undefined }} />
+      <div className="toolbar">
+        <ShopFilter shops={shops} current={shop} href={(s) => `/payments?month=${month}${s ? `&shop=${s}` : ''}`} />
+        <MonthNav month={month} path="/payments" keep={{ shop: shop ? String(shop) : undefined }} />
+      </div>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <div className="card py-3 sm:py-4">
@@ -169,9 +171,9 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
                     <Meta><ShopTag shop={shopById.get(r.shop_id)} /><span className="whitespace-nowrap">{formatDate(r.date)}</span><span className="whitespace-nowrap">{formatTime(r.created_at)}</span><span>{t('Party transfer')}</span>{r.reference?.includes(', ') && <span>{t('Ref')} {r.reference.split(', ').slice(1).join(', ')}</span>}{r.note && <span className="text-foreground">{r.note}</span>}</Meta>
                   </span>
                   <span className="num font-semibold whitespace-nowrap text-gold">{formatINR(Number(r.amount_paise))}</span>
-                  <span className="row-actions">
+                  <span className="row-actions row-actions-3">
                     <ProofButton kind="payment" id={r.id} count={proofs.get(r.id) ?? 0} />
-                    <ActionButton action={deletePayment} id={r.id} label={t('Delete')} danger confirm={t('Delete this transfer? Both parties\' balances go back.')} quiet />
+                    <ActionButton action={deletePayment} id={r.id} label={t('Delete')} danger confirm={t('Delete this transfer? Both parties\' balances go back.')} iconOnly icon={<Trash2 aria-hidden />} />
                   </span>
                 </div>
               );
@@ -190,16 +192,16 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
                 <span className={`num font-semibold whitespace-nowrap ${inward ? 'text-receive' : 'text-pay'}`}>
                   {inward ? '+' : '−'}{formatINR(Number(r.amount_paise))}
                 </span>
-                <span className="row-actions">
+                <span className="row-actions row-actions-3">
                 {(() => {
                   const wa = waFor(r);
                   return wa ? (
                     <a href={wa} target="_blank" rel="noopener" title={t('Send on WhatsApp')} aria-label={`Send WhatsApp message to ${r.party.name}`}
-                      className="grid size-9 place-items-center rounded-full text-[#25D366] hover:bg-[#25D366]/15"><MessageCircle className="size-5" /></a>
+                      className="icon-btn text-[#25D366] hover:bg-[#25D366]/15"><MessageCircle aria-hidden /></a>
                   ) : null;
                 })()}
                 <ProofButton kind="payment" id={r.id} count={proofs.get(r.id) ?? 0} />
-                <ActionButton action={deletePayment} id={r.id} label={t('Delete')} danger confirm={t('Delete this payment?')} quiet />
+                <ActionButton action={deletePayment} id={r.id} label={t('Delete')} danger confirm={t('Delete this payment?')} iconOnly icon={<Trash2 aria-hidden />} />
                 </span>
               </div>
             );

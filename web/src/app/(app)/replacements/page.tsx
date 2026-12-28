@@ -1,4 +1,4 @@
-import { Plus } from 'lucide-react';
+import { Plus, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { ActionButton } from '@/components/ActionButton';
 import { CHART_COLORS, ColumnChart, Donut, KpiStrip, Legend, Panel, RankBars } from '@/components/charts';
@@ -160,7 +160,7 @@ export default async function ReplacementsPage({ searchParams }: { searchParams:
                 </span>
                 <span className="num font-semibold whitespace-nowrap text-pay">{Number(r.amount_paise) ? formatINR(Number(r.amount_paise)) : t('No money')}</span>
                 <span className="row-actions">
-                  <ActionButton action={deleteReplacement} id={r.id} label={t('Delete')} danger confirm={t('Delete this replacement? The money goes off the party\'s account.')} quiet />
+                  <ActionButton action={deleteReplacement} id={r.id} label={t('Delete')} danger confirm={t('Delete this replacement? The money goes off the party\'s account.')} iconOnly icon={<Trash2 aria-hidden />} />
                 </span>
               </div>
             ))}

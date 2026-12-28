@@ -29,12 +29,12 @@ export function MonthNav({ month, path, keep = {} }: { month: string; path: stri
     return `${path}?${p}`;
   };
   return (
-    <nav aria-label="Month" className="inline-flex items-center rounded-full border bg-card">
-      <Link href={href(shiftMonth(month, -1))} prefetch aria-label="Previous month" className="grid size-10 place-items-center rounded-l-full hover:bg-hover-2">
+    <nav aria-label="Month" className="inline-flex h-10 items-center rounded-full border bg-card p-1">
+      <Link href={href(shiftMonth(month, -1))} prefetch aria-label="Previous month" className="grid size-8 place-items-center rounded-full hover:bg-hover-2">
         <ChevronLeft className="size-5" aria-hidden />
       </Link>
-      <span className="min-w-36 px-2 text-center font-semibold">{monthLabel(month)}</span>
-      <Link href={href(shiftMonth(month, 1))} prefetch aria-label="Next month" className="grid size-10 place-items-center rounded-r-full hover:bg-hover-2">
+      <span className="min-w-32 px-2 text-center text-sm font-semibold">{monthLabel(month)}</span>
+      <Link href={href(shiftMonth(month, 1))} prefetch aria-label="Next month" className="grid size-8 place-items-center rounded-full hover:bg-hover-2">
         <ChevronRight className="size-5" aria-hidden />
       </Link>
     </nav>

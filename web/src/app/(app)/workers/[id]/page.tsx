@@ -1,4 +1,4 @@
-import { Phone } from 'lucide-react';
+import { Phone, Trash2 } from 'lucide-react';
 import { notFound } from 'next/navigation';
 import { ActionButton } from '@/components/ActionButton';
 import { Meta, MonthNav, PageHeader } from '@/components/kit';
@@ -122,7 +122,7 @@ export default async function WorkerPage({ params, searchParams }: { params: Pro
                   <Meta><span className="whitespace-nowrap">{formatDate(p.date)}</span><span className="capitalize">{p.mode}</span>{p.note && <span>{p.note}</span>}</Meta>
                 </span>
                 <span className="num font-semibold">{formatINR(Number(p.amount_paise))}</span>
-                <span className="row-actions"><ActionButton action={deleteWorkerPayment} id={p.id} label={t('Delete')} danger quiet confirm={t('Delete this payment?')} /></span>
+                <span className="row-actions"><ActionButton action={deleteWorkerPayment} id={p.id} label={t('Delete')} danger iconOnly icon={<Trash2 aria-hidden />} confirm={t('Delete this payment?')} /></span>
               </div>
             ))}
           </div>
