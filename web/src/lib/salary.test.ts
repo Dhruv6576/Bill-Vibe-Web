@@ -39,7 +39,7 @@ test('part month: before joining earns nothing; days not yet come are only in th
   expect(s.full).toBe(15 * 50000); // 16 to 30 Nov
 });
 
-test('advances and payments: left to pay is this month only; earlier months count only at settlement', () => {
+test('advances and payments are counted against their month', () => {
   const pays = [
     { date: '2026-11-10', month: '2026-11', kind: 'advance' as const, amount_paise: 300000 },
     { date: '2026-11-30', month: '2026-11', kind: 'salary' as const, amount_paise: 1000000 },
@@ -79,4 +79,47 @@ test('came back: days away show Left and are unpaid, and that week loses its wee
   expect(st('2026-12-14')).toBe('left');
   expect(st('2026-12-15')).toBe('present');
   expect(st('2026-12-20')).toBe('off_unpaid'); // 14th was away, so the week from 14 to 19 was not complete
+});
+
+test('paying last month in this month: the money clears last month first, so neither month looks wrong', () => {
+  // Real case: Ramesh joined 1 Nov, left 3 Dec. Nothing paid for November; in December an advance and the full settlement.
+  const r = { ...w, left_on: '2026-12-03' };
+  const decEarned = Math.round(3 * 1500000 / 31); // ₹1,451.61
+  const pays = [
+    { date: '2026-12-03', month: '2026-12', kind: 'advance' as const, amount_paise: 200000 },
+    { date: '2026-12-06', month: '2026-12', kind: 'salary' as const, amount_paise: 1500000 + decEarned - 200000 },
+  ];
+  const nov = monthBalance(r, '2026-11', [], pays, '2026-12-28');
+  const dec = monthBalance(r, '2026-12', [], pays, '2026-12-28');
+  expect(nov).toMatchObject({ toPay: 0, carried: -1500000 }); // paid in December
+  expect(dec).toMatchObject({ toPay: 0, carried: 1500000, advances: 200000, paid: 1445161 });
+  expect(settlement(r, [], pays, '2026-12-28')).toBe(0);
+});
+
+test('extra advance in one month comes off the next month', () => {
+  const pays = [{ date: '2026-11-20', month: '2026-11', kind: 'advance' as const, amount_paise: 1800000 }]; // ₹3,000 more than November
+  const nov = monthBalance(w, '2026-11', [], pays, '2026-12-31');
+  const dec = monthBalance(w, '2026-12', [], pays, '2026-12-31');
+  expect(nov).toMatchObject({ toPay: 0, carried: 300000 });
+  expect(dec).toMatchObject({ toPay: 1500000 - 300000, carried: -300000 });
+});
+
+test('advance bigger than everything earned stays as extra advance in the latest month', () => {
+  const pays = [{ date: '2026-11-05', month: '2026-11', kind: 'advance' as const, amount_paise: 5000000 }];
+  const nov = monthBalance(w, '2026-11', [], pays, '2026-12-10');
+  const dec = monthBalance(w, '2026-12', [], pays, '2026-12-10');
+  const decEarned = Math.round(10 * 1500000 / 31);
+  expect(nov.toPay).toBe(0);
+  expect(dec.toPay).toBe(1500000 + decEarned - 5000000);
+  expect(nov.toPay + dec.toPay).toBe(dec.allTime); // nothing lost or counted twice
+});
+
+test('a payment counts for its own month first; the extra goes to the oldest unpaid month', () => {
+  const pays = [{ date: '2027-01-02', month: '2027-01', kind: 'salary' as const, amount_paise: 2000000 }];
+  const today = '2027-01-31';
+  const [nov, dec, jan] = ['2026-11', '2026-12', '2027-01'].map((m) => monthBalance(w, m, [], pays, today));
+  expect(jan.toPay).toBe(0); // ₹15,000 of the ₹20,000 is January's own salary
+  expect(nov.toPay).toBe(1500000 - 500000); // the extra ₹5,000 goes to November, the oldest
+  expect(dec.toPay).toBe(1500000);
+  expect(nov.toPay + dec.toPay + jan.toPay).toBe(1500000 * 3 - 2000000);
 });

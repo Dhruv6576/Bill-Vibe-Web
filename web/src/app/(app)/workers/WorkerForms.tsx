@@ -105,7 +105,7 @@ export function WorkerPaymentForm({ workerId, month, toPay, shops }: { workerId:
       <div className="sm:col-span-2"><TextField label={t('Note')} name="note" placeholder={t('Optional')} /></div>
       <div className="sm:col-span-3"><ShopSelect shops={shops} defaultShop={2} /></div>
       <div className="flex flex-wrap items-center gap-3 sm:col-span-3">
-        <button className="btn btn-gold font-semibold" disabled={save.state === 'saving'}>{t('Save')} {kind === 'advance' ? 'advance' : 'salary payment'}</button>
+        <button className="btn btn-gold font-semibold" disabled={save.state === 'saving'}>{kind === 'advance' ? t('Save advance') : t('Save salary payment')}</button>
         <SaveStatus state={save.state} error={save.error} onRetry={save.retry} />
       </div>
     </form>

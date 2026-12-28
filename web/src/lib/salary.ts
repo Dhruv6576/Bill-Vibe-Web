@@ -90,21 +90,51 @@ export function monthSheet(w: Worker, month: string, days: WorkerDay[], today: s
 }
 
 /**
- * Money for one month. toPay = earned this month − advances − salary paid this month (this month only).
- * previous = earned − paid for all months before; allTime = previous + toPay (used when he leaves).
+ * Each month's due (earned − paid against it), with money paid beyond a month's due moved to other months:
+ * first to older unpaid months (oldest first: last month's salary paid this month), then to later months
+ * (an extra advance comes off the next salary). What is left over stays on the last month as extra advance.
+ * The total never changes. Values in paise, months oldest first.
+ */
+export function settleMonths(dues: number[]): number[] {
+  const d = [...dues];
+  const n = d.length;
+  for (let i = 0; i < n; i++) {
+    if (d[i] >= 0) continue;
+    let credit = -d[i];
+    d[i] = 0;
+    for (const j of [...Array(n).keys()].filter((j) => j !== i).sort((a, b) => Number(a > i) - Number(b > i) || a - b)) {
+      if (credit === 0) break;
+      const take = Math.min(credit, Math.max(0, d[j]));
+      d[j] -= take;
+      credit -= take;
+    }
+    d[n - 1] -= credit;
+  }
+  return d;
+}
+
+const monthsFrom = (from: string, to: string) => { const out: string[] = []; for (let m = from; m <= to; m = nextMonth(m)) out.push(m); return out; };
+
+/**
+ * Money for one month.
+ * advances / paid: what was paid against this month. toPay: what is still owed for this month after money paid
+ * in other months is counted (see settleMonths); carried = that difference, shown so the sum is clear.
+ * previous = earned − paid for all months before; allTime = previous + this month (used when he leaves).
  */
 export function monthBalance(w: Worker, month: string, days: WorkerDay[], payments: WorkerPayment[], today: string) {
-  let previous = 0;
-  for (let m = w.joined_on.slice(0, 7); m < month; m = nextMonth(m)) {
-    previous += monthSheet(w, m, days.filter((d) => d.date.startsWith(m)), today).earned;
-  }
-  previous -= payments.filter((p) => p.month < month).reduce((t, p) => t + Number(p.amount_paise), 0);
+  const all = [w.joined_on.slice(0, 7), month, today.slice(0, 7), ...payments.map((p) => p.month)].sort();
+  const months = monthsFrom(all[0], all.at(-1)!);
+  const paidIn = (m: string) => payments.filter((p) => p.month === m).reduce((t, p) => t + Number(p.amount_paise), 0);
+  const raw = months.map((m) => monthSheet(w, m, days.filter((d) => d.date.startsWith(m)), today).earned - paidIn(m));
+  const settled = settleMonths(raw);
+  const i = months.indexOf(month);
+
   const sheet = monthSheet(w, month, days.filter((d) => d.date.startsWith(month)), today);
   const mine = payments.filter((p) => p.month === month);
   const advances = mine.filter((p) => p.kind === 'advance').reduce((t, p) => t + Number(p.amount_paise), 0);
   const paid = mine.filter((p) => p.kind === 'salary').reduce((t, p) => t + Number(p.amount_paise), 0);
-  const toPay = sheet.earned - advances - paid;
-  return { sheet, previous, advances, paid, toPay, allTime: previous + toPay };
+  const previous = raw.slice(0, i).reduce((t, v) => t + v, 0);
+  return { sheet, previous, advances, paid, toPay: settled[i], carried: settled[i] - raw[i], allTime: previous + raw[i] };
 }
 
 /** What is still owed to a worker who left, across all months (positive = we owe him, negative = extra advance). */

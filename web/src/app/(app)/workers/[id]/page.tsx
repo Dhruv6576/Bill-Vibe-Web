@@ -28,7 +28,7 @@ export default async function WorkerPage({ params, searchParams }: { params: Pro
       .then((r) => must(r) as (WorkerPayment & { id: string })[]),
   ]);
   if (!w) notFound();
-  const { sheet, advances, paid, toPay } = monthBalance(w, month, days, payments, today);
+  const { sheet, advances, paid, toPay, carried } = monthBalance(w, month, days, payments, today);
   const monthPays = payments.filter((p) => p.month === month);
   const c = sheet.count;
 
@@ -86,12 +86,20 @@ export default async function WorkerPage({ params, searchParams }: { params: Pro
           </div>
         </div>
         <div className="h-2 overflow-hidden rounded-full bg-hover-2" aria-hidden><div className="h-full rounded-full bg-[linear-gradient(90deg,var(--gold-1),var(--gold-2))]" style={{ width: `${pct}%` }} /></div>
-        {/* This month only: earlier months are not added in (they still count when he leaves and is settled). */}
+        {/* This month's own figures; money paid in another month for this one (or the other way) is shown below. */}
         <dl className="grid grid-cols-3 gap-2 text-sm">
           <div><dt className="text-muted-foreground">{t('Earned so far')}</dt><dd className="num font-semibold">{formatINR(sheet.earned)}</dd></div>
-          <div><dt className="text-muted-foreground">{t('Advance (upaad)')}</dt><dd className="num font-semibold text-warn">−{formatINR(advances)}</dd></div>
-          <div><dt className="text-muted-foreground">{t('Salary paid')}</dt><dd className="num font-semibold">−{formatINR(paid)}</dd></div>
+          <div><dt className="text-muted-foreground">{t('Advance (upaad)')}</dt><dd className={`num font-semibold ${advances ? 'text-warn' : ''}`}>{advances ? '−' : ''}{formatINR(advances)}</dd></div>
+          <div><dt className="text-muted-foreground">{t('Salary paid')}</dt><dd className="num font-semibold">{paid ? '−' : ''}{formatINR(paid)}</dd></div>
         </dl>
+        {/* Money paid in one month for another (last month's salary paid now, or an extra advance taken off later). */}
+        {carried !== 0 && (
+          <p className="rounded-lg bg-hover-2 px-3 py-2 text-sm">
+            {carried > 0
+              ? t('{amount} of the money paid here was for other months (older salary or extra advance), so it does not count as extra.', { amount: formatINR(carried) })
+              : t('{amount} for this month was already paid in another month.', { amount: formatINR(-carried) })}
+          </p>
+        )}
       </section>
 
       {/* Attendance calendar */}
