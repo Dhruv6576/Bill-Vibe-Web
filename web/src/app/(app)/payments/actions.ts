@@ -101,6 +101,16 @@ export async function saveReplacement(input: Record<string, string>) {
   });
 }
 
+export async function updateReplacement(input: Record<string, string>) {
+  return attempt(async () => {
+    const { id, ...values } = parse(replacementSchema, input);
+    const supabase = await ownerSupabase();
+    must(await supabase.from('replacement').update(values).eq('id', id).is('deleted_at', null).select('id').single());
+    revalidatePath('/', 'layout');
+    return { id };
+  });
+}
+
 export async function deleteReplacement(id: string) {
   return attempt(async () => {
     const supabase = await ownerSupabase();

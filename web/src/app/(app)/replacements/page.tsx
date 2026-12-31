@@ -1,6 +1,7 @@
-import { Plus, Trash2 } from 'lucide-react';
+import { Pencil, Plus, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { ActionButton } from '@/components/ActionButton';
+import { Balance } from '@/components/Balance';
 import { CHART_COLORS, ColumnChart, Donut, KpiStrip, Legend, Panel, RankBars } from '@/components/charts';
 import { Empty, Meta, PageHeader, Seg } from '@/components/kit';
 import { safeShop, ShopTag } from '@/components/Shop';
@@ -12,7 +13,7 @@ import { getT } from '@/lib/i18n/server';
 import { formatDate, shiftMonth } from '@/lib/month';
 import { PERIOD_LABEL, PERIODS, periodRange, safePeriod } from '@/lib/period';
 import { getShops } from '@/lib/queries';
-import { analyse, type Rep, type RepLine } from '@/lib/replacement';
+import { analyse, lineTotal, type Rep, type RepLine } from '@/lib/replacement';
 import { createServerSupabase } from '@/lib/supabase/server';
 import { deleteReplacement } from '../payments/actions';
 
@@ -54,6 +55,11 @@ export default async function ReplacementsPage({ searchParams }: { searchParams:
       if (page.length < 1000) break;
     }
   }
+
+  // What each party owes now, shown next to the name in the list.
+  const balances = new Map(partyIds.length
+    ? (must(await supabase.from('party_balance').select('party_id, balance_paise').in('party_id', partyIds)) as { party_id: string; balance_paise: number }[]).map((b) => [b.party_id, Number(b.balance_paise)])
+    : []);
 
   const reps: Rep[] = rows.map((r) => ({ id: r.id, date: r.date, party_id: r.party.id, party: r.party.name, amount_paise: Number(r.amount_paise), lines: r.lines }));
   const a = analyse(reps, sold);
@@ -154,12 +160,18 @@ export default async function ReplacementsPage({ searchParams }: { searchParams:
             {rows.map((r) => (
               <div key={r.id} className="row flex-wrap">
                 <span className="min-w-0 flex-1">
-                  <Link href={`/parties/${r.party.id}`} className="block truncate font-semibold hover:underline">{r.party.name}</Link>
-                  <span className="block text-sm">{r.lines.map((l) => `${l.name} × ${pcs(l.qty)} ${l.unit}`).join(', ')}</span>
+                  <span className="flex flex-wrap items-baseline gap-x-2">
+                    <Link href={`/parties/${r.party.id}`} className="min-w-0 truncate font-semibold hover:underline">{r.party.name}</Link>
+                    <span className="num text-sm whitespace-nowrap"><Balance paise={balances.get(r.party.id) ?? 0} /></span>
+                  </span>
+                  {r.lines.map((l) => (
+                    <span key={l.item_id} className="block text-sm">{l.name} × {pcs(l.qty)} {l.unit}{l.rate_paise ? <span className="num text-muted-foreground"> @ {formatINR(l.rate_paise)} = {formatINR(lineTotal(l))}</span> : null}</span>
+                  ))}
                   <Meta><ShopTag shop={shopById.get(r.shop_id)} /><span className="whitespace-nowrap">{formatDate(r.date)}</span>{r.note && <span className="text-foreground">{r.note}</span>}</Meta>
                 </span>
                 <span className="num font-semibold whitespace-nowrap text-pay">{Number(r.amount_paise) ? formatINR(Number(r.amount_paise)) : t('No money')}</span>
                 <span className="row-actions">
+                  <Link href={`/payments?replace=1&edit=${r.id}`} className="icon-btn text-muted-foreground hover:text-foreground" title={t('Edit')} aria-label={t('Edit')}><Pencil aria-hidden /></Link>
                   <ActionButton action={deleteReplacement} id={r.id} label={t('Delete')} danger confirm={t('Delete this replacement? The money goes off the party\'s account.')} iconOnly icon={<Trash2 aria-hidden />} />
                 </span>
               </div>

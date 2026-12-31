@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { analyse } from './replacement';
+import { analyse, lineTotal, netRate } from './replacement';
 
 test('totals, ratios and rankings', () => {
   const a = analyse([
@@ -20,4 +20,13 @@ test('replaced but never sold in the period: no ratio, listed first', () => {
   const a = analyse([{ id: 'r', date: '2026-12-01', party_id: 'p', party: 'X', amount_paise: 100, lines: [{ item_id: 'i', name: 'A', unit: 'pcs', qty: 1 }] }], []);
   expect(a.ratio).toBeNull();
   expect(a.pairs[0].ratio).toBeNull();
+});
+
+test('prices: line totals, bill rate after discount, money shared by price', () => {
+  expect(lineTotal({ qty: 2.5, rate_paise: 1999 })).toBe(4998);
+  expect(lineTotal({ qty: 3 })).toBe(0);
+  expect(netRate({ rate_paise: 20000, discount_pct: 12.5 })).toBe(17500);
+  const a = analyse([{ id: 'r', date: '2026-12-01', party_id: 'p', party: 'X', amount_paise: 50000, lines: [
+    { item_id: 'i1', name: 'A', unit: 'pcs', qty: 1, rate_paise: 40000 }, { item_id: 'i2', name: 'B', unit: 'pcs', qty: 2, rate_paise: 5000 }] }], []);
+  expect(Object.fromEntries(a.byItem.map((i) => [i.name, i.amount]))).toEqual({ A: 40000, B: 10000 });
 });

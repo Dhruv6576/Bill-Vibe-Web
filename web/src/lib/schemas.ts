@@ -193,7 +193,7 @@ export const replacementSchema = z
   .object({
     id: uuid, party_id: uuid, date: isoDate, shop_id: shopId, amount: rupees, note: optText,
     lines: z.string().transform((v, ctx) => { try { return JSON.parse(v) as unknown; } catch { ctx.addIssue({ code: 'custom', message: 'Add the items' }); return z.NEVER; } })
-      .pipe(z.array(z.object({ item_id: z.uuid(), name: z.string().trim().min(1), unit: z.string().trim().min(1), qty: z.number().positive('Quantity must be more than 0') })).min(1, 'Add at least one item')),
+      .pipe(z.array(z.object({ item_id: z.uuid(), name: z.string().trim().min(1), unit: z.string().trim().min(1), qty: z.number().positive('Quantity must be more than 0'), rate_paise: z.number().int().min(0) })).min(1, 'Add at least one item')),
   })
   .transform(({ amount, ...r }) => ({ ...r, amount_paise: amount }));
 

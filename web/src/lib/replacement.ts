@@ -1,7 +1,11 @@
 // Replacement analysis: what customers brought back, compared with what was sold to them.
 // Ratio = pieces replaced ÷ pieces sold (same party, same item, same period). Null when nothing was sold.
 
-export type RepLine = { item_id: string; name: string; unit: string; qty: number };
+/** rate_paise = money given per piece. Missing on replacements saved before prices were added. */
+export type RepLine = { item_id: string; name: string; unit: string; qty: number; rate_paise?: number };
+export const lineTotal = (l: { qty: number; rate_paise?: number }) => Math.round(l.qty * (l.rate_paise ?? 0));
+/** Rate on the party's last bill after the line discount, before GST. */
+export const netRate = (r: { rate_paise: number; discount_pct: number }) => Math.round((r.rate_paise * (100 - r.discount_pct)) / 100);
 export type Rep = { id: string; date: string; party_id: string; party: string; amount_paise: number; lines: RepLine[] };
 export type Sold = { party_id: string; item_id: string | null; qty: number };
 
@@ -31,10 +35,13 @@ export function analyse(reps: Rep[], sold: Sold[]) {
     const m = months.get(r.date.slice(0, 7)) ?? { qty: 0, amount: 0 };
     m.qty += rq; m.amount += r.amount_paise;
     months.set(r.date.slice(0, 7), m);
-    // A replacement's money is shared over its lines by pieces, so item totals add up to the whole.
+    // A replacement's money is shared over its lines by price (by pieces when a line has no price), so item totals add up to the whole.
+    const priced = r.lines.every((l) => lineTotal(l) > 0);
+    const weight = (l: RepLine) => (priced ? lineTotal(l) : l.qty);
+    const all = r.lines.reduce((s, l) => s + weight(l), 0);
     for (const l of r.lines) {
       const it = items.get(l.item_id) ?? { name: l.name, unit: l.unit, qty: 0, amount: 0, count: 0, sold: soldBy.get(`:${l.item_id}`) ?? 0 };
-      it.qty += l.qty; it.count += 1; it.amount += rq ? Math.round((r.amount_paise * l.qty) / rq) : 0;
+      it.qty += l.qty; it.count += 1; it.amount += all ? Math.round((r.amount_paise * weight(l)) / all) : 0;
       items.set(l.item_id, it);
       const key = `${r.party_id}:${l.item_id}`;
       const pr = pairs.get(key) ?? { party_id: r.party_id, party: r.party, item_id: l.item_id, item: l.name, unit: l.unit, qty: 0 };

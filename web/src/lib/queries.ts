@@ -75,9 +75,12 @@ export type LastRates = Record<string, { rate_paise: number; discount_pct: numbe
 // ponytail: reads every line once per form open; fine for a few thousand lines a year, move to a SQL view if it gets slow.
 export async function getLastRates(mode: 'invoice' | 'purchase'): Promise<LastRates> {
   const supabase = await createServerSupabase();
-  const rows = mode === 'invoice'
-    ? must(await supabase.from('invoice_line').select('item_id, rate_paise, discount_pct, doc:invoice_id!inner(party_id, date, status)').eq('doc.status', 'active'))
-    : must(await supabase.from('purchase_line').select('item_id, rate_paise, discount_pct, doc:purchase_id!inner(party_id, date, deleted_at)').is('doc.deleted_at', null));
+  const page = async (at: number) => (mode === 'invoice'
+    ? must(await supabase.from('invoice_line').select('item_id, rate_paise, discount_pct, doc:invoice_id!inner(party_id, date, status)').eq('doc.status', 'active').order('id').range(at, at + 999))
+    : must(await supabase.from('purchase_line').select('item_id, rate_paise, discount_pct, doc:purchase_id!inner(party_id, date, deleted_at)').is('doc.deleted_at', null).order('id').range(at, at + 999))) as unknown[];
+  // The server gives at most 1000 rows per read.
+  const rows: unknown[] = [];
+  for (let at = 0; ; at += 1000) { const p = await page(at); rows.push(...p); if (p.length < 1000) break; }
   const out: LastRates = {};
   for (const r of rows as unknown as { item_id: string; rate_paise: number; discount_pct: number; doc: { party_id: string; date: string } }[]) {
     const k = `${r.doc.party_id}:${r.item_id}`;

@@ -1,5 +1,5 @@
 import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, CircleCheck, MessageCircle, Plus, RefreshCw, Trash2 } from 'lucide-react';
-import { ReplacementForm } from '@/components/ReplacementForm';
+import { ReplacementForm, type ReplacementEdit } from '@/components/ReplacementForm';
 import Link from 'next/link';
 import { OutboxList } from '@/components/Offline';
 import { ActionButton } from '@/components/ActionButton';
@@ -9,7 +9,7 @@ import { must } from '@/lib/action';
 import { todayIST } from '@/lib/fy';
 import { formatINR } from '@/lib/gst';
 import { formatDate, formatTime, monthRange, safeMonth } from '@/lib/month';
-import { getShops, proofCounts, withBalances } from '@/lib/queries';
+import { getLastRates, getShops, proofCounts, withBalances } from '@/lib/queries';
 import { ProofButton } from '@/components/ProofButton';
 import { getT } from '@/lib/i18n/server';
 import { k } from '@/lib/i18n';
@@ -22,7 +22,7 @@ import { createServerSupabase } from '@/lib/supabase/server';
 import type { Party } from '@/lib/types';
 import { deletePayment } from './actions';
 
-type Search = Promise<{ receipt?: string; month?: string; new?: string; transfer?: string; replace?: string; from?: string; party?: string; direction?: string; invoice?: string; purchase?: string; shop?: string }>;
+type Search = Promise<{ receipt?: string; month?: string; new?: string; transfer?: string; replace?: string; edit?: string; from?: string; party?: string; direction?: string; invoice?: string; purchase?: string; shop?: string }>;
 type Row = { id: string; shop_id: number; created_at: string; date: string; direction: 'in' | 'out'; mode: string; amount_paise: number; reference: string | null; note: string | null; transfer_id: string | null; party: { id: string; name: string; phone: string | null } };
 const COLS = 'id, shop_id, created_at, date, direction, mode, amount_paise, reference, note, transfer_id, party:party_id!inner(id, name, phone)';
 
@@ -37,12 +37,14 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
   const supabase = await createServerSupabase();
   let query = supabase.from('payment').select(COLS).is('deleted_at', null).gte('date', from).lt('date', to);
   if (shop) query = query.eq('shop_id', shop);
-  const [rows, parties, shops, dues, products] = await Promise.all([
+  const [rows, parties, shops, dues, products, lastRates, editing] = await Promise.all([
     query.order('date', { ascending: false }).order('created_at', { ascending: false }).then((r) => must(r) as unknown as Row[]),
     params.new || params.transfer || params.replace ? supabase.from('party').select('*').is('deleted_at', null).order('name').then((r) => withBalances(must(r) as Party[])) : Promise.resolve([] as Party[]),
     getShops(),
     params.new ? partyDues(supabase) : Promise.resolve({} as PartyDues),
-    params.replace ? supabase.from('item').select('id, name, unit').is('deleted_at', null).eq('kind', 'product').order('name').then((r) => must(r) as { id: string; name: string; unit: string }[]) : Promise.resolve([]),
+    params.replace ? supabase.from('item').select('id, name, unit, sale_rate_paise').is('deleted_at', null).eq('kind', 'product').order('name').then((r) => must(r) as { id: string; name: string; unit: string; sale_rate_paise: number }[]) : Promise.resolve([]),
+    params.replace ? getLastRates('invoice') : Promise.resolve({}),
+    params.replace && params.edit ? supabase.from('replacement').select('id, party_id, shop_id, date, amount_paise, note, lines').eq('id', params.edit).is('deleted_at', null).maybeSingle().then((r) => must(r) as ReplacementEdit | null) : Promise.resolve(null),
   ]);
   const proofs = await proofCounts('payment', rows.map((r) => r.id));
   const shopById = new Map(shops.map((s) => [s.id, s]));
@@ -117,9 +119,9 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
 
       {params.replace && (
         <section className="space-y-3">
-          <h2 className="section-title">{t('New replacement')}</h2>
+          <h2 className="section-title">{editing ? t('Edit replacement') : t('New replacement')}</h2>
           <p className="text-sm text-muted-foreground">{t('Customer gives back faulty items and takes good ones. Stock does not change.')} <Link href="/replacements" className="font-medium text-foreground underline">{t('See replacement analysis')}</Link></p>
-          <ReplacementForm parties={parties.filter((p) => p.kind !== 'supplier')} items={products} shops={shops} defaultParty={params.party} />
+          <ReplacementForm key={editing?.id ?? 'new'} parties={parties.filter((p) => p.kind !== 'supplier' || p.id === editing?.party_id)} items={products} shops={shops} lastRates={lastRates} defaultParty={params.party} edit={editing ?? undefined} />
         </section>
       )}
 
