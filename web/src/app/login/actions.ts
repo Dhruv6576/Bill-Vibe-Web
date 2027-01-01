@@ -50,7 +50,7 @@ export async function setNewPassword(_prev: string | null, form: FormData): Prom
   const supabase = await createServerSupabase();
   const jar = await cookies();
   const { data } = await supabase.auth.getUser();
-  if (!data.user || !(await lockTokenFresh(jar.get(RESET_COOKIE)?.value, data.user.id))) return 'The reset link has expired. Ask for a new one.';
+  if (!data.user || !(await lockTokenFresh(jar.get(RESET_COOKIE)?.value, data.user.id, Date.now(), undefined, 15 * 60 * 1000))) return 'The reset link has expired. Ask for a new one.';
   const { error } = await supabase.auth.updateUser({ password });
   if (error) return error.message;
   await supabase.rpc('reset_pin_failures');

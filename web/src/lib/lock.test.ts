@@ -9,10 +9,12 @@ test('fresh token for the same user passes', async () => {
   expect(await lockTokenFresh(t, SUB, 1_000_000_000_000 + IDLE_MS - 1, KEY)).toBe(true);
 });
 
-test('15 minutes idle locks', async () => {
+test('5 minutes idle locks', async () => {
   const t = await makeLockToken(SUB, 1_000_000_000_000, KEY);
-  expect(IDLE_MS).toBe(15 * 60 * 1000);
+  expect(IDLE_MS).toBe(5 * 60 * 1000);
   expect(await lockTokenFresh(t, SUB, 1_000_000_000_000 + IDLE_MS, KEY)).toBe(false);
+  // The password-reset proof keeps its own 15 minutes.
+  expect(await lockTokenFresh(t, SUB, 1_000_000_000_000 + 14 * 60_000, KEY, 15 * 60_000)).toBe(true);
 });
 
 test('tampered time, other user, other key or junk all fail', async () => {

@@ -49,7 +49,6 @@ export default async function SettingsPage() {
       {business && <MonthLock lockedUntil={business.locked_until} />}
       <section className="card space-y-3">
         <h2 className="section-title">{t('Safety')}</h2>
-        <p className="text-muted-foreground">{t('Everything is saved on the server and backed up every night. Download a full copy any time.')}</p>
         <div className="space-y-1.5">
           <div className="flex justify-between text-sm"><span>{t('Proof photos: {n}', { n: photos.length })}</span><span className="num">{photoMb.toFixed(1)} MB / 1024 MB</span></div>
           <div className="h-2 overflow-hidden rounded-full bg-muted"><div className="h-full bg-gold" style={{ width: `${Math.min(100, Math.max(photoMb / 10.24, photos.length ? 1 : 0))}%` }} /></div>

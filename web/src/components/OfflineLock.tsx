@@ -8,7 +8,7 @@ import { useT } from '@/components/I18n';
 import { fingerprintOffline, hasOfflinePin, keepStashedPin, offlineFingerprints, pinMatches } from '@/lib/deviceLock';
 
 // Lock for when there is no internet (the server's PIN check cannot run). Shown when the app opens from the
-// copy saved on the phone (public/sw.js marks it with window.__munimCopy) and after 15 idle minutes offline
+// copy saved on the phone (public/sw.js marks it with window.__munimCopy) and after 5 idle minutes offline
 // (IdleLock sends 'munim-offline-lock'). Fingerprint first, then the PIN kept on this phone.
 export const OFFLINE_LOCK_EVENT = 'munim-offline-lock';
 const MAX_TRIES = 5;

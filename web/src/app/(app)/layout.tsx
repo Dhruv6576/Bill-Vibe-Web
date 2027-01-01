@@ -5,6 +5,7 @@ import { CommandPalette } from '@/components/CommandPalette';
 import { CreateMenu } from '@/components/CreateMenu';
 import { Clock } from '@/components/Clock';
 import { IdleLock } from '@/components/IdleLock';
+import { LockButton } from '@/components/LockButton';
 import { NavProgress } from '@/components/NavProgress';
 import { OfflineBar } from '@/components/Offline';
 import { OfflineLock } from '@/components/OfflineLock';
@@ -51,6 +52,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <CreateMenu />
           <LanguageSwitch />
           <ThemeToggle />
+          <LockButton />
         </header>
         <OfflineBar />
         <OfflineLock />
