@@ -37,7 +37,7 @@ export default async function WorkerPage({ params, searchParams }: { params: Pro
 
   return (
     <div className="space-y-4">
-      <PageHeader title={w.name} back={{ href: '/workers', label: t('Workers') }} />
+      <PageHeader title={w.name} back={{ href: `/workers?month=${month}`, label: t('Workers') }} />
 
       {/* Who: avatar, call, and every pay fact */}
       <section className="card space-y-4">

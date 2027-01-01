@@ -1,6 +1,7 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import Link from 'next/link';
-import { monthLabel, shiftMonth } from '@/lib/month';
+import { shiftMonth } from '@/lib/month';
+import { MonthPick } from './MonthPick';
 
 /** Title row: optional back link above, actions on the right. */
 export function PageHeader({ title, back, children, sub }: {
@@ -22,7 +23,7 @@ export function PageHeader({ title, back, children, sub }: {
   );
 }
 
-/** ‹ November 2026 › — keeps other query params. */
+/** ‹ November 2026 › — tap the name to pick any month. Keeps other query params. */
 export function MonthNav({ month, path, keep = {} }: { month: string; path: string; keep?: Record<string, string | undefined> }) {
   const href = (m: string) => {
     const p = new URLSearchParams({ ...Object.fromEntries(Object.entries(keep).filter(([, v]) => v)) as Record<string, string>, month: m });
@@ -33,7 +34,7 @@ export function MonthNav({ month, path, keep = {} }: { month: string; path: stri
       <Link href={href(shiftMonth(month, -1))} prefetch aria-label="Previous month" className="grid size-8 place-items-center rounded-full hover:bg-hover-2">
         <ChevronLeft className="size-5" aria-hidden />
       </Link>
-      <span className="min-w-32 px-2 text-center text-sm font-semibold">{monthLabel(month)}</span>
+      <MonthPick month={month} path={path} keep={keep} />
       <Link href={href(shiftMonth(month, 1))} prefetch aria-label="Next month" className="grid size-8 place-items-center rounded-full hover:bg-hover-2">
         <ChevronRight className="size-5" aria-hidden />
       </Link>
