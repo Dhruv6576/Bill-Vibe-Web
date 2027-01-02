@@ -62,14 +62,15 @@ export default async function PartyPage({ params, searchParams }: { params: Prom
     return `/parties/${id}${qs ? `?${qs}` : ''}`;
   };
   const supabase = await createServerSupabase();
-  const party = maybe(await supabase.from('party').select('*').eq('id', id).maybeSingle()) as Party | null;
+  const [partyRow, shops] = await Promise.all([supabase.from('party').select('*').eq('id', id).maybeSingle(), getShops()]);
+  const party = maybe(partyRow) as Party | null;
   if (!party) notFound();
   // Each shop has its own opening balance; with no shop chosen, both together.
-  const opening = openingFor(party, shop);
-  const openingDate = openingDateFor(party, shop);
-  const [rows, shops, shopBal] = await Promise.all([
+  const single = shops.length === 1 ? shops[0].id : undefined; // only shop 1 open (app key)
+  const opening = openingFor(party, single ?? shop);
+  const openingDate = openingDateFor(party, single ?? shop);
+  const [rows, shopBal] = await Promise.all([
     getPartyLedger(id, opening, shop),
-    getShops(),
     supabase.from('party_shop_balance').select('shop_id, balance_paise').eq('party_id', id).then((r) => (r.data ?? []) as { shop_id: number; balance_paise: number }[]),
   ]);
   const shopById = new Map(shops.map((s) => [s.id, s]));
@@ -113,9 +114,9 @@ export default async function PartyPage({ params, searchParams }: { params: Prom
         </span>} />
 
       <section className={`rounded-2xl p-5 ${balance > 0 ? 'bg-receive-soft' : balance < 0 ? 'bg-pay-soft' : 'bg-card border border-border'}`}>
-        <div className="text-muted-foreground">{shop ? t('Balance in this shop') : t('Total balance, both shops')}</div>
+        <div className="text-muted-foreground">{single ? t('Balance') : shop ? t('Balance in this shop') : t('Total balance, both shops')}</div>
         <p className="num mt-1 text-[1.9rem] leading-tight"><Balance paise={balance} /></p>
-        <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+        {!single && <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
           {shops.map((s) => (
             <Link key={s.id} href={link({ order: sp.order, shop: shop === s.id ? undefined : s.id })}
               className={`flex items-center justify-between gap-2 rounded-xl px-3 py-2 ${shop === s.id ? 'bg-card ring-2 ring-gold' : 'bg-card/70 hover:bg-card'}`}>
@@ -123,7 +124,7 @@ export default async function PartyPage({ params, searchParams }: { params: Prom
               <span className="num font-semibold"><Balance paise={balanceIn(s.id)} /></span>
             </Link>
           ))}
-        </div>
+        </div>}
       </section>
 
       <div className="flex flex-wrap gap-2">
@@ -135,10 +136,10 @@ export default async function PartyPage({ params, searchParams }: { params: Prom
         {party.kind !== 'supplier' && <Link href={`/payments?replace=1&party=${id}`} className="btn"><RefreshCw aria-hidden />{t('Replacement')}</Link>}
         <StatementShare base={shop ? `/api/pdf/statement/${id}?shop=${shop}` : `/api/pdf/statement/${id}`} filename={`Statement-${party.name.replace(/[^\w-]+/g, '_')}.pdf`} label={t('Share statement')} initial={period} range={{ from, to }} key={`${period}:${from}:${to}`} />
       </div>
-      <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+      {!single && <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
         <span>{shop ? t('Showing one shop only. The statement shows this shop too.') : t('Showing both shops. Choose one shop:')}</span>
         <ShopFilter shops={shops} current={shop} href={(s) => link({ order: sp.order, shop: safeShop(s) })} />
-      </div>
+      </div>}
 
       <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">

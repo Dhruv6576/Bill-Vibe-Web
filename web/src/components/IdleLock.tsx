@@ -18,7 +18,7 @@ export function lockScreen(path: '/lock' | '/lock/now') {
 }
 
 /**
- * Locks the screen after 5 minutes without mouse, keyboard or touch.
+ * Locks the screen after 10 minutes without mouse, keyboard or touch.
  * While the owner is active (even just typing a long invoice) it pings the server once a minute,
  * which keeps the server-side idle cookie fresh. The server enforces the lock either way.
  */

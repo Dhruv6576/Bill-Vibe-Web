@@ -23,7 +23,8 @@ function Login() {
   useEffect(() => { globalThis.caches?.delete('munim-pages-v1').catch(() => {}); }, []);
   const reason = useSearchParams().get('reason');
   const notice = reason === 'pin' ? t('Too many wrong PINs. Log in with your password.')
-    : reason === 'link' ? t('That reset link has expired or was already used. Ask for a new one.') : null;
+    : reason === 'link' ? t('That reset link has expired or was already used. Ask for a new one.')
+    : reason === 'key' ? t('Munim was locked on every device. Log in again.') : null;
   return (
     <main className="flex min-h-svh flex-col items-center justify-center gap-6 bg-muted p-6 md:p-10">
       <div className="flex w-full max-w-sm flex-col gap-6">
@@ -47,7 +48,7 @@ function Login() {
                 <Input id="password" name="password" type="password" autoComplete="current-password" required className="h-10" />
               </div>
               {notice && !error && <p role="status" className="rounded-md bg-warn-soft px-3 py-2 text-sm text-warn">{notice}</p>}
-              {error && <p role="alert" className="rounded-md bg-pay-soft px-3 py-2 text-sm text-pay">{error}</p>}
+              {error && <p role="alert" className="rounded-md bg-pay-soft px-3 py-2 text-sm text-pay">{t(error)}</p>}
               <Button type="submit" size="lg" className="w-full" disabled={pending}>
                 {pending && <LoaderCircle className="animate-spin" aria-hidden />}
                 {pending ? t('Logging in…') : t('Log in')}

@@ -8,6 +8,7 @@ export async function ShopFilter({ shops, current, href }: {
   shops: Pick<Business, 'id' | 'name' | 'short_name'>[]; current: number | undefined; href: (shop: string | undefined) => string;
 }) {
   const t = await getT();
+  if (shops.length < 2) return null;
   return (
     <Seg items={[
       { href: href(undefined), label: t('All shops'), active: current === undefined },

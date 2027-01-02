@@ -108,3 +108,13 @@ jobs:
             rclone copy "supa:assets/$book/proofs" "gdrive:Munim backups/Proofs"
           done
           echo "Proof photos in Drive: $(rclone lsf 'gdrive:Munim backups/Proofs' | wc -l)"
+
+      # One line for the admin site: saved or failed, and which Drive has the files. A problem here never fails the backup.
+      # This log is public, so the account and folder are never printed.
+      - name: Note the result for the admin site
+        if: always()
+        continue-on-error: true
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          OK: ${{ job.status == 'success' }}
+        run: bash backup/note.sh

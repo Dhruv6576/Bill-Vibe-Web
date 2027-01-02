@@ -42,6 +42,7 @@ const PICKED: Record<number, string> = {
 /** Shop pills for one-shop entries (expense, cash sale, worker pay). Sends shop_id. */
 export function ShopSelect({ shops, defaultShop = 1 }: { shops: Shop[]; defaultShop?: number }) {
   const t = useT();
+  if (shops.length === 1) return <input type="hidden" name="shop_id" value={shops[0].id} />;
   return (
     <fieldset>
       <legend className="mb-1.5 text-[0.85rem] font-medium text-muted-foreground">{t('Shop')}</legend>

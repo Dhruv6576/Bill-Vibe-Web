@@ -86,7 +86,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const business = shops.find((s) => s.id === 1);
   if (!business) redirect('/settings');
   // "Shree Hari ₹X, H&D ₹Y" under each money figure.
-  const split = (k: keyof Summary['by_shop'][number]) => shop ? undefined :
+  const split = (k: keyof Summary['by_shop'][number]) => shop || shops.length < 2 ? undefined :
     shops.map((s) => `${shopLabel(s)} ${formatINR(Number(summary.by_shop.find((b) => b.shop_id === s.id)?.[k] ?? 0))}`).join(', ');
 
   // Sales vs purchases, last 6 months
@@ -133,7 +133,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     return { shop: x, inn, toParties, costs, left: inn - toParties - costs };
   });
   // Where the money went (expenses and worker pay), and who got the most (workers and parties paid).
-  const mine = <R extends { shop_id: number }>(rows: R[]) => rows.filter((x) => !shop || x.shop_id === shop);
+  const mine = <R extends { shop_id: number }>(rows: R[]) => rows.filter((x) => (!shop || x.shop_id === shop) && shops.some((s) => s.id === x.shop_id));
   const add = (m: Map<string, { value: number; href?: string }>, key: string, v: number, href?: string) => m.set(key, { value: (m.get(key)?.value ?? 0) + v, href });
   const byType = new Map<string, { value: number; href?: string }>();
   for (const e of mine(spent)) add(byType, e.category, Number(e.amount_paise), '/expenses');
@@ -175,10 +175,10 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         </div>
       </section>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+      {shops.length > 1 && <div className="flex flex-wrap items-center justify-between gap-2 px-1">
         <span className="text-sm text-muted-foreground">{shop ? t('Showing one shop only') : t('Showing both shops together')}</span>
         <ShopFilter shops={shops} current={shop} href={(s) => (s ? `/?shop=${s}` : '/')} />
-      </div>
+      </div>}
 
 
       {/* 2. Needs attention: always shown, with "all clear" when there is nothing. */}
@@ -256,7 +256,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         <SectionTitle title={t('Your money')} sub={t('This month, and what is still open')} />
         <KpiStrip items={[
           { label: t('Sales this month'), value: formatINR(Number(money.month_sales_paise)), help: [split('month_sales_paise'), `${t('Today')} ${formatINR(Number(money.today_sales_paise))}`].filter(Boolean).join('. '), tone: 'gold', href: shop ? `/invoices?shop=${shop}` : '/invoices' },
-          { label: t('Received this month'), value: formatINR(receivedMonth), help: shop ? undefined : shops.map((s) => `${shopLabel(s)} ${formatINR(received.filter((p) => p.shop_id === s.id).reduce((t, p) => t + Number(p.amount_paise), 0))}`).join(', '), tone: 'gain', href: shop ? `/payments?shop=${shop}` : '/payments' },
+          { label: t('Received this month'), value: formatINR(receivedMonth), help: shop || shops.length < 2 ? undefined : shops.map((s) => `${shopLabel(s)} ${formatINR(received.filter((p) => p.shop_id === s.id).reduce((t, p) => t + Number(p.amount_paise), 0))}`).join(', '), tone: 'gain', href: shop ? `/payments?shop=${shop}` : '/payments' },
           { label: t('To receive'), value: formatINR(Number(money.to_receive_paise)), help: split('to_receive_paise'), href: '/reminders' },
           { label: t('To pay'), value: formatINR(Number(money.to_pay_paise)), help: split('to_pay_paise'), tone: 'loss', href: '/parties?kind=supplier' },
         ]} />

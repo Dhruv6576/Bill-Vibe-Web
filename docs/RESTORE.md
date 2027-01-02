@@ -12,20 +12,20 @@ The data is kept safe three ways:
    Folders: **Munim backups / 2026 / 12 December /** with three folders inside: **Excel**, **Database** and **Logins**. Every day is kept, forever (about 0.5 GB a year). GitHub emails you if a night fails.
 
    The files are not encrypted, by the owner's choice, so he can open them himself. Anyone who can open that Drive folder can read the business data, so do not share the folder.
-2. **Download any time.** In the app, go to Settings → Download full backup (Excel).
+2. **Download any time.** On the admin site: Manual backup → Download full backup (Excel).
 3. **Inside the database.** Nothing is ever hard-deleted. Every change is recorded in the change history, with the old and new values.
 
 ## One-time setup
 
 1. **Make the owner's own Google sign-in key** (next section).
-2. **Run the setup script** on the computer: `powershell -ExecutionPolicy Bypass -File .\setup-backup.ps1`. It connects the Drive with that key (sign in as **bharatbhalala59@gmail.com**, press Allow) and saves both GitHub secrets. With `drive.file`, the backup job can see only the files it creates, and nothing else in the Drive.
+2. **Run the setup script** on the computer: `powershell -ExecutionPolicy Bypass -File .\setup-backup.ps1`. It connects the Drive with that key (sign in as the Google account that keeps the backups, press Allow) and saves both GitHub secrets. With `drive.file`, the backup job can see only the files it creates, and nothing else in the Drive.
 3. **Test it.** Go to GitHub → Actions → "Nightly database backup" → Run workflow. It should finish green, and Drive should show **Munim backups/<year>/<month>** with the Excel, Database and Logins folders. Open the Excel file and check the numbers match the app.
 
 ## Own Google sign-in key (do this once)
 
 The backup uses only the owner's own Google key, never rclone's shared one (which is being retired). It's free and takes about 10 minutes. Once published, it keeps working with no renewal, as long as the backup runs at least once every 6 months and nobody removes "Munim Backup" from the Google account's third-party access page.
 
-1. Open https://console.cloud.google.com, signed in as dhruvbhalala05@gmail.com (the project lives there; the backups still go to the owner's Drive, chosen at the sign-in in step 7). Create a project named **Munim Backup**. Then IAM & Admin → IAM → Grant access → bharatbhalala59@gmail.com, role **Owner**, so the key survives if one account is lost.
+1. Open https://console.cloud.google.com, signed in as the Google account that owns the project (the project lives there; the backups still go to the owner's Drive, chosen at the sign-in in step 7). Create a project named **Munim Backup**. Then IAM & Admin → IAM → Grant access → the second Google account, role **Owner**, so the key survives if one account is lost.
 2. Go to APIs & Services → Library → **Google Drive API** → Enable.
 3. Go to Google Auth Platform (OAuth consent screen) → Get started:
    - App name: **Munim Backup**. Support email: his Gmail.
@@ -62,6 +62,24 @@ Run on both the old and the new database. The numbers must be equal:
 select (select count(*) from invoice) invoices, (select count(*) from stock_movement) movements,
        (select count(*) from party) parties, (select count(*) from audit_log) audit,
        (select sum(total_paise) from invoice where status = 'active') sales;
+```
+
+## App key: phone and backup codes both lost
+
+In the Supabase dashboard, open SQL Editor and run this. Both shops then open with only the PIN or password again:
+
+```sql
+update key_setting set enabled = false;
+```
+
+Then connect a new phone and print new codes on the admin site, under App lock.
+
+## Admin site
+
+A second address for the same code (Vercel project with `MUNIM_SITE=admin`). It controls the app lock, shows where the nightly backup is saved and whether it worked, and gives the full Excel backup. Its login is separate from the shop logins and opens with email and password only. To make a login an admin, create the user in the Supabase dashboard (Authentication, Users), then run in SQL Editor:
+
+```sql
+insert into app_admin select id from auth.users where email = 'the admin email';
 ```
 
 ## Restore test log

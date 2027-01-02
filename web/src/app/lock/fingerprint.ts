@@ -8,6 +8,7 @@ import {
 import { isoBase64URL } from '@simplewebauthn/server/helpers';
 import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
+import { enter } from '@/lib/appKey';
 import { attempt, maybe } from '@/lib/action';
 import { LOCK_COOKIE, lockCookieOptions, makeLockToken, safeNext } from '@/lib/lock';
 import type { SaveResult } from '@/lib/save';
@@ -119,6 +120,8 @@ export async function unlockWithFingerprint(response: AuthenticationResponseJSON
   } catch (e) {
     return { error: e instanceof Error && /Took too long|own address/.test(e.message) ? e.message : 'Fingerprint not accepted. Use your PIN.' };
   }
+  const r = await enter(supabase);
+  if (r.error !== null) return { error: r.error };
   (await cookies()).set(LOCK_COOKIE, await makeLockToken(sub), lockCookieOptions);
-  return { go: safeNext(next) };
+  return { go: r.home ? '/' : safeNext(next) };
 }

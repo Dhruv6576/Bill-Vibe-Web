@@ -25,7 +25,8 @@ export async function loadReportData(month: string): Promise<ReportData> {
       .then((r) => must(r) as unknown as { shop_id: number; date: string; kind: string; mode: string; amount_paise: number; note: string | null; worker: { name: string } }[]),
   ]);
   // Worker salary and advances are money out too: the CA sees them with the expenses.
-  const allExpenses = [...expenses, ...workerPays.map((p) => ({
+  // Only shop 1 open (app key): worker payments are readable for both shops, so keep the visible shops' ones.
+  const allExpenses = [...expenses, ...workerPays.filter((p) => shops.some((s) => s.id === p.shop_id)).map((p) => ({
     shop_id: p.shop_id, date: p.date, category: p.kind === 'salary' ? 'Worker salary' : 'Worker advance (upaad)', mode: p.mode, amount_paise: p.amount_paise,
     note: [p.worker.name, p.note].filter(Boolean).join(', '),
   }))].sort((a, b) => a.date.localeCompare(b.date));

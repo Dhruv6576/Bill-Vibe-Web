@@ -27,9 +27,10 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
   const t = await getT();
   const { id } = await params;
   const supabase = await createServerSupabase();
-  const [itemRes, movesRes] = await Promise.all([
+  const [itemRes, movesRes, stockRes] = await Promise.all([
     supabase.from('item').select('*').eq('id', id).maybeSingle(),
     supabase.from('stock_movement').select('*').eq('item_id', id).eq('voided', false),
+    supabase.from('item_stock').select('qty').eq('item_id', id).maybeSingle(),
   ]);
   const item = maybe(itemRes) as Item | null;
   if (!item) notFound();
@@ -46,7 +47,9 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
     ...purchases.map((p) => [p.id, { href: `/purchases/${p.id}`, label: p.supplier_bill_no ? `${t('Bill')} ${p.supplier_bill_no}` : t('Purchase') }] as const),
   ]);
   const rows = withRunningBalance(moves.map((m) => ({ ...m, qty: Number(m.qty) })));
-  const stock = rows.at(-1)?.balance ?? 0;
+  const stock = Number((maybe(stockRes) as { qty: number } | null)?.qty ?? 0);
+  // Only shop 1 open (app key): the list leaves out some movements, so a running balance would not match the real stock.
+  const complete = Math.abs((rows.at(-1)?.balance ?? 0) - stock) < 0.0005;
   const low = Number(item.low_stock_qty) > 0 && stock <= Number(item.low_stock_qty);
   const tone = stock < 0 ? 'text-pay' : low ? 'text-warn' : 'text-foreground';
 
@@ -76,7 +79,7 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
 
       <section className="space-y-3">
         <h2 className="section-title">{t('Record stock')}</h2>
-        <StockEntryForm item={item} showOpening={moves.length === 0} />
+        <StockEntryForm item={item} showOpening={moves.length === 0 && complete} />
       </section>
 
       <section className="space-y-3">
@@ -86,7 +89,7 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
         ) : (
           <div className="overflow-x-auto rounded-[20px] border bg-card">
             <table className="table">
-              <thead><tr><th>{t('Date')}</th><th>{t('Entry')}</th><th className="text-right">{t('In')}</th><th className="text-right">{t('Out')}</th><th className="text-right">{t('Balance')}</th></tr></thead>
+              <thead><tr><th>{t('Date')}</th><th>{t('Entry')}</th><th className="text-right">{t('In')}</th><th className="text-right">{t('Out')}</th>{complete && <th className="text-right">{t('Balance')}</th>}</tr></thead>
               <tbody>
                 {[...rows].reverse().map((m) => {
                   const r = m.source_id ? ref.get(m.source_id) : undefined;
@@ -99,7 +102,7 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
                       </td>
                       <td className="num text-right text-receive">{m.qty > 0 ? `+${m.qty}` : ''}</td>
                       <td className="num text-right text-pay">{m.qty < 0 ? `−${-m.qty}` : ''}</td>
-                      <td className="num text-right font-semibold">{m.balance}</td>
+                      {complete && <td className="num text-right font-semibold">{m.balance}</td>}
                     </tr>
                   );
                 })}

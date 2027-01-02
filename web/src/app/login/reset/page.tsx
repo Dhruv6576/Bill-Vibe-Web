@@ -23,7 +23,7 @@ export default function ResetPage() {
           <Label htmlFor="confirm">{t('Type it again')}</Label>
           <Input id="confirm" name="confirm" type="password" autoComplete="new-password" minLength={8} required className="h-10" />
         </div>
-        {error && <p role="alert" className="rounded-md bg-pay-soft px-3 py-2 text-sm text-pay">{error}</p>}
+        {error && <p role="alert" className="rounded-md bg-pay-soft px-3 py-2 text-sm text-pay">{t(error)}</p>}
         <Button type="submit" size="lg" className="w-full" disabled={pending}>
           {pending && <LoaderCircle className="animate-spin" aria-hidden />}
           {pending ? t('Saving…') : t('Save and log in')}

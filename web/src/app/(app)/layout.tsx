@@ -8,6 +8,8 @@ import { IdleLock } from '@/components/IdleLock';
 import { LockButton } from '@/components/LockButton';
 import { NavProgress } from '@/components/NavProgress';
 import { OfflineBar } from '@/components/Offline';
+import { SavedPages } from '@/components/SavedPages';
+import { shopMode } from '@/lib/appKey';
 import { OfflineLock } from '@/components/OfflineLock';
 import { Suspense } from 'react';
 import { ThemeToggle } from '@/components/ThemeToggle';
@@ -24,11 +26,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const { data } = await supabase.auth.getClaims();
   if (!data?.claims) redirect('/login');
 
-  const [{ data: owner }, { data: business }, cookieStore, { data: book }] = await Promise.all([
+  const [{ data: owner }, { data: business }, cookieStore, { data: book, error: bookError }, mode] = await Promise.all([
     supabase.from('app_owner').select('user_id').maybeSingle(),
     supabase.from('business_settings').select('name').eq('id', 1).maybeSingle(),
     cookies(),
     supabase.from('book').select('name, is_test').maybeSingle(),
+    shopMode(),
   ]);
   if (!owner) {
     return (
@@ -38,12 +41,14 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       </main>
     );
   }
+  // The database hides even the book's name from a login that "Lock everything" ended (see lock/end).
+  if (!book && !bookError) redirect('/lock/end');
   const name = business?.name ?? (await getT())('Set up your business');
 
   return (
     <SidebarProvider defaultOpen={cookieStore.get('sidebar_state')?.value !== 'false'}>
       <AppSidebar businessName={name} />
-      <SidebarInset>
+      <SidebarInset data-one-shop={mode === 'one' || undefined}>
         <header className="sticky top-0 z-20 flex h-[calc(3.5rem+env(safe-area-inset-top))] shrink-0 items-center gap-1.5 border-b bg-background/80 px-3 pt-[env(safe-area-inset-top)] backdrop-blur-xl sm:h-16 sm:gap-2 sm:px-6">
           <SidebarTrigger className="-ml-1 rounded-full" />
           <Separator orientation="vertical" className="mr-1 data-[orientation=vertical]:h-4" />
@@ -66,6 +71,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <MobileTabs />
       <Toaster />
       <IdleLock />
+      <SavedPages mode={mode} />
       <Suspense><NavProgress /></Suspense>
     </SidebarProvider>
   );

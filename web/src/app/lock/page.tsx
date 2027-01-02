@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation';
 import { AppLogo } from '@/components/Brand';
+import { keyGate } from '@/lib/appKey';
 import { safeNext } from '@/lib/lock';
 import { createServerSupabase } from '@/lib/supabase/server';
 import { LockForm } from './LockForm';
@@ -12,11 +13,14 @@ export default async function LockPage({ searchParams }: { searchParams: Promise
   if (!data?.claims) redirect('/login');
   const sp = await searchParams;
   const next = safeNext(sp.next);
-  const [{ data: hasPin }, { data: business }, { data: keys }] = await Promise.all([
+  const [{ data: hasPin }, { data: business }, { data: keys }, gate] = await Promise.all([
     supabase.rpc('has_pin'),
     supabase.from('business_settings').select('name, contact_person').eq('id', 1).maybeSingle(),
     supabase.rpc('passkey_list'),
+    keyGate(supabase),
   ]);
+  // "Lock everything" was tapped: this login has to start again.
+  if (gate && !gate.approved) redirect('/lock/end');
   const who = business?.contact_person?.split(' ')[0];
   // Forgot the PIN: unlock with the password instead, then set a new PIN in Settings.
   const usePassword = !hasPin || sp.use === 'password';

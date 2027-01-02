@@ -7,7 +7,7 @@ $ErrorActionPreference = 'Stop'
 
 Write-Host ''
 Write-Host 'Step 1 of 3: connect the Google Drive' -ForegroundColor Yellow
-Write-Host 'A browser will open. Sign in as bharatbhalala59@gmail.com and press Allow.'
+Write-Host 'A browser will open. Sign in with the Google account that keeps the backups and press Allow.'
 # Own Google client only (docs/RESTORE.md, "Own Google sign-in key"). rclone's shared client is not used.
 do { $clientId = (Read-Host 'Google Client ID (ends with .apps.googleusercontent.com)').Trim() }
 until ($clientId -like '*.apps.googleusercontent.com')

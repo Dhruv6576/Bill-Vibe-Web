@@ -93,9 +93,12 @@ export async function resetPinWithPassword(input: { password: string; pin: strin
     const { data } = await supabase.auth.getClaims();
     const email = data?.claims?.email as string | undefined;
     if (!email) throw new Error('Please log in again.');
+    // App key: signing in makes a new session; this approved one passes its approval on, or he would be thrown out.
+    const { data: handover } = await supabase.rpc('key_handover_make');
     // Signing in again proves the password and gives a fresh session the database accepts for this.
     const { error: signInError } = await supabase.auth.signInWithPassword({ email, password: input.password });
     if (signInError) throw new Error(signInError.message === 'Invalid login credentials' ? 'Wrong password' : signInError.message);
+    if (handover) maybe(await supabase.rpc('key_handover_take', { p_token: handover }));
     const { error } = await supabase.rpc('reset_pin', { p_new: input.pin });
     if (error) throw new Error(error.message);
     revalidatePath('/', 'layout');

@@ -17,6 +17,7 @@ const SUPABASE_STANDIN = `
   create schema extensions;
   create extension pgcrypto with schema extensions;
   create table auth.users (id uuid primary key, email text);
+  create table auth.sessions (id uuid primary key, user_id uuid);
   create function auth.uid() returns uuid language sql stable as $$
     select (nullif(current_setting('request.jwt.claims', true), '')::json->>'sub')::uuid
   $$;

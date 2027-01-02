@@ -1,6 +1,7 @@
-import { Archive, ChevronDown, Download, History } from 'lucide-react';
+import { Archive, ChevronDown, History } from 'lucide-react';
 import Link from 'next/link';
 import { PageHeader } from '@/components/kit';
+import { shopMode } from '@/lib/appKey';
 import { getShops, signedAssetUrl } from '@/lib/queries';
 import { ShopTag } from '@/components/Shop';
 import { createServerSupabase } from '@/lib/supabase/server';
@@ -12,25 +13,21 @@ import { getT } from '@/lib/i18n/server';
 
 export default async function SettingsPage() {
   const t = await getT();
-  const shops = await getShops();
+  const [shops, mode] = await Promise.all([getShops(), shopMode()]);
   const business = shops.find((s) => s.id === 1) ?? null;
   const supabase = await createServerSupabase();
-  const [images, { data: hasPin }, { data: photoRows }, { data: keys }] = await Promise.all([
+  const [images, { data: hasPin }, { data: keys }] = await Promise.all([
     Promise.all([1, 2].map(async (id) => {
       const s = shops.find((x) => x.id === id);
       return { logo: await signedAssetUrl(s?.logo_path), signature: await signedAssetUrl(s?.signature_path) };
     })),
     supabase.rpc('has_pin'),
-    supabase.from('attachment').select('size_bytes').is('deleted_at', null),
     supabase.rpc('passkey_list'),
   ]);
-  // Supabase free plan: 1 GB for files. Logo and signature are tiny, so proof photos are what count.
-  const photos = (photoRows ?? []) as { size_bytes: number }[];
-  const photoMb = photos.reduce((s, p) => s + p.size_bytes, 0) / 1024 / 1024;
   return (
     <div className="space-y-4">
       <PageHeader title={t('Settings')} />
-      {[1, 2].map((id) => {
+      {(mode === 'one' ? [1] : [1, 2]).map((id) => {
         const s = shops.find((x) => x.id === id) ?? null;
         return (
           <details key={id} open={id === 1} className="group space-y-4">
@@ -49,12 +46,7 @@ export default async function SettingsPage() {
       {business && <MonthLock lockedUntil={business.locked_until} />}
       <section className="card space-y-3">
         <h2 className="section-title">{t('Safety')}</h2>
-        <div className="space-y-1.5">
-          <div className="flex justify-between text-sm"><span>{t('Proof photos: {n}', { n: photos.length })}</span><span className="num">{photoMb.toFixed(1)} MB / 1024 MB</span></div>
-          <div className="h-2 overflow-hidden rounded-full bg-muted"><div className="h-full bg-gold" style={{ width: `${Math.min(100, Math.max(photoMb / 10.24, photos.length ? 1 : 0))}%` }} /></div>
-        </div>
         <div className="flex flex-wrap gap-3">
-          <a href="/api/backup" className="btn"><Download aria-hidden />{t('Download full backup (Excel)')}</a>
           <Link href="/settings/bin" className="btn"><Archive aria-hidden />{t('Recycle bin')}</Link>
           <Link href="/audit" className="btn"><History aria-hidden />{t('Change history')}</Link>
         </div>

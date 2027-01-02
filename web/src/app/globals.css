@@ -277,3 +277,6 @@ html::-webkit-scrollbar-button { display: none; }
 @media (prefers-reduced-motion: reduce) { .nav-progress { animation: none; width: 100%; opacity: .7; } }
 .btn:active, .seg a:active { transform: scale(.96); filter: brightness(.94); }
 .row:active { transform: scale(.995); filter: brightness(.96); }
+
+/* Only shop 1 open (app key): no tags saying which shop a row belongs to. */
+[data-one-shop] .shop-tag { display: none; }

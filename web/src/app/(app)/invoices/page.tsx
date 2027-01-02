@@ -78,7 +78,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Sea
 
   return (
     <div className="space-y-4">
-      <PageHeader title={t('Invoices')} sub={t('Bills from both shops. The coloured tag shows which shop')}>
+      <PageHeader title={t('Invoices')} sub={shops.length > 1 ? t('Bills from both shops. The coloured tag shows which shop') : undefined}>
         <a href={`/api/export/sales?month=${month}`} className="btn"><Download />{t('Export')}</a>
         <Link href="/invoices/new" className="btn btn-gold font-semibold"><Plus />{t('New invoice')}</Link>
       </PageHeader>

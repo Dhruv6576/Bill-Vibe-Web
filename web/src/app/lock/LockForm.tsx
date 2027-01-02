@@ -82,7 +82,7 @@ export function LockForm({ next, mode, fingerprint: anyPhone = false }: { next: 
             {fpBusy ? <LoaderCircle className="size-8 animate-spin" aria-hidden /> : <Fingerprint className="size-8" aria-hidden />}
             {t('Unlock with fingerprint')}
           </button>
-          {fpError && <p role="alert" className="rounded-xl bg-pay-soft px-3 py-2 text-sm text-pay">{fpError}</p>}
+          {fpError && <p role="alert" className="rounded-xl bg-pay-soft px-3 py-2 text-sm text-pay">{t(fpError)}</p>}
           <p className="text-sm text-muted-foreground">{t('or enter your PIN')}</p>
         </div>
       )}
@@ -117,7 +117,7 @@ export function LockForm({ next, mode, fingerprint: anyPhone = false }: { next: 
           </>
         )}
         {pending && mode === 'pin' && <p className="text-sm text-muted-foreground">{t('Checking…')}</p>}
-        {error && <p role="alert" className="rounded-xl bg-pay-soft px-3 py-2 text-sm text-pay">{error}</p>}
+        {error && <p role="alert" className="rounded-xl bg-pay-soft px-3 py-2 text-sm text-pay">{t(error)}</p>}
       </form>
       {mode === 'pin' && (
         <a href={`/lock?use=password&next=${encodeURIComponent(next)}`} className="block text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">

@@ -1,5 +1,4 @@
 import { Download, FileSpreadsheet } from 'lucide-react';
-import Link from 'next/link';
 import { RankBars } from '@/components/charts';
 import { MonthNav, PageHeader, Stat } from '@/components/kit';
 import { shopLabel } from '@/components/Shop';
@@ -165,14 +164,14 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
           <FileSpreadsheet className="size-8 shrink-0" aria-hidden />
           <span className="flex-1">
             <span className="block text-lg font-semibold">{t('CA file: {shop} invoices', { shop: gstShop ? shopLabel(gstShop) : 'GST shop' })}</span>
-            <span className="text-primary-foreground/80">{t('Only {shop} invoices for {month}: sales register, items sold and GSTR-1. Nothing from the other shop, no expenses.', { shop: gstShop ? shopLabel(gstShop) : 'GST shop', month: monthLabel(month) })}</span>
+            <span className="text-primary-foreground/80">{t(shops.length > 1 ? k('Only {shop} invoices for {month}: sales register, items sold and GSTR-1. Nothing from the other shop, no expenses.') : k('{shop} invoices for {month}: sales register, items sold and GSTR-1. No expenses.'), { shop: gstShop ? shopLabel(gstShop) : 'GST shop', month: monthLabel(month) })}</span>
           </span>
           <Download className="size-6" aria-hidden />
         </a>
       </section>
 
       <section className="space-y-3">
-        <h2 className="section-title">{t('Your own Excel files (both shops)')}</h2>
+        <h2 className="section-title">{shops.length > 1 ? t('Your own Excel files (both shops)') : t('Your own Excel files')}</h2>
         <div className="rows">
           {OWN.map(([key, label]) => (
             <a key={key} href={`/api/export/${key}?month=${month}`} className="row">
@@ -181,10 +180,6 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
               <Download className="size-5 text-muted-foreground" aria-hidden />
             </a>
           ))}
-          <Link href="/settings" className="row">
-            <FileSpreadsheet className="size-5 shrink-0 text-primary" aria-hidden />
-            <span className="flex-1 font-medium">{t('Full backup (everything, all months)')}</span>
-          </Link>
         </div>
       </section>
     </div>

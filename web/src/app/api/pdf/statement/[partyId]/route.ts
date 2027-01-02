@@ -3,6 +3,7 @@ import { openingDateFor, openingFor } from '@/lib/register';
 import { createElement } from 'react';
 import { maybe, must } from '@/lib/action';
 import { fyLabel, todayIST } from '@/lib/fy';
+import { shopMode } from '@/lib/appKey';
 import { getShop, getShops } from '@/lib/queries';
 import { statementFor } from '@/lib/statement';
 import { createServerSupabase } from '@/lib/supabase/server';
@@ -25,7 +26,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ partyId:
   const to = isDate(url.searchParams.get('to')) ? url.searchParams.get('to')! : today;
 
   // ?shop=1|2: one shop's book on that shop's letterhead. Without it: both shops, each line tagged.
-  const shop = ['1', '2'].includes(url.searchParams.get('shop') ?? '') ? Number(url.searchParams.get('shop')) : null;
+  // Only shop 1 open (app key): always shop 1's statement.
+  const shop = (await shopMode()) === 'one' ? 1 : ['1', '2'].includes(url.searchParams.get('shop') ?? '') ? Number(url.searchParams.get('shop')) : null;
   let ledgerQuery = supabase.from('party_ledger').select('*').eq('party_id', partyId).neq('kind', 'opening');
   if (shop) ledgerQuery = ledgerQuery.eq('shop_id', shop);
   const [business, shops, party, ledger] = await Promise.all([

@@ -34,7 +34,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
   if (shop) query = query.eq('shop_id', shop);
   const workerQ = supabase.from('worker_payment').select('id, worker_id, shop_id, created_at, date, kind, amount_paise, mode, note, worker:worker_id!inner(name)')
     .is('deleted_at', null).gte('date', from).lt('date', to);
-  const [expenses, workerPays, all, shops] = await Promise.all([
+  const [expenses, allWorkerPays, all, shops] = await Promise.all([
     query.order('date', { ascending: false }).then((r) => must(r) as Row[]),
     // Worker salary and advances, by the date the money went out and the shop that paid.
     (shop ? workerQ.eq('shop_id', shop) : workerQ).then((r) => must(r) as unknown as WorkerPay[]),
@@ -45,6 +45,8 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
     ? maybe(await supabase.from('expense').select('id, shop_id, date, category, amount_paise, mode, note').eq('id', params.edit).is('deleted_at', null).maybeSingle()) as ExpenseEdit | null
     : null;
   const shopById = new Map(shops.map((s) => [s.id, s]));
+  // Only shop 1 open (app key): worker payments are readable for both shops, so keep the visible shops' ones.
+  const workerPays = allWorkerPays.filter((p) => shopById.has(p.shop_id));
   const rows: Row[] = [...expenses, ...workerPays.map((p) => ({
     id: p.id, shop_id: p.shop_id, created_at: p.created_at, date: p.date, mode: p.mode, amount_paise: p.amount_paise, worker_id: p.worker_id,
     category: p.kind === 'salary' ? t('Worker salary') : t('Worker advance (upaad)'), note: [p.worker.name, p.note].filter(Boolean).join(', '),

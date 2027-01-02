@@ -77,11 +77,11 @@ const emptyForm = (party?: Party): Form => ({
   shop_id: 1, show_amounts: true, show_bank: true, parcels: null, arrivals: [], due_date: '', seq: '',
 });
 
-function readDraft(): Form | null {
-  try { const s = localStorage.getItem(DRAFT_KEY); return s ? (JSON.parse(s) as Form) : null; } catch { return null; }
+function readDraft(key: string): Form | null {
+  try { const s = localStorage.getItem(key); return s ? (JSON.parse(s) as Form) : null; } catch { return null; }
 }
-function writeDraft(f: Form | null) {
-  try { if (f) localStorage.setItem(DRAFT_KEY, JSON.stringify(f)); else localStorage.removeItem(DRAFT_KEY); } catch { /* storage blocked: draft is a convenience only */ }
+function writeDraft(key: string, f: Form | null) {
+  try { if (f) localStorage.setItem(key, JSON.stringify(f)); else localStorage.removeItem(key); } catch { /* storage blocked: draft is a convenience only */ }
 }
 
 export function DocumentForm({ mode, parties, items: serverItems, shops, doc, copyFrom, defaultPartyId, lastRates = {}, images = {}, nextSeq = {}, save: action }: {
@@ -121,10 +121,12 @@ export function DocumentForm({ mode, parties, items: serverItems, shops, doc, co
   // Line whose "total with GST" box is being typed in, with the typed text.
   const [typing, setTyping] = useState<{ key: string; text: string } | null>(null);
 
+  // Only shop 1 open (app key): its own draft, so an unfinished bill of the other shop is neither shown nor overwritten.
+  const draftKey = shops.length === 1 ? `${DRAFT_KEY}:1` : DRAFT_KEY;
   // localStorage only exists after hydration, so the draft is read in an effect.
   // eslint-disable-next-line react-hooks/set-state-in-effect
-  useEffect(() => { if (useDraft) setDraft(readDraft()); }, [useDraft]);
-  useEffect(() => { if (useDraft && f.lines.length) writeDraft(f); }, [useDraft, f]);
+  useEffect(() => { if (useDraft) setDraft(readDraft(draftKey)); }, [useDraft, draftKey]);
+  useEffect(() => { if (useDraft && f.lines.length) writeDraft(draftKey, f); }, [useDraft, draftKey, f]);
   // A new bill starts in the shop used last time (localStorage only exists after hydration).
   useEffect(() => {
     if (doc) return;
@@ -198,7 +200,7 @@ export function DocumentForm({ mode, parties, items: serverItems, shops, doc, co
       due_date: mode === 'invoice' ? f.due_date : '',
     });
     if (!r.ok) return;
-    if (useDraft) writeDraft(null);
+    if (useDraft) writeDraft(draftKey, null);
     if (photos.length) {
       // The purchase is saved; a failed photo only needs re-adding from the purchase page.
       setUploading(true);
@@ -260,13 +262,13 @@ export function DocumentForm({ mode, parties, items: serverItems, shops, doc, co
         <div role="status" className="flex flex-wrap items-center gap-3 rounded-xl border border-warn/40 bg-warn-soft p-4">
           <span className="min-w-0 flex-1 text-warn">{t('You have an unsaved invoice from before.')}</span>
           <button type="button" className="btn btn-primary" onClick={() => { setF({ ...draft, shop_id: draft.shop_id ?? 1, show_amounts: draft.show_amounts ?? true, show_bank: draft.show_bank ?? true, parcels: draft.parcels ?? null, arrivals: draft.arrivals ?? [], due_date: draft.due_date ?? '' }); setDraft(null); }}>{t('Restore it')}</button>
-          <button type="button" className="btn" onClick={() => { writeDraft(null); setDraft(null); }}>{t('Discard')}</button>
+          <button type="button" className="btn" onClick={() => { writeDraft(draftKey, null); setDraft(null); }}>{t('Discard')}</button>
         </div>
       )}
 
       {/* 0. Which shop, and prices on the printed bill */}
       <section className="card flex flex-wrap items-end gap-x-6 gap-y-4">
-        <fieldset>
+        {shops.length > 1 && <fieldset>
           <legend className="mb-1.5 text-[0.85rem] font-medium text-muted-foreground">{t('Shop')}</legend>
           <div className="flex gap-2">
             {shops.filter((s) => !doc || s.id === f.shop_id).map((s) => (
@@ -277,7 +279,7 @@ export function DocumentForm({ mode, parties, items: serverItems, shops, doc, co
             ))}
           </div>
           {doc && <p className="mt-1 text-xs text-muted-foreground">{t('A saved bill stays in its shop.')}</p>}
-        </fieldset>
+        </fieldset>}
         {mode === 'invoice' && (
           <label className="field w-48">
             <span>{t('Invoice number')}</span>

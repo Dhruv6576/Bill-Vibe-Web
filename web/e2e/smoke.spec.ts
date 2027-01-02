@@ -16,7 +16,7 @@ test('bill, stock and money flow end to end', async ({ page, request }) => {
   // Business details (only needed on a fresh project)
   if (page.url().includes('/settings')) {
     await page.getByLabel('Business name').fill('E2E Electronics');
-    await page.getByLabel('State').selectOption('24');
+    await page.locator('select[name=state_code]').selectOption('24');
     await page.getByRole('button', { name: 'Save details' }).click();
     await expect(page.getByText('Saved ✓')).toBeVisible();
   }
@@ -37,20 +37,20 @@ test('bill, stock and money flow end to end', async ({ page, request }) => {
   // Customer in the same state
   await page.goto('/parties/new');
   await page.getByLabel('Party name').fill(`Shah Traders ${tag}`);
-  await page.getByLabel('State').selectOption('24');
+  await page.locator('select[name=state_code]').selectOption('24');
   await page.getByRole('button', { name: 'Add party' }).click();
   await page.waitForURL(/\/parties\/[0-9a-f-]{36}$/);
   const partyUrl = page.url();
 
   // Invoice for 5 pcs: 5 x 250 = 1250 + 18% = 1475
   await page.goto(`/invoices/new?party=${partyUrl.split('/').pop()}`);
-  await page.getByLabel('Add item', { exact: true }).fill(`SMPS 12V 2A ${tag}`);
+  await page.getByRole('combobox', { name: 'Add item' }).fill(`SMPS 12V 2A ${tag}`);
   await page.getByRole('option', { name: new RegExp(`SMPS 12V 2A ${tag}.*20 pcs in stock`) }).click();
   await page.getByLabel(/^Qty/).fill('5');
-  await expect(page.getByText('₹1,475.00').first()).toBeVisible();
+  await expect(page.getByText('₹1,475').first()).toBeVisible();
   await page.getByRole('button', { name: 'Save invoice' }).click();
   await page.waitForURL(/\/invoices\/[0-9a-f-]{36}$/);
-  await expect(page.getByRole('heading', { name: /Invoice INV\/\d{4}-\d{2}\/\d{4}/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Invoice [A-Z]+\/\d{4}-\d{2}\/\d{4}/ })).toBeVisible();
   const invoiceId = page.url().split('/').pop();
 
   // Stock went 20 -> 15
@@ -60,11 +60,11 @@ test('bill, stock and money flow end to end', async ({ page, request }) => {
   // Receive 475 -> balance 1000 to receive
   await page.goto(partyUrl);
   await page.getByRole('link', { name: 'Receive payment' }).click();
-  await page.getByLabel('Amount ₹').fill('475');
+  await page.getByRole('textbox', { name: /Owes you ₹/ }).first().fill('475');
   await page.getByRole('button', { name: 'Save payment' }).click();
-  await page.waitForURL(/\/payments$/);
+  await expect(page.getByText('Saved', { exact: true }).first()).toBeVisible();
   await page.goto(partyUrl);
-  await expect(page.getByText('To receive ₹1,000.00').first()).toBeVisible();
+  await expect(page.getByText('To receive ₹1,000').first()).toBeVisible();
 
   // PDF
   const pdf = await request.get(`/api/pdf/invoice/${invoiceId}`, { headers: { cookie: (await page.context().cookies()).map((c) => `${c.name}=${c.value}`).join('; ') } });
